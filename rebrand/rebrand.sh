@@ -237,6 +237,75 @@ assert patched >= 1, "f4/j.smali tidak ditemukan"
 print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
 PY
 
+echo "==> fitur Config Otomatis APTunnel (daftar config dari admin)"
+# Aktivitas com.aptunnel.auto.AutoConfigActivity (prebuilt: Java -> javac -> d8 ->
+# baksmali, tersimpan sebagai rebrand/autoconfig/smali_classes3/) mengambil
+# configs.json dari repo GitHub admin (URL raw publik), menampilkan daftar
+# config, dan saat di-tap membuka dialog impor bawaan lewat VIEW intent
+# aptunnel:// (jalur impor link resmi aplikasi). Admin tinggal menambah/
+# mengubah configs/configs.json di repo -> semua pengguna mendapat config baru.
+#   1) salin smali aktivitas (dex ke-3)
+cp -r "$ROOT/rebrand/autoconfig/smali_classes3" "$WORK/src/smali_classes3"
+#   2) daftarkan aktivitas di AndroidManifest
+python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "AutoConfigActivity" in c:
+    print("   manifest: aktivitas sudah terdaftar, skip")
+else:
+    act = ('    <activity android:exported="false" '
+           'android:name="com.aptunnel.auto.AutoConfigActivity" />\n')
+    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
+    c = c.replace("</application>", act + "</application>")
+    open(p, "w", encoding="utf-8").write(c)
+    print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
+PY
+#   3) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawahnya
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "onOpenAutoConfig" in c:
+    print("   fragment_home: tombol Config Otomatis sudah ada, skip")
+else:
+    banner_old = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
+                  ' android:layout_marginBottom="12.0dip" android:background="@drawable/banner_aptunnel"'
+                  ' android:contentDescription="@string/app_name" />\n')
+    banner_new = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
+                  ' android:layout_marginBottom="8.0dip" android:background="@drawable/banner_aptunnel"'
+                  ' android:clickable="true" android:focusable="true" android:contentDescription="@string/app_name"'
+                  ' android:onClick="onOpenAutoConfig" />\n'
+                  '        <Button android:id="@+id/btn_auto_config" android:layout_width="fill_parent"'
+                  ' android:layout_height="wrap_content" android:layout_marginBottom="12.0dip"'
+                  ' android:onClick="onOpenAutoConfig" android:text="Config Otomatis (config terbaru dari Admin)" />\n')
+    assert banner_old in c, "blok banner beranda tidak ditemukan di fragment_home.xml"
+    c = c.replace(banner_old, banner_new, 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   fragment_home: banner clickable + tombol 'Config Otomatis' disisipkan")
+PY
+#   4) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
+python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "onOpenAutoConfig" in c:
+    print("   MainActivity: metode pembuka sudah ada, skip")
+else:
+    meth = ("\n.method public onOpenAutoConfig(Landroid/view/View;)V\n"
+            "    .locals 2\n\n"
+            "    new-instance v0, Landroid/content/Intent;\n\n"
+            "    const-class v1, Lcom/aptunnel/auto/AutoConfigActivity;\n\n"
+            "    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V\n\n"
+            "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n\n"
+            "    return-void\n"
+            ".end method\n")
+    if not c.endswith("\n"):
+        c += "\n"
+    open(p, "w", encoding="utf-8").write(c + meth)
+    print("   MainActivity: metode onOpenAutoConfig ditambahkan")
+PY
+
 echo "==> set versionCode (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release

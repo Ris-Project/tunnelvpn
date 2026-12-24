@@ -47,6 +47,18 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
+  - **Config Otomatis feature**: a prebuilt activity
+    (`com.aptunnel.auto.AutoConfigActivity`, sources kept in
+    `rebrand/autoconfig/`, compiled offline with javac+d8 into
+    `smali_classes3`) is registered in the manifest and wired to a
+    "Config Otomatis (config terbaru dari Admin)" button (and a clickable
+    banner) on the Beranda page. It fetches `configs/configs.json` from this
+    repo's public raw URL, lists the admin-published configs (with a `BARU`
+    badge for unseen ones), and opens the app's own import dialog for the
+    tapped config through the stock `aptunnel://` VIEW-intent path. The admin
+    adds/updates/removes configs by editing `configs/configs.json` on GitHub —
+    users get the new list the next time the screen opens (no APK rebuild
+    needed); see `configs/PANDUAN-ADMIN.md`;
    - `versionCode` is unique and monotonically increasing per build (CI:
      `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
      so every new release installs cleanly over the previous one — never a

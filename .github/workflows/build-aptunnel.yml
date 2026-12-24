@@ -119,6 +119,21 @@ jobs:
             echo "::error::Masih ada catatan panjang lama ('All Rights Reserved') di dex"
             exit 1
           fi
+          # sanity: fitur Config Otomatis (aktivitas prebuilt + tombol beranda)
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | \
+            grep -aq "Config Otomatis"; then
+            echo "Fitur Config Otomatis (dex): OK"
+          else
+            echo "::error::Smali Config Otomatis tidak ada di dex (classes3.dex hilang?)"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | \
+            strings -e l | grep -aq "AutoConfigActivity"; then
+            echo "Manifest AutoConfigActivity: OK"
+          else
+            echo "::error::AutoConfigActivity tidak terdaftar di manifest"
+            exit 1
+          fi
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)

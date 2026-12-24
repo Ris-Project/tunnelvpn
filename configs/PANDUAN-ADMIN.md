@@ -1,0 +1,81 @@
+# PANDUAN ADMIN — Config Otomatis APTunnel
+
+Layar **Config Otomatis** di aplikasi APTunnel mengambil daftar config dari file
+`configs/configs.json` di repo ini (URL publik `raw.githubusercontent.com`),
+jadi **cukup edit file JSON ini dan commit — semua pengguna langsung mendapat
+config baru saat membuka layar Config Otomatis atau menekan tombol "Perbarui".**
+Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
+
+---
+
+## 1. Cara mendapatkan LINK config (dari aplikasi APTunnel sendiri)
+
+1. Buka aplikasi **APTunnel** → buat / pilih config yang ingin dibagikan.
+2. Masuk menu **Config → Config Actions → Share / Bagikan sebagai Link**.
+   Aplikasi akan menghasilkan link berformat:
+
+   ```
+   aptunnel://1FTnl/xxxxxxxxxxxx...
+   ```
+
+3. Salin link tersebut (satu link = satu config).
+
+> Penting: gunakan **link hasil bagikan aplikasi APTunnel** (diawali
+> `aptunnel://`). Link mentah `vmess://` / `vless://` / `trojan://` tidak akan
+> terbuka langsung dari layar Config Otomatis.
+
+## 2. Cara menambahkan config ke daftar (lewat situs GitHub, tanpa tools)
+
+1. Buka `https://github.com/Ris-Project/tunnelvpn` → folder `configs`.
+2. Klik **`configs.json`** → ikon pensil (**Edit in place**) — butuh login akun
+   yang punya akses tulis.
+3. Tambahkan satu blok seperti ini di dalam array `configs` (pisahkan dengan
+   koma dari entri sebelumnya):
+
+   ```json
+   {
+     "updated": "2026-12-25",
+     "configs": [
+       {
+         "name": "Telkomsel SSL/TLS 7 Hari",
+         "link": "aptunnel://1FTnl/xxxxxxx",
+         "date": "2026-12-25",
+         "note": "umur 7 hari, Kuota tiket"
+       }
+     ]
+   }
+   ```
+
+4. Klik **Commit changes**. Selesai — config baru otomatis muncul di aplikasi
+   pengguna (layar Config Otomatis diambil langsung dari file ini setiap kali
+   dibuka / diperbarui, tidak ada cache di APK).
+
+## 3. Field JSON
+
+| Field     | Wajib | Keterangan                                                        |
+|-----------|-------|-------------------------------------------------------------------|
+| `updated` | ya    | Tanggal terakhir admin memperbarui daftar (tampil di aplikasi).   |
+| `configs` | ya    | Array daftar config (boleh kosong `[]`).                          |
+| `name`    | ya    | Nama config yang tampil ke pengguna (bebas, singkat dan jelas).   |
+| `link`    | ya    | Link `aptunnel://1FTnl/...` hasil bagikan dari aplikasi APTunnel. |
+| `date`    | opsional | Tanggal config dibuat / masa aktif, tampil di baris config.     |
+| `note`    | opsional | Catatan singkat, mis. "umur 7 hari" atau "untuk Tri".           |
+
+## 4. Hal yang perlu diperhatikan
+
+- **JSON harus valid** (klik kanan → format, atau cek di https://jsonlint.com).
+  Salah koma = daftar gagal dimuat (pengguna melihat pesan "Format daftar
+  config tidak valid").
+- Jaga link tetap di **satu baris** (tanpa Enter di tengah link).
+- Menghapus blok config di JSON = config hilang dari daftar di aplikasi pengguna.
+- Mengubah `link` pada `name` yang sama akan menandai config itu "BARU" lagi
+  untuk semua pengguna (badge hijau).
+
+## 5. Sisi aplikasi pengguna (sudah otomatis oleh CI)
+
+- Tombol **"Config Otomatis (config terbaru dari Admin)"** ada di Beranda
+  (di bawah banner), banner juga bisa di-tap.
+- Layar Config Otomatis selalu mengambil daftar terbaru dari file ini.
+- Config yang belum pernah di-tap pengguna diberi badge **BARU**.
+- Saat config di-tap, dialog impor bawaan APTunnel terbuka dengan config sudah
+  terisi — pengguna tinggal menekan **Import**.
