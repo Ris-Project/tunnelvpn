@@ -171,12 +171,12 @@ echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 grep -rl "\.1ftnl" smali* 2>/dev/null | xargs -r sed -i 's/\.1ftnl/.aptnl/g'
 find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.aptnl/g' {} \;
 
-echo "==> catatan config: 'Config by APTunnel <versi APK> | © 2026 All Rights Reserved'"
+echo "==> catatan config 2 baris: 'Config by APTunnel Version <versi>' + 'All Rights Reserved © 2026'"
 # template HTML catatan config (smali c4/f0 & c4/i1) memuat <h3>Config by 1FTunnel</h3>
-# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti agar
-# memuat versi APK (diambil dari versionName apktool.yml, jadi otomatis ikut
-# versi APK setiap build). &copy; dan &#10003; pakai entity HTML karena teks ini
-# dirender WebView, sekaligus aman sebagai string ASCII di smali.
+# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti menjadi
+# DUA BARIS (<br>) dan memuat versi APK (diambil dari versionName apktool.yml,
+# jadi otomatis ikut versi APK setiap build). &copy; pakai entity HTML karena
+# teks ini dirender WebView, sekaligus aman sebagai string ASCII di smali.
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
@@ -185,7 +185,7 @@ m = re.search(r"^\s*versionName:\s*'?([^'\s]+)'?", ym, re.M)
 assert m, "versionName tidak ditemukan di apktool.yml"
 ver = m.group(1)
 old = "<h3>Config by APTunnel</h3>"
-new = f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>"
+new = f"<h3>Config by APTunnel Version {ver}<br>All Rights Reserved &copy; 2026</h3>"
 total = 0
 for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
     c = open(p, encoding="utf-8").read()
@@ -193,17 +193,20 @@ for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True
     if n:
         open(p, "w", encoding="utf-8").write(c.replace(old, new))
         total += n
-        print(f"   {os.path.relpath(p, root)}: {n}x -> 'Config by APTunnel {ver} | (c) 2026 All Rights Reserved'")
+        print(f"   {os.path.relpath(p, root)}: {n}x -> 2 baris 'Config by APTunnel Version {ver}' / 'All Rights Reserved (c) 2026'")
 assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (harus >= 3)"
 print(f"   versi dipakai: {ver} (dari versionName APK)")
 
 # MIGRASI catatan lama: catatan tersimpan sebagai HTML utuh di DALAM data config,
 # jadi config lama (dibuat sebelum patch) tetap memuat teks lama walau template
 # aplikasi sudah baru. Patch TunnelConfig.getMessage() agar setiap kali catatan
-# dibaca (tampilan Beranda, editor, serializer ekspor), teks template lama —
-# versi rebrand 'Config by APTunnel' maupun versi asli 'Config by 1FTunnel' —
-# otomatis diganti teks baru. Config lama di HP langsung tampil baru tanpa
-# harus dibuat ulang; simpan ulang config akan membetulkan data tersimpannya.
+# dibaca (tampilan Beranda, editor, serializer ekspor), SEMUA format catatan lama
+# di-upgrade ke format 2 baris sekarang:
+#   1. '<h3>Config by APTunnel</h3>'                    (rebrand pertama)
+#   2. '<h3>Config by 1FTunnel</h3>'                   (config komunitas asli)
+#   3. '<h3>Config by APTunnel 0.7.26 | (c) ... '</h3>' (format 1 baris build sblm)
+# Config lama di HP langsung tampil baru tanpa harus dibuat ulang; simpan ulang
+# config akan membetulkan data tersimpannya.
 #
 # KONSEKUENSI + COMPENSATION: getMessage() yang mengubah teks juga mengubah hasil
 # serialisasi JSON config, sedangkan validasi impor (s3/b0.a, dipakai juga saat
@@ -223,20 +226,23 @@ old_getter = (".method public final getMessage()Ljava/lang/String;\n"
               "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
               "    return-object v0\n"
               ".end method")
-new_getter = (".method public final getMessage()Ljava/lang/String;\n"
-              "    .locals 3\n\n"
-              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
-              "    if-eqz v0, :cond_ret\n\n"
-              f'    const-string v1, "{old}"\n\n'
-              f'    const-string v2, "{new}"\n\n'
-              "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
-              "    move-result-object v0\n\n"
-              '    const-string v1, "<h3>Config by 1FTunnel</h3>"\n\n'
-              "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
-              "    move-result-object v0\n\n"
-              "    :cond_ret\n"
-              "    return-object v0\n"
-              ".end method")
+# rantai String.replace untuk tiap format lama, hasil akhirnya selalu teks 2 baris
+note_searches = [
+    old,
+    "<h3>Config by 1FTunnel</h3>",
+    f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>",
+]
+parts = [".method public final getMessage()Ljava/lang/String;\n"
+         "    .locals 3\n\n"
+         "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
+         "    if-eqz v0, :cond_ret\n\n"
+         f'    const-string v2, "{new}"\n\n']
+for s in note_searches:
+    parts.append(f'    const-string v1, "{s}"\n\n'
+                 "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
+                 "    move-result-object v0\n\n")
+parts.append("    :cond_ret\n    return-object v0\n.end method")
+new_getter = "".join(parts)
 assert old_getter in c, "bentuk TunnelConfig.getMessage() tidak sesuai perkiraan"
 c = c.replace(old_getter, new_getter, 1)
 

@@ -37,17 +37,20 @@ Two builds live in this repo:
    - the Beranda page gets a branded banner (circular APTunnel badge, globe,
      "Fast / Secure / Reliable" tagline) above the profile panel — image at
      `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`;
-   - the config-note HTML template ("Config by 1FTunnel") becomes
-     `Config by APTunnel <versionName> | © 2026 All Rights Reserved ✓` — the
-     version is read from `apktool.yml` at build time, so it always follows the
-     APK version. Because notes are stored as full HTML *inside each config*,
-     old configs would keep showing the old text: `TunnelConfig.getMessage()`
-     is patched to transparently upgrade old notes on every read (display,
-     editor, export), so existing configs show the new note without recreating
-     them. Since that changes the JSON serialization, `TunnelConfig.getChecksum()`
-     is patched to return `null` so the import-time checksum validation
-     ("Config checksum does not match") always passes and community configs
-     keep importing; all other validations (UUID, name, ports, …) still run;
+   - the config-note HTML template ("Config by 1FTunnel") becomes a two-line
+     note rendered in the WebView:
+     `Config by APTunnel Version <versionName>` / `All Rights Reserved © 2026`
+     — the version is read from `apktool.yml` at build time, so it always
+     follows the APK version. Because notes are stored as full HTML *inside
+     each config*, old configs would keep showing the old text:
+     `TunnelConfig.getMessage()` is patched to transparently upgrade every old
+     note format (original 1FTunnel, first rebrand, previous 1-line format) on
+     every read (display, editor, export), so existing configs show the new
+     note without recreating them. Since that changes the JSON serialization,
+     `TunnelConfig.getChecksum()` is patched to return `null` so the
+     import-time checksum validation ("Config checksum does not match") always
+     passes and community configs keep importing; all other validations (UUID,
+     name, ports, …) still run;
    - the launcher icon is replaced with the generated APTunnel logo at every
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
