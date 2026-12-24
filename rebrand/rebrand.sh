@@ -43,27 +43,31 @@ else:
     print("   attrs.xml: sudah ada, skip")
 PY
 
-echo "==> bypass cek signature pada validator konek (smali/x3/k.smali method e)"
-# APK rebrand di-sign kunci sendiri -> validator x3/k.e(TunnelConfig), yang
-# membandingkan SHA-256 sertifikat dengan milik 1FTunnel asli
-# (d5d66658...327d589), menolak dan connect gagal "ERR Invalid config.".
-# Method ini dinetralkan agar build rebrand bisa konek.
+echo "==> bypass cek signature pada validator konek & ekspor (smali/x3/k.smali)"
+# APK rebrand di-sign kunci sendiri -> validator x3/k, yang membandingkan
+# SHA-256 sertifikat dengan milik 1FTunnel asli (d5d66658...327d589), menolak:
+#   e(TunnelConfig)  -> dipakai jalur connect  -> "ERR Invalid config."
+#   d(Z)             -> dipakai jalur ekspor/impor file config -> "Invalid config"
+#   c()              -> hasil verifikasi signature (cache), prasyarat d(Z)
+# Ketiganya dinetralkan agar build rebrand bisa konek & ekspor.
 python3 - "$WORK/src/smali/x3/k.smali" <<'PY'
 import re, sys
 p = sys.argv[1]
 c = open(p).read()
-pat = re.compile(
-    r'\.method public final e\(Lcom/oneftunnel/app/data/model/TunnelConfig;\)Z.*?\.end method',
-    re.S)
-new = (".method public final e(Lcom/oneftunnel/app/data/model/TunnelConfig;)Z\n"
-       "    .locals 1\n\n"
-       "    const/4 v0, 0x1\n\n"
-       "    return v0\n"
-       ".end method")
-c2, n = pat.subn(new, c, count=1)
-assert n == 1, "validator method x3/k.e(TunnelConfig) tidak ditemukan"
-open(p, "w").write(c2)
-print("   x3/k.e(TunnelConfig) -> selalu true (cek signature di-bypass)")
+bodies = {
+    r'\.method public final e\(Lcom/oneftunnel/app/data/model/TunnelConfig;\)Z.*?\.end method':
+        (".method public final e(Lcom/oneftunnel/app/data/model/TunnelConfig;)Z\n"
+         "    .locals 1\n\n    const/4 v0, 0x1\n\n    return v0\n.end method"),
+    r'\.method public final c\(\)Z.*?\.end method':
+        ".method public final c()Z\n    .locals 1\n\n    const/4 v0, 0x1\n\n    return v0\n.end method",
+    r'\.method public final d\(Z\)Z.*?\.end method':
+        ".method public final d(Z)Z\n    .locals 1\n\n    const/4 v0, 0x1\n\n    return v0\n.end method",
+}
+for pat, new in bodies.items():
+    c, n = re.subn(pat, lambda m, new=new: new, c, count=1, flags=re.S)
+    assert n == 1, f"method tidak ditemukan: {pat}"
+open(p, "w").write(c)
+print("   x3/k: e(TunnelConfig), c(), d(Z) -> selalu true (cek signature di-bypass)")
 PY
 
 echo "==> patch hint impor link: 1ftunnel:// -> aptunnel://"
@@ -81,6 +85,27 @@ grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
 # -> channel WhatsApp
 grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \
   sed -i 's|https://t\.me/OneFTunnel|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
+
+echo "==> bersihkan sisa '1ftunnel' (lowercase) di smali, res, manifest, assets"
+# scheme link, MIME type, tag internal (parser, builder share, backup) —
+# diganti aptunnel agar tidak ada '1ftunnel' tersisa di app
+grep -rl "1ftunnel" smali* 2>/dev/null | xargs -r sed -i 's/1ftunnel/aptunnel/g'
+find res -name '*.xml' -exec grep -l "1ftunnel" {} \; | xargs -r sed -i 's/1ftunnel/aptunnel/g'
+sed -i 's/1ftunnel/aptunnel/g' AndroidManifest.xml
+sed -i 's/1FTunnel/APTunnel/g; s/1ftunnel/aptunnel/g' assets/licenses/slowdns.txt
+
+echo "==> rename resource ikon & theme (logo_1ftunnel, ic_stat_1ftunnel, Theme.OneFTunnel)"
+find res -type f \( -name 'logo_1ftunnel*' -o -name 'ic_stat_1ftunnel*' \) | while read -r f; do
+  mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/logo_1ftunnel/logo_aptunnel/; s/ic_stat_1ftunnel/ic_stat_aptunnel/')"
+done
+grep -rl "logo_1ftunnel\|ic_stat_1ftunnel\|Theme.OneFTunnel" res AndroidManifest.xml 2>/dev/null | xargs -r \
+  sed -i 's/logo_1ftunnel/logo_aptunnel/g; s/ic_stat_1ftunnel/ic_stat_aptunnel/g; s/Theme.OneFTunnel/Theme.APTunnel/g'
+
+echo "==> pasang ikon APTunnel baru (hasil generate)"
+cp "$ROOT/rebrand/icons/logo_aptunnel.png" "$WORK/src/res/drawable-nodpi/logo_aptunnel.png"
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  cp "$ROOT/rebrand/icons/ic_stat_aptunnel-$d.png" "$WORK/src/res/drawable-$d/ic_stat_aptunnel.png"
+done
 
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"
