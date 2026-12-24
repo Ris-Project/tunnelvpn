@@ -12,9 +12,9 @@ Two builds live in this repo:
    *Note:* it is signed with a **different key** than the store original —
    uninstall the original app before installing, and the app's own integrity
    checks (if any) may complain.
-2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`,
-   workflow `android-debug.yml`), also renamed to APTunnel. Artifact:
-   `1FTunnel-debug-apk`.
+2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
+   renamed to APTunnel. Its separate CI workflow was removed — only the
+   `build-aptunnel.yml` workflow builds in CI now.
 
 Original app copyright belongs to its developer; the APK here is for personal
 use/study. See `docs/APK_METADATA.txt` for the source fingerprint.
