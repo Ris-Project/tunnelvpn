@@ -105,12 +105,18 @@ jobs:
               exit 1
             fi
           done
-          # sanity: teks catatan baru ada di dex
+          # sanity: catatan default di dex harus PLENG 'Config by APTunnel'
+          # (tanpa versi, tanpa 'All Rights Reserved') — permintaan pemilik
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | \
+            grep -aq "<h3>Config by APTunnel</h3>"; then
+            echo "Catatan config 'Config by APTunnel' (polos): OK"
+          else
+            echo "::error::Template catatan 'Config by APTunnel' tidak ditemukan di dex"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | \
             grep -aq "All Rights Reserved"; then
-            echo "Catatan config 'Config by APTunnel <versi> | (c) 2026 ...': OK"
-          else
-            echo "::error::Teks catatan baru tidak ditemukan di dex"
+            echo "::error::Masih ada catatan panjang lama ('All Rights Reserved') di dex"
             exit 1
           fi
           ls -la rebrand/APTunnel.apk

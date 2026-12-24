@@ -171,31 +171,26 @@ echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 grep -rl "\.1ftnl" smali* 2>/dev/null | xargs -r sed -i 's/\.1ftnl/.aptnl/g'
 find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.aptnl/g' {} \;
 
-echo "==> catatan config: 'Config by APTunnel <versi APK> | © 2026 All Rights Reserved'"
-# template HTML catatan config (smali c4/f0 & c4/i1) memuat <h3>Config by 1FTunnel</h3>
-# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti agar
-# memuat versi APK (diambil dari versionName apktool.yml, jadi otomatis ikut
-# versi APK setiap build). &copy; dan &#10003; pakai entity HTML karena teks ini
-# dirender WebView, sekaligus aman sebagai string ASCII di smali.
+echo "==> catatan config: 'Config by APTunnel' (polos, permintaan pemilik)"
+# Template HTML catatan config (smali c4/f0 & c4/i1) memuat <h3>Config by 1FTunnel</h3>
+# yang sudah diubah rebrand global menjadi <h3>Config by APTunnel</h3>.
+# Catatan default harus PLENG: 'Config by APTunnel' — tanpa versi APK dan tanpa
+# '| (c) 2026 All Rights Reserved'. Blok ini hanya memverifikasi template polos,
+# dan memastikan tidak ada sisa varian panjang dari eksperimen sebelumnya.
 python3 - "$WORK/src" <<'PY'
-import glob, os, re, sys
+import glob, os, sys
 root = sys.argv[1]
-ym = open(os.path.join(root, "apktool.yml"), encoding="utf-8").read()
-m = re.search(r"^\s*versionName:\s*'?([^'\s]+)'?", ym, re.M)
-assert m, "versionName tidak ditemukan di apktool.yml"
-ver = m.group(1)
-old = "<h3>Config by APTunnel</h3>"
-new = f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>"
+plain = "<h3>Config by APTunnel</h3>"
 total = 0
+stale = 0
 for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
     c = open(p, encoding="utf-8").read()
-    n = c.count(old)
-    if n:
-        open(p, "w", encoding="utf-8").write(c.replace(old, new))
-        total += n
-        print(f"   {os.path.relpath(p, root)}: {n}x -> 'Config by APTunnel {ver} | (c) 2026 All Rights Reserved'")
-assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (harus >= 3)"
-print(f"   versi dipakai: {ver} (dari versionName APK)")
+    total += c.count(plain)
+    for bad in ("Config by APTunnel Version", "All Rights Reserved", "&#10003;"):
+        stale += c.count(bad)
+assert total >= 3, f"template catatan polos 'Config by APTunnel' hanya {total}x (harus >= 3)"
+assert stale == 0, f"masih ada {stale} sisa catatan panjang lama di smali"
+print(f"   template catatan polos 'Config by APTunnel': {total}x; sisa format lama: 0")
 PY
 
 echo "==> set versionCode (monoton naik antar build yang dipublish)"

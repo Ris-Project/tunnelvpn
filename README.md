@@ -37,10 +37,9 @@ Two builds live in this repo:
    - the Beranda page gets a branded banner (circular APTunnel badge, globe,
      "Fast / Secure / Reliable" tagline) above the profile panel — image at
      `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`;
-   - the config-note HTML template ("Config by 1FTunnel") becomes
-     `Config by APTunnel <versionName> | © 2026 All Rights Reserved ✓` — the
-     version is read from `apktool.yml` at build time, so it always follows the
-     APK version;
+   - the config-note HTML template ("Config by 1FTunnel") becomes the plain
+    `Config by APTunnel` — no version suffix, no copyright line (owner's
+    request); CI sanity-checks that the long variant never reappears;
    - the launcher icon is replaced with the generated APTunnel logo at every
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
