@@ -53,8 +53,9 @@ Two builds live in this repo:
     configs in the field. Users now install configs manually: tapping a
     shared `aptunnel://c/...` link opens the app's stock import dialog
     (one link = one config; each config must use a DIFFERENT link).
-    `configs/configs.json` stays in the repo as an archive only — the app
-    no longer reads it. CI sanity checks now assert the feature is fully
+    `configs/configs.json` and `configs/PANDUAN-ADMIN.md` were deleted from
+    the repo as well — the app no longer reads any of it. CI sanity checks
+    now assert the feature is fully
     absent (no `AutoConfigActivity` / `onOpenAutoConfig` /
     `configs_aptunnel` in any dex, manifest or asset).
    - **In-app auto-update**: on every app launch (throttled to once per
