@@ -1,0 +1,10 @@
+Input APK: 1FTunnel v0.7.26
+Package: com.oneftunnel.app (package inferred from DEX names)
+Embedded VCS revision: 4fb2bfdd89836f31a70e4fa2c85c1afa905ace19
+Android Gradle Plugin metadata: 8.13.0
+Kotlin metadata: 2.0.21 (reported during initial inspection)
+APK SHA-256: 518d5ff51d47542d7cb7f44f6ba9426aafcddcfb858ebb7954eec5c227214819
+
+Extracted native libraries are copied unchanged from the supplied APK.
+They are proprietary/third-party components unless the original licenses say otherwise.
+Do not redistribute them without permission.
