@@ -47,17 +47,30 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-  - **Config Otomatis feature REMOVED (v183)**: the admin config list
-    screen (`AutoConfigActivity`), its Beranda button/banner and the
-    bundled `assets/configs_aptunnel.json` are gone — it failed to add
-    configs in the field. Users now install configs manually: tapping a
-    shared `aptunnel://c/...` link opens the app's stock import dialog
-    (one link = one config; each config must use a DIFFERENT link).
-    `configs/configs.json` and `configs/PANDUAN-ADMIN.md` were deleted from
-    the repo as well — the app no longer reads any of it. CI sanity checks
-    now assert the feature is fully
-    absent (no `AutoConfigActivity` / `onOpenAutoConfig` /
-    `configs_aptunnel` in any dex, manifest or asset).
+  - **Config Otomatis feature (offline-first)**: the activity
+    `com.aptunnel.auto.AutoConfigActivity` (Java source kept in
+    `rebrand/autoconfig/src/`, compiled to `classes3.dex` on every CI build
+    via javac+d8 — see `rebrand/autoconfig/compile.sh` for local builds) is
+    registered in the manifest and wired to a "Config Otomatis (config
+    terbaru dari Admin)" button (and a clickable banner) on the Beranda page.
+    **The config list shows up instantly, with no internet at all**: the
+    admin's `configs/configs.json` is bundled into the APK as
+    `assets/configs_aptunnel.json` at build time and rendered the moment the
+    screen opens; a successful "Perbarui" is cached to internal storage so
+    the latest known list also shows offline. The "Perbarui (cek config
+    baru)" button still fetches `configs/configs.json` from this repo's
+    public URL (2 mirrors, commit-fresh first: api.github.com Contents API,
+    then raw.githubusercontent), lists the admin-published configs (with a
+    `BARU` badge
+    for unseen ones), and a tap opens the app's own import dialog through
+    the stock `aptunnel://` VIEW-intent path. The admin
+    adds/updates/removes configs by editing `configs/configs.json` on GitHub —
+    existing users get the new list via "Perbarui" (no APK rebuild
+    needed); fresh installs get the bundled list immediately; see
+    `configs/PANDUAN-ADMIN.md`; mirror responses are validated as JSON
+    before use, and among the bundled list, the cached list and the
+    freshly fetched list, the one with the newest `updated` date always
+    wins (a stale CDN mirror can never downgrade the displayed list);
    - **In-app auto-update**: on every app launch (throttled to once per
     10 minutes) `com.aptunnel.auto.UpdateChecker` (same `classes3.dex`)
     compares the installed `versionCode` against

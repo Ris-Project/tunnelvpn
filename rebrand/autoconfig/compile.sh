@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Compile UpdateChecker (Java) -> classes3.dex untuk rebrand.sh.
-# (Fitur Config Otomatis/AutoConfigActivity sudah DIHAPUS — v183; dex ini
-#  kini hanya berisi kelas auto-update UpdateChecker.)
+# Compile AutoConfigActivity (Java) -> classes3.dex untuk rebrand.sh.
 #
 # Butuh (set sebagai env):
 #   ANDROID_JAR — android.jar dari platform SDK
@@ -30,7 +28,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       -d "$WORK/classes" \
-      "$HERE"/src/com/aptunnel/auto/*.java
+      "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
+      "$HERE/src/com/aptunnel/auto/UpdateChecker.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -41,14 +40,13 @@ mkdir -p "$WORK/dex"
 
 mv "$WORK/dex/classes.dex" "$OUT"
 
-# sanity: dex hasil compile harus berisi kelas UpdateChecker (auto-update)
-# dan TIDAK lagi berisi AutoConfigActivity (fitur Config Otomatis dihapus)
-grep -aq "UpdateChecker" "$OUT" || {
-  echo "ERROR: dex hasil tidak berisi kelas UpdateChecker (auto-update)" >&2
+# sanity: dex hasil compile harus memuat kode offline-first + auto-update
+grep -aq "configs_aptunnel.json" "$OUT" || {
+  echo "ERROR: dex hasil tidak berisi kode offline-first (stale?)" >&2
   exit 1
 }
-grep -aq "AutoConfigActivity" "$OUT" && {
-  echo "ERROR: dex hasil masih berisi AutoConfigActivity (fitur sudah dihapus)" >&2
+grep -aq "UpdateChecker" "$OUT" || {
+  echo "ERROR: dex hasil tidak berisi kelas UpdateChecker (auto-update)" >&2
   exit 1
 }
 echo "OK: $OUT ($(wc -c < "$OUT") bytes)"
