@@ -198,18 +198,29 @@ assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (haru
 print(f"   versi dipakai: {ver} (dari versionName APK)")
 PY
 
-echo "==> bump versionCode (+1) agar update terdeteksi sebagai versi baru"
-# ikon/label launcher di sebagian ROM tetap pakai cache sampai ada update
-# versionCode; bump membuat instal ulang selalu dianggap pembaruan bersih
+echo "==> set versionCode (monoton naik antar build yang dipublish)"
+# Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
+# balik ke 153, build baru tidak bisa ter-install menggantikan APK release
+# terakhir (165) karena Android menolak downgrade. CI memberi
+# APTUNNEL_VERSION_CODE=152+GITHUB_RUN_NUMBER (monoton naik tiap run);
+# build lokal tanpa env: fallback bump +1.
 python3 - "$WORK/src/apktool.yml" <<'PY'
-import re, sys
+import os, re, sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-c2, n = re.subn(r"versionCode:\s*(\d+)",
-                lambda m: f"versionCode: {int(m.group(1)) + 1}", c, count=1)
+env = os.environ.get("APTUNNEL_VERSION_CODE", "").strip()
+if env:
+    assert re.fullmatch(r"\d+", env), "APTUNNEL_VERSION_CODE harus angka: %r" % env
+    src = "APTUNNEL_VERSION_CODE (CI: 152+run_number)"
+else:
+    m = re.search(r"versionCode:\s*(\d+)", c)
+    assert m, "versionCode tidak ditemukan di apktool.yml"
+    env = str(int(m.group(1)) + 1)
+    src = "bump otomatis (+1, build lokal)"
+c2, n = re.subn(r"versionCode:\s*\d+", f"versionCode: {env}", c, count=1)
 assert n == 1, "versionCode tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
-print("   " + re.search(r"versionCode:\s*\d+", c2).group(0))
+print(f"   versionCode -> {env} ({src})")
 PY
 
 echo "==> rebuild (unsigned)"

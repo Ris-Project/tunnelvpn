@@ -45,8 +45,11 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-   - `versionCode` is bumped (+1) on every build so reinstalls are treated as a
-     clean update.
+   - `versionCode` is unique and monotonically increasing per build (CI:
+     `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
+     so every new release installs cleanly over the previous one — never a
+     downgrade; check `versionCode` in Settings → Apps to verify which
+     build is installed.
 2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
    renamed to APTunnel. Its separate CI workflow was removed — only the
    `build-aptunnel.yml` workflow builds in CI now.

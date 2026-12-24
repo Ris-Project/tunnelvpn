@@ -52,7 +52,14 @@ jobs:
         env:
           APKTOOL_JAR: apktool.jar
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
-        run: bash rebrand/rebrand.sh
+        run: |
+          # versionCode monoton naik per run (152+run_number) supaya build baru
+          # selalu bisa ter-install menggantikan release sebelumnya; tanpa ini
+          # build hasil revert (152+1=153) akan ditolak Android sebagai
+          # downgrade dari APK terakhir yang sudah rilis (165).
+          export APTUNNEL_VERSION_CODE=$((152 + GITHUB_RUN_NUMBER))
+          echo "versionCode build ini: $APTUNNEL_VERSION_CODE"
+          bash rebrand/rebrand.sh
 
       - name: Zipalign + sign
         env:
