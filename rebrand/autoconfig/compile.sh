@@ -31,6 +31,8 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
+# d8 tidak membuat direktori output sendiri
+mkdir -p "$WORK/dex"
 "$D8" --release --lib "$ANDROID_JAR" --min-api 21 \
       --output "$WORK/dex" "$WORK/autoconfig.jar"
 
