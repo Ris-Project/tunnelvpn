@@ -171,12 +171,12 @@ echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 grep -rl "\.1ftnl" smali* 2>/dev/null | xargs -r sed -i 's/\.1ftnl/.aptnl/g'
 find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.aptnl/g' {} \;
 
-echo "==> catatan config 2 baris: 'Config by APTunnel Version <versi>' + 'All Rights Reserved © 2026'"
+echo "==> catatan config: 'Config by APTunnel <versi APK> | © 2026 All Rights Reserved'"
 # template HTML catatan config (smali c4/f0 & c4/i1) memuat <h3>Config by 1FTunnel</h3>
-# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti menjadi
-# DUA BARIS (<br>) dan memuat versi APK (diambil dari versionName apktool.yml,
-# jadi otomatis ikut versi APK setiap build). &copy; pakai entity HTML karena
-# teks ini dirender WebView, sekaligus aman sebagai string ASCII di smali.
+# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti agar
+# memuat versi APK (diambil dari versionName apktool.yml, jadi otomatis ikut
+# versi APK setiap build). &copy; dan &#10003; pakai entity HTML karena teks ini
+# dirender WebView, sekaligus aman sebagai string ASCII di smali.
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
@@ -185,7 +185,7 @@ m = re.search(r"^\s*versionName:\s*'?([^'\s]+)'?", ym, re.M)
 assert m, "versionName tidak ditemukan di apktool.yml"
 ver = m.group(1)
 old = "<h3>Config by APTunnel</h3>"
-new = f"<h3>Config by APTunnel Version {ver}<br>All Rights Reserved &copy; 2026</h3>"
+new = f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>"
 total = 0
 for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
     c = open(p, encoding="utf-8").read()
@@ -193,102 +193,23 @@ for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True
     if n:
         open(p, "w", encoding="utf-8").write(c.replace(old, new))
         total += n
-        print(f"   {os.path.relpath(p, root)}: {n}x -> 2 baris 'Config by APTunnel Version {ver}' / 'All Rights Reserved (c) 2026'")
+        print(f"   {os.path.relpath(p, root)}: {n}x -> 'Config by APTunnel {ver} | (c) 2026 All Rights Reserved'")
 assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (harus >= 3)"
 print(f"   versi dipakai: {ver} (dari versionName APK)")
-
-# MIGRASI catatan lama: catatan tersimpan sebagai HTML utuh di DALAM data config,
-# jadi config lama (dibuat sebelum patch) tetap memuat teks lama walau template
-# aplikasi sudah baru. Patch TunnelConfig.getMessage() agar setiap kali catatan
-# dibaca (tampilan Beranda, editor, serializer ekspor), SEMUA format catatan lama
-# di-upgrade ke format 2 baris sekarang:
-#   1. '<h3>Config by APTunnel</h3>'                    (rebrand pertama)
-#   2. '<h3>Config by 1FTunnel</h3>'                   (config komunitas asli)
-#   3. '<h3>Config by APTunnel 0.7.26 | (c) ... '</h3>' (format 1 baris build sblm)
-# Config lama di HP langsung tampil baru tanpa harus dibuat ulang; simpan ulang
-# config akan membetulkan data tersimpannya.
-#
-# KONSEKUENSI + COMPENSATION: getMessage() yang mengubah teks juga mengubah hasil
-# serialisasi JSON config, sedangkan validasi impor (s3/b0.a, dipakai juga saat
-# impor di t3/p — gagal = IllegalArgumentException) membandingkan checksum
-# tersimpan dengan SHA-256 atas JSON hasil re-serialisasi (via getMessage), jadi
-# config komunitas lama akan ditolak dengan "Config checksum does not match".
-# Karena itu getChecksum() juga dipatch selalu mengembalikan null: validasi
-# checksum dilewati (config tanpa checksum memang dilewati dari sananya), dan
-# file ekspor tidak lagi menyertakan checksum. Validasi lain (UUID, name, port,
-# dst.) tetap berjalan normal.
-tp = os.path.join(root, "smali", "com", "oneftunnel", "app", "data", "model", "TunnelConfig.smali")
-assert os.path.exists(tp), "TunnelConfig.smali tidak ditemukan"
-c = open(tp, encoding="utf-8").read()
-
-old_getter = (".method public final getMessage()Ljava/lang/String;\n"
-              "    .locals 1\n\n"
-              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
-              "    return-object v0\n"
-              ".end method")
-# Regex replaceAll (bukan exact-match): config komunitas bisa membawa varian
-# teks catatan apa pun, jadi tangkap SEMUA '<h3>Config by ...</h3>' termasuk
-# yang nested/multiline. Teks format baru ikut match tapi ter-replace dengan
-# isi yang sama (idempoten). $ dan \ tidak ada di teks pengganti, jadi aman
-# terhadap aturan escape replaceAll.
-regex_old = "(?s)<h3>Config by.*?</h3>"
-new_getter = (".method public final getMessage()Ljava/lang/String;\n"
-              "    .locals 3\n\n"
-              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
-              "    if-eqz v0, :cond_ret\n\n"
-              '    const-string v1, "' + regex_old + '"\n\n'
-              "    invoke-static {v1}, Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;\n\n"
-              "    move-result-object v1\n\n"
-              "    invoke-virtual {v1, v0}, Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;\n\n"
-              "    move-result-object v1\n\n"
-              '    const-string v2, "' + new + '"\n\n'
-              "    invoke-virtual {v1, v2}, Ljava/util/regex/Matcher;->replaceAll(Ljava/lang/String;)Ljava/lang/String;\n\n"
-              "    move-result-object v0\n\n"
-              "    :cond_ret\n    return-object v0\n.end method")
-assert old_getter in c, "bentuk TunnelConfig.getMessage() tidak sesuai perkiraan"
-c = c.replace(old_getter, new_getter, 1)
-
-old_ck = (".method public final getChecksum()Ljava/lang/String;\n"
-          "    .locals 1\n\n"
-          "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->checksum:Ljava/lang/String;\n\n"
-          "    return-object v0\n"
-          ".end method")
-new_ck = (".method public final getChecksum()Ljava/lang/String;\n"
-          "    .locals 1\n\n"
-          "    const/4 v0, 0x0\n\n"
-          "    return-object v0\n"
-          ".end method")
-assert old_ck in c, "bentuk TunnelConfig.getChecksum() tidak sesuai perkiraan"
-c = c.replace(old_ck, new_ck, 1)
-
-open(tp, "w", encoding="utf-8").write(c)
-print("   TunnelConfig.getMessage(): SEMUA varian catatan lama di-upgrade via regex saat dibaca")
-print("   TunnelConfig.getChecksum(): selalu null (validasi checksum config dilewati)")
 PY
 
-echo "==> set versionCode (harus monoton naik antar build yang dipublish)"
-# Dulu: bump +1 dari base -> SEMUA build selalu versionCode 153, file baru tak
-# bisa dibedakan dari lama di HP dan update bisa terlewat. Sekarang: CI memberi
-# APTUNNEL_VERSION_CODE=152+GITHUB_RUN_NUMBER (monoton naik tiap run, cek di
-# workflow), jadi tiap build punya versionCode unik dan makin besar. Build
-# lokal tanpa env: fallback bump +1.
+echo "==> bump versionCode (+1) agar update terdeteksi sebagai versi baru"
+# ikon/label launcher di sebagian ROM tetap pakai cache sampai ada update
+# versionCode; bump membuat instal ulang selalu dianggap pembaruan bersih
 python3 - "$WORK/src/apktool.yml" <<'PY'
-import os, re, sys
+import re, sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-env = os.environ.get("APTUNNEL_VERSION_CODE", "").strip()
-if env:
-    assert re.fullmatch(r"\d+", env), "APTUNNEL_VERSION_CODE harus angka: %r" % env
-    src = "APTUNNEL_VERSION_CODE (CI: 152+run_number)"
-else:
-    m = re.search(r"versionCode:\s*(\d+)", c)
-    assert m, "versionCode tidak ditemukan di apktool.yml"
-    env = str(int(m.group(1)) + 1)
-    src = "bump otomatis (+1, build lokal)"
-c2, n = re.subn(r"versionCode:\s*\d+", f"versionCode: {env}", c, count=1)
+c2, n = re.subn(r"versionCode:\s*(\d+)",
+                lambda m: f"versionCode: {int(m.group(1)) + 1}", c, count=1)
 assert n == 1, "versionCode tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
-print(f"   versionCode -> {env} ({src})")
+print("   " + re.search(r"versionCode:\s*\d+", c2).group(0))
 PY
 
 echo "==> rebuild (unsigned)"
