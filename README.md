@@ -9,9 +9,14 @@ Two builds live in this repo:
    zipaligned and signed (v1+v2) with the repo's own keystore (stored in GitHub
    Secrets). The package id stays `com.oneftunnel.app` so all engines keep working.
    Artifact name: `APTunnel-apk`.
-   *Note:* it is signed with a **different key** than the store original —
-   uninstall the original app before installing, and the app's own integrity
-   checks (if any) may complain.
+   Extra patches applied by `rebrand/rebrand.sh`:
+   - the connect-time validator (`x3/k.e(TunnelConfig)`), which pins the APK's
+     signing-certificate SHA-256 to the original 1FTunnel cert and fails
+     connects with `ERR Invalid config.`, is neutralized so this re-signed
+     build can actually tunnel;
+   - the "Impor Link" placeholder shows `aptunnel://` (link parser and share
+     builder still use/accept `1ftunnel://` so community config links keep
+     working).
 2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
    renamed to APTunnel. Its separate CI workflow was removed — only the
    `build-aptunnel.yml` workflow builds in CI now.
