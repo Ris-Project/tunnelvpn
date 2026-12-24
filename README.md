@@ -36,7 +36,17 @@ Two builds live in this repo:
      import stays MIME-based so old `.1ftnl` files keep importing;
    - the Beranda page gets a branded banner (circular APTunnel badge, globe,
      "Fast / Secure / Reliable" tagline) above the profile panel — image at
-     `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`.
+     `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`;
+   - the config-note HTML template ("Config by 1FTunnel") becomes
+     `Config by APTunnel <versionName> | © 2026 All Rights Reserved ✓` — the
+     version is read from `apktool.yml` at build time, so it always follows the
+     APK version;
+   - the launcher icon is replaced with the generated APTunnel logo at every
+     density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
+     fallback) — if a phone still shows the old icon after updating, uninstall
+     the app first and reinstall (launcher icon cache), or reboot;
+   - `versionCode` is bumped (+1) on every build so reinstalls are treated as a
+     clean update.
 2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
    renamed to APTunnel. Its separate CI workflow was removed — only the
    `build-aptunnel.yml` workflow builds in CI now.

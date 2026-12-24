@@ -137,6 +137,11 @@ grep -rl "logo_1ftunnel\|ic_stat_1ftunnel\|Theme.OneFTunnel" res AndroidManifest
 
 echo "==> pasang ikon APTunnel baru (hasil generate)"
 cp "$ROOT/rebrand/icons/logo_aptunnel.png" "$WORK/src/res/drawable-nodpi/logo_aptunnel.png"
+# ikon launcher per-densitas (48/72/96/144/192px) agar tajam di semua perangkat
+# dan terbaca konsisten oleh launcher/resolver (bukan hanya fallback nodpi)
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  cp "$ROOT/rebrand/icons/logo_aptunnel-$d.png" "$WORK/src/res/drawable-$d/logo_aptunnel.png"
+done
 for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   cp "$ROOT/rebrand/icons/ic_stat_aptunnel-$d.png" "$WORK/src/res/drawable-$d/ic_stat_aptunnel.png"
 done
@@ -165,6 +170,47 @@ echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 # impor sendiri berbasis MIME (octet-stream) jadi file lama tetap bisa diimpor
 grep -rl "\.1ftnl" smali* 2>/dev/null | xargs -r sed -i 's/\.1ftnl/.aptnl/g'
 find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.aptnl/g' {} \;
+
+echo "==> catatan config: 'Config by APTunnel <versi APK> | © 2026 All Rights Reserved'"
+# template HTML catatan config (smali c4/f0 & c4/i1) memuat <h3>Config by 1FTunnel</h3>
+# yang setelah rebrand global menjadi 'Config by APTunnel'. Teksnya diganti agar
+# memuat versi APK (diambil dari versionName apktool.yml, jadi otomatis ikut
+# versi APK setiap build). &copy; dan &#10003; pakai entity HTML karena teks ini
+# dirender WebView, sekaligus aman sebagai string ASCII di smali.
+python3 - "$WORK/src" <<'PY'
+import glob, os, re, sys
+root = sys.argv[1]
+ym = open(os.path.join(root, "apktool.yml"), encoding="utf-8").read()
+m = re.search(r"^\s*versionName:\s*'?([^'\s]+)'?", ym, re.M)
+assert m, "versionName tidak ditemukan di apktool.yml"
+ver = m.group(1)
+old = "<h3>Config by APTunnel</h3>"
+new = f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>"
+total = 0
+for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
+    c = open(p, encoding="utf-8").read()
+    n = c.count(old)
+    if n:
+        open(p, "w", encoding="utf-8").write(c.replace(old, new))
+        total += n
+        print(f"   {os.path.relpath(p, root)}: {n}x -> 'Config by APTunnel {ver} | (c) 2026 All Rights Reserved'")
+assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (harus >= 3)"
+print(f"   versi dipakai: {ver} (dari versionName APK)")
+PY
+
+echo "==> bump versionCode (+1) agar update terdeteksi sebagai versi baru"
+# ikon/label launcher di sebagian ROM tetap pakai cache sampai ada update
+# versionCode; bump membuat instal ulang selalu dianggap pembaruan bersih
+python3 - "$WORK/src/apktool.yml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+c2, n = re.subn(r"versionCode:\s*(\d+)",
+                lambda m: f"versionCode: {int(m.group(1)) + 1}", c, count=1)
+assert n == 1, "versionCode tidak ditemukan di apktool.yml"
+open(p, "w", encoding="utf-8").write(c2)
+print("   " + re.search(r"versionCode:\s*\d+", c2).group(0))
+PY
 
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"

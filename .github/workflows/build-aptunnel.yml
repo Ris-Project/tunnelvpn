@@ -79,6 +79,33 @@ jobs:
             echo "::error::Konstanta hash sertifikat native belum ter-patch"
             exit 1
           fi
+          # sanity: ikon launcher baru terpasang di semua densitas.
+          # Cek dimensi dari header PNG (aapt boleh kompresi ulang PNG,
+          # jadi byte boleh beda selama piksel/dimensi sama).
+          png_dims() {
+            unzip -p rebrand/APTunnel.apk "$1" | od -An -tu1 -j16 -N8 | \
+              awk '{printf "%dx%d\n", $1*16777216+$2*65536+$3*256+$4, $5*16777216+$6*65536+$7*256+$8}'
+          }
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            case "$d" in
+              mdpi) s=48;; hdpi) s=72;; xhdpi) s=96;; xxhdpi) s=144;; xxxhdpi) s=192;;
+            esac
+            got="$(png_dims "res/drawable-$d/logo_aptunnel.png")"
+            if [ "$got" = "${s}x${s}" ]; then
+              echo "Ikon launcher $d: OK ($got)"
+            else
+              echo "::error::Ikon launcher $d salah/di APK tidak ada (dapat: $got, harap: ${s}x${s})"
+              exit 1
+            fi
+          done
+          # sanity: teks catatan baru ada di dex
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | \
+            grep -aq "All Rights Reserved"; then
+            echo "Catatan config 'Config by APTunnel <versi> | (c) 2026 ...': OK"
+          else
+            echo "::error::Teks catatan baru tidak ditemukan di dex"
+            exit 1
+          fi
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)
