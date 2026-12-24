@@ -31,7 +31,12 @@ Two builds live in this repo:
      config files/links keep decrypting;
    - the "Impor Link" placeholder shows `aptunnel://` (link parser and share
      builder still use/accept `1ftunnel://` so community config links keep
-     working).
+     working);
+   - exported config files are now named `<config>.aptnl` (was `.1ftnl`);
+     import stays MIME-based so old `.1ftnl` files keep importing;
+   - the Beranda page gets a branded banner (circular APTunnel badge, globe,
+     "Fast / Secure / Reliable" tagline) above the profile panel — image at
+     `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`.
 2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
    renamed to APTunnel. Its separate CI workflow was removed — only the
    `build-aptunnel.yml` workflow builds in CI now.

@@ -141,6 +141,31 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   cp "$ROOT/rebrand/icons/ic_stat_aptunnel-$d.png" "$WORK/src/res/drawable-$d/ic_stat_aptunnel.png"
 done
 
+echo "==> pasang banner beranda APTunnel (logo + tagline, seperti desain pemilik)"
+cp "$ROOT/rebrand/icons/banner_aptunnel.png" "$WORK/src/res/drawable-nodpi/banner_aptunnel.png"
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p).read()
+if "banner_aptunnel" in c:
+    print("   fragment_home: banner sudah terpasang, skip")
+else:
+    banner = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
+              ' android:layout_marginBottom="12.0dip" android:background="@drawable/banner_aptunnel"'
+              ' android:contentDescription="@string/app_name" />\n')
+    anchor = '        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_panel"'
+    assert anchor in c, "anchor panel profil tidak ditemukan di fragment_home.xml"
+    c = c.replace(anchor, banner + anchor, 1)
+    open(p, "w").write(c)
+    print("   fragment_home: ImageView banner disisipkan di atas panel profil")
+PY
+
+echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
+# builder nama file ekspor (smali) + pesan gagal impor (values/values-in);
+# impor sendiri berbasis MIME (octet-stream) jadi file lama tetap bisa diimpor
+grep -rl "\.1ftnl" smali* 2>/dev/null | xargs -r sed -i 's/\.1ftnl/.aptnl/g'
+find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.aptnl/g' {} \;
+
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"
 echo "==> selesai: $OUT"
