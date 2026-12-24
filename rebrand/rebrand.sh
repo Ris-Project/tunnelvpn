@@ -237,6 +237,330 @@ assert patched >= 1, "f4/j.smali tidak ditemukan"
 print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
 PY
 
+echo "==> tema neon gelap APTunnel (tampilan & tema kaya di foto pemilik)"
+# Reskin penuh: hitam pekat + panel neon cyan ala sci-fi (frame glow), tombol
+# connect gradient hijau->biru, pill status hijau neon, bottom nav pill
+# mengambang, judul header pill, aksen cyan di seluruh halaman.
+#  1) palet warna — values (mode terang) & values-night (mode gelap) dibuat
+#     SAMA, aplikasi selalu tampil neon gelap apa pun mode sistem
+python3 - "$WORK/src" <<'PY'
+import glob, os, re, sys
+root = sys.argv[1]
+PAL = {
+    "surface": "#ff000000",
+    "panel": "#ff0a1418",
+    "panel_soft": "#ff102028",
+    "teal": "#ff2bd9e8",
+    "teal_dark": "#ff8deeff",
+    "teal_soft": "#ff123240",
+    "ink": "#ffeef7fa",
+    "muted": "#ff8fa8b2",
+    "line": "#ff2a7a8c",
+    "status_background": "#ff17c964",
+    "status_line": "#ff54ff9c",
+    "red": "#ffff6b61",
+    "red_soft": "#ff3a1d1b",
+    "green": "#ff37e37e",
+    "blue": "#ff59a9f2",
+    "amber": "#fff0b449",
+    "warning_background": "#ff3b2f14",
+    "warning_line": "#ff8a6d1f",
+}
+# CATATAN: form_input_stroke / form_toggle_* ada sebagai file selector di
+# res/color/ (bukan values) dan merujuk palet (teal/line/ink/panel) — ikut
+# neon otomatis. JANGAN mendefinisikannya ulang di values (aapt2 konflik).
+files = sorted(set(glob.glob(os.path.join(root, "res", "values", "colors.xml"))
+                   + glob.glob(os.path.join(root, "res", "values-night", "colors.xml"))))
+assert len(files) == 2, f"colors.xml values/values-night: {files}"
+total = 0
+for p in files:
+    c = open(p, encoding="utf-8").read()
+    subs = 0
+    for name, hexv in PAL.items():
+        c, n = re.subn(r'<color name="%s">[^<]*</color>' % re.escape(name),
+                       '<color name="%s">%s</color>' % (name, hexv), c)
+        subs += n
+        if n == 0:
+            c = c.replace("</resources>",
+                          f'    <color name="{name}">{hexv}</color>\n</resources>')
+            subs += 1
+    open(p, "w", encoding="utf-8").write(c)
+    total += subs
+    print(f"   {os.path.relpath(p, root)}: {subs} warna neon")
+assert total >= 24, f"palet hanya {total} warna (harus >= 24)"
+PY
+#  2) ikon status bar/system bar putih (latap hitam) di kedua mode
+sed -i 's|<bool name="light_system_bars">true</bool>|<bool name="light_system_bars">false</bool>|' "$WORK/src/res/values/bools.xml"
+
+#  3) drawable panel, input, status pill, popup menu -> versi neon
+cat > "$WORK/src/res/drawable/bg_panel.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="20.0dip" />
+            <solid android:color="#142bd9e8" />
+            <stroke android:width="5.0dip" android:color="#2635e0f5" />
+        </shape>
+    </item>
+    <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="16.0dip" />
+            <gradient android:angle="270.0" android:endColor="#ff060c11" android:startColor="#ff122430" />
+            <stroke android:width="1.5dip" android:color="#ff35e0f5" />
+            <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_input.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff0a161c" />
+    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <corners android:radius="10.0dip" />
+    <padding android:bottom="8.0dip" android:left="12.0dip" android:right="12.0dip" android:top="8.0dip" />
+</shape>
+XML
+cat > "$WORK/src/res/drawable/bg_status.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="20.0dip" />
+            <solid android:color="#3337ff8c" />
+            <stroke android:width="4.0dip" android:color="#2647ff9d" />
+        </shape>
+    </item>
+    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="18.0dip" />
+            <gradient android:angle="0.0" android:endColor="#ff0f9e46" android:startColor="#ff19d75e" />
+            <stroke android:width="1.0dip" android:color="#ff5cff9d" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_action_menu.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff0a161c" />
+    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <corners android:radius="18.0dip" />
+</shape>
+XML
+cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="27.0dip" />
+            <solid android:color="#262bd9e8" />
+            <stroke android:width="5.0dip" android:color="#3335e0f5" />
+        </shape>
+    </item>
+    <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="25.0dip" />
+            <gradient android:angle="0.0" android:endColor="#ff1e86ff" android:startColor="#ff30e85a" />
+            <stroke android:width="1.5dip" android:color="#ff54ff9c" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="30.0dip" />
+            <solid android:color="#262bd9e8" />
+            <stroke android:width="5.0dip" android:color="#2e35e0f5" />
+        </shape>
+    </item>
+    <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="27.0dip" />
+            <solid android:color="#ff0a161c" />
+            <stroke android:width="1.5dip" android:color="#ff35e0f5" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_title_pill.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff0a161c" />
+    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <corners android:radius="16.0dip" />
+    <padding android:bottom="8.0dip" android:left="16.0dip" android:right="16.0dip" android:top="8.0dip" />
+</shape>
+XML
+cat > "$WORK/src/res/drawable/ic_neon_person.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.0dip" android:height="16.0dip"
+    android:viewportWidth="24.0" android:viewportHeight="24.0">
+    <path android:fillColor="#ff35e0f5"
+        android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
+</vector>
+XML
+cat > "$WORK/src/res/drawable/ic_neon_bars.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.0dip" android:height="16.0dip"
+    android:viewportWidth="24.0" android:viewportHeight="24.0">
+    <path android:fillColor="#ff35e0f5"
+        android:pathData="M4,13h4v7h-4z M10,7h4v13h-4z M16,1h4v19h-4z" />
+</vector>
+XML
+mkdir -p "$WORK/src/res/color"
+cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<selector
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#ff35e0f5" android:state_checked="true" />
+    <item android:color="#ff7f9aa4" />
+</selector>
+XML
+#  4) item popup/dropdown yang masih hard-code putih -> navy gelap
+for f in bg_action_menu_item.xml bg_dropdown_option.xml; do
+  p="$WORK/src/res/drawable/$f"
+  assert_cnt=$(grep -c '#ffffffff' "$p" || true)
+  if [ "$assert_cnt" -ge 1 ]; then
+    sed -i 's|#ffffffff|#ff0a161c|g' "$p"
+    echo "   $f: solid putih -> navy gelap ($assert_cnt tempat)"
+  fi
+done
+
+#  5) styles tombol: stroke outlined -> neon cyan (Secondary & Chip)
+python3 - "$WORK/src/res/values/styles.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+def patch_style(c, style, old, new):
+    m = re.search(r'<style name="%s".*?</style>' % re.escape(style), c, re.S)
+    assert m, f"style {style} tidak ditemukan"
+    b = m.group(0)
+    assert old in b, f"{style}: {old!r} tidak ada di blok style"
+    return c[:m.start()] + b.replace(old, new, 1) + c[m.end():]
+c = patch_style(c, "Widget.OneFTunnel.Button.Secondary",
+                'strokeColor">@color/line', 'strokeColor">@color/teal')
+c = patch_style(c, "Widget.OneFTunnel.Button.Chip",
+                'strokeColor">@color/line', 'strokeColor">@color/teal')
+open(p, "w", encoding="utf-8").write(c)
+print("   styles: stroke Secondary & Chip -> cyan neon")
+PY
+
+#  6) layout activity_main: bottom nav pill mengambang + status putih +
+#     judul app jadi pill neon italic
+python3 - "$WORK/src/res/layout/activity_main.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+old_nav = ('<com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/bottomNavigation" '
+           'android:background="@color/panel" android:layout_width="fill_parent" android:layout_height="72.0dip" '
+           'app:itemActiveIndicatorStyle="@null" app:itemBackground="@android:color/transparent" app:itemIconSize="24.0dip" '
+           'app:itemIconTint="@color/teal" app:itemRippleColor="@android:color/transparent" app:itemTextColor="@color/ink" '
+           'app:labelVisibilityMode="labeled" app:menu="@menu/bottom_nav" />')
+new_nav = ('<com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/bottomNavigation" '
+           'android:background="@drawable/bg_bottom_nav" android:layout_width="fill_parent" android:layout_height="64.0dip" '
+           'android:layout_marginTop="6.0dip" android:layout_marginBottom="10.0dip" android:layout_marginStart="12.0dip" '
+           'android:layout_marginEnd="12.0dip" '
+           'app:itemActiveIndicatorStyle="@null" app:itemBackground="@android:color/transparent" app:itemIconSize="24.0dip" '
+           'app:itemIconTint="@color/nav_item_tint" app:itemRippleColor="@android:color/transparent" '
+           'app:itemTextColor="@color/nav_item_tint" app:labelVisibilityMode="labeled" app:menu="@menu/bottom_nav" />')
+assert c.count(old_nav) == 1, "tag BottomNavigationView tidak persis 1x"
+c = c.replace(old_nav, new_nav)
+old_status = 'android:textStyle="bold" android:textColor="@color/teal_dark" android:id="@id/headerStatusText"'
+assert c.count(old_status) == 1, "headerStatusText tidak persis 1x"
+c = c.replace(old_status,
+              'android:textStyle="bold" android:textColor="#ffffffff" android:id="@id/headerStatusText"')
+old_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="@color/ink" '
+             'android:ellipsize="end" android:gravity="center_vertical" android:layout_width="0.0dip" '
+             'android:layout_height="wrap_content" android:text="@string/app_name" android:maxLines="1" '
+             'android:includeFontPadding="false" android:layout_weight="1.0" android:layout_marginStart="8.0dip" />')
+new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold|italic" android:textColor="#ffffffff" '
+             'android:ellipsize="end" android:gravity="center_vertical" android:background="@drawable/bg_title_pill" '
+             'android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="@string/app_name" '
+             'android:maxLines="1" android:includeFontPadding="false" android:layout_weight="1.0" '
+             'android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip" />')
+assert c.count(old_title) == 1, "tag judul app tidak persis 1x"
+c = c.replace(old_title, new_title)
+open(p, "w", encoding="utf-8").write(c)
+print("   activity_main: bottom nav pill, status putih, judul pill italic")
+PY
+#  7) drawer: pill versi -> teks putih
+sed -i 's|android:textColor="@color/teal_dark" android:id="@id/drawerVersionText"|android:textColor="#ffffffff" android:id="@id/drawerVersionText"|' "$WORK/src/res/layout/drawer_header.xml"
+
+#  8) fragment_home: label Profil putih bold + ikon person, judul Catatan
+#     + ikon bars, tombol connect -> gradient neon (backgroundTint null)
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+old_prof = ('<TextView android:textSize="14.0sp" android:textColor="@color/muted" '
+            'android:layout_width="fill_parent" android:layout_height="wrap_content" '
+            'android:text="@string/home_profile_label" />')
+new_prof = ('<TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="#ffffffff" '
+            'android:drawableStart="@drawable/ic_neon_person" android:drawablePadding="8.0dip" '
+            'android:layout_width="fill_parent" android:layout_height="wrap_content" '
+            'android:text="@string/home_profile_label" />')
+assert c.count(old_prof) == 1, "label Profil tidak persis 1x"
+c = c.replace(old_prof, new_prof)
+old_note = ('<TextView android:textSize="12.0sp" android:textStyle="bold" android:textColor="@color/ink" '
+            'android:id="@id/noteTitleText"')
+assert c.count(old_note) == 1, "noteTitleText tidak persis 1x"
+c = c.replace(old_note,
+              '<TextView android:textSize="12.0sp" android:textStyle="bold" android:textColor="@color/ink" '
+              'android:drawableStart="@drawable/ic_neon_bars" android:drawablePadding="8.0dip" '
+              'android:id="@id/noteTitleText"')
+old_conn = ('<com.google.android.material.button.MaterialButton android:id="@id/connectButton" '
+            'android:layout_width="fill_parent" android:layout_height="52.0dip" android:layout_marginTop="16.0dip" '
+            'android:text="@string/action_connect" app:icon="@drawable/ic_power" '
+            'style="@style/Widget.OneFTunnel.Button.Primary" />')
+new_conn = ('<com.google.android.material.button.MaterialButton android:id="@id/connectButton" '
+            'android:background="@drawable/bg_connect_neon" app:backgroundTint="@null" android:textStyle="bold" '
+            'android:layout_width="fill_parent" android:layout_height="52.0dip" android:layout_marginTop="16.0dip" '
+            'android:text="@string/action_connect" app:icon="@drawable/ic_power" '
+            'style="@style/Widget.OneFTunnel.Button.Primary" />')
+assert c.count(old_conn) == 1, "tombol connect tidak persis 1x"
+c = c.replace(old_conn, new_conn)
+open(p, "w", encoding="utf-8").write(c)
+print("   fragment_home: label Profil + ikon, Catatan + ikon, connect gradient")
+PY
+
+#  9) smali f4/j: buang setBackgroundTintList runtime agar gradient tetap
+#     tampil di kedua state (tersambung/terputus) — sebelumnya tint diubah
+#     merah/teal saat runtime dan menutupi background gradient
+python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
+import sys
+p = sys.argv[1]
+needle = "setBackgroundTintList(Landroid/content/res/ColorStateList;)V"
+lines = open(p, encoding="utf-8").readlines()
+hits = [i for i, ln in enumerate(lines) if needle in ln
+        and "MaterialButton;->" in ln]
+assert len(hits) == 1, f"setBackgroundTintList MaterialButton di f4/j: {len(hits)}x (harus 1x)"
+del lines[hits[0]]
+open(p, "w", encoding="utf-8").writelines(lines)
+print("   f4/j: runtime tint connect dibuang (gradient permanen)")
+PY
+
+#  10) sanity: semua aset tema baru harus ada
+for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
+         ic_neon_person.xml ic_neon_bars.xml; do
+  test -f "$WORK/src/res/drawable/$f" || { echo "ERROR: res/drawable/$f hilang" >&2; exit 1; }
+done
+test -f "$WORK/src/res/color/nav_item_tint.xml" || { echo "ERROR: nav_item_tint.xml hilang" >&2; exit 1; }
+echo "   tema neon: semua aset terpasang"
+
 echo "==> set versionCode (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release

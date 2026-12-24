@@ -34,9 +34,11 @@ Two builds live in this repo:
      working);
    - exported config files are now named `<config>.aptnl` (was `.1ftnl`);
      import stays MIME-based so old `.1ftnl` files keep importing;
-   - the Beranda page gets a branded banner (circular APTunnel badge, globe,
-     "Fast / Secure / Reliable" tagline) above the profile panel — image at
-     `rebrand/icons/banner_aptunnel.png` inserted into `fragment_home.xml`;
+  - the Beranda page gets a branded banner above the profile panel — the
+    neon sci-fi frame version ("A" ring logo + shield, globe, italic
+    "APTunnel", "Fast • Secure • Reliable" tagline), cropped from the
+    owner's design photo into `rebrand/icons/banner_aptunnel.png` and
+    inserted into `fragment_home.xml`;
    - the config-note HTML template ("Config by 1FTunnel") becomes the plain
     `Config by APTunnel` — no version suffix, no copyright line (owner's
     request); CI sanity-checks that the long variant never reappears;
@@ -47,6 +49,19 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
+  - **neon dark theme (matches the owner's design photo)**: the whole app is
+    reskinned to a black + neon-cyan sci-fi look in BOTH system modes (the
+    `values` and `values-night` palettes are forced identical):
+    glowing cyan panel frames (`bg_panel`, `bg_input`, popups), a green→blue
+    gradient connect button (`bg_connect_neon`, with the runtime red/teal
+    background tint in `f4/j.smali` removed so the gradient always shows), a
+    green glowing status pill (`bg_status`), a floating rounded bottom
+    navigation pill with a cyan active state (`bg_bottom_nav` +
+    `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
+    neon icons next to the Profil/Catatan labels (`ic_neon_person`,
+    `ic_neon_bars`), and outlined buttons/chips restyled with cyan strokes.
+    CI sanity-checks that all six new theme resources plus the banner
+    (1225×477) ship inside the APK;
    - **removed for good (owner's request)**: the "Config Otomatis" screen
      (`AutoConfigActivity`, `configs/`, `classes3.dex`) and the in-app
      auto-updater (`UpdateChecker`, `release-info` branch,

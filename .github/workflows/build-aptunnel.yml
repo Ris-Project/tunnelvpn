@@ -139,6 +139,23 @@ jobs:
             echo "::error::Permission REQUEST_INSTALL_PACKAGES masih ada di manifest (sisa fitur lama)"
             exit 1
           fi
+          # sanity: tema neon gelap (tampilan sesuai foto pemilik) terpasang
+          for r in res/drawable/bg_connect_neon.xml res/drawable/bg_bottom_nav.xml \
+                   res/drawable/bg_title_pill.xml res/drawable/ic_neon_person.xml \
+                   res/drawable/ic_neon_bars.xml res/color/nav_item_tint.xml; do
+            if ! unzip -l rebrand/APTunnel.apk | grep -q "$r"; then
+              echo "::error::Aset tema neon $r tidak ada di APK"
+              exit 1
+            fi
+          done
+          echo "Aset tema neon: OK (6/6)"
+          # sanity: banner neon beranda (crop dari foto pemilik) terpasang
+          if [ "$(png_dims "res/drawable-nodpi/banner_aptunnel.png")" = "1225x477" ]; then
+            echo "Banner neon beranda: OK (1225x477)"
+          else
+            echo "::error::Banner beranda salah (harap 1225x477, dapat: $(png_dims res/drawable-nodpi/banner_aptunnel.png))"
+            exit 1
+          fi
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)
