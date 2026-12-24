@@ -119,17 +119,21 @@ jobs:
             echo "::error::Teks catatan baru tidak ditemukan di dex mana pun"
             exit 1
           fi
-          # sanity: bytecode migrasi regex getMessage() benar-benar ada
-          # (pattern '<h3>Config by ...' -> replaceAll)
+          # sanity: bytecode migrasi getMessage() benar-benar ada. Marker
+          # yang dicek adalah string pattern regex di string pool dex
+          # (class/nama method disimpan terpisah di dex, jadi tidak bisa
+          # digrep sebagai 'Matcher;->replaceAll').
           if unzip -p rebrand/APTunnel.apk classes.dex | \
-            grep -aq "java/util/regex/Matcher;->replaceAll"; then
+            grep -aq "(?s)<h3>Config by"; then
             echo "Migrasi catatan lama via getMessage() regex: OK"
           else
             echo "::error::Bytecode migrasi getMessage() tidak ditemukan di dex"
             exit 1
           fi
           # tampilkan identitas build agar mudah diverifikasi user
-          "$BT/aapt" dump badging rebrand/APTunnel.apk | head -1
+          # (aapt exit 141 = SIGPIPE karena head menutup pipe; abaikan)
+          "$BT/aapt" dump badging rebrand/APTunnel.apk > /tmp/badging.txt 2>/dev/null || true
+          head -1 /tmp/badging.txt
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)
