@@ -6,6 +6,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APKTOOL_JAR="${APKTOOL_JAR:?set APKTOOL_JAR=/path/to/apktool.jar}"
+# jadikan absolut — script akan cd ke dalam build dir, path relatif tak lagi valid
+APKTOOL_JAR="$(realpath "$APKTOOL_JAR")"
 BASE_APK="$ROOT/rebrand/base/1ftunnel-v0.7.26.apk"
 WORK="$ROOT/rebrand/build"
 OUT="$ROOT/rebrand/APTunnel-unsigned.apk"
