@@ -12,17 +12,18 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
 
 1. Buka aplikasi **APTunnel** → buat / pilih config yang ingin dibagikan.
 2. Masuk menu **Config → Config Actions → Share / Bagikan sebagai Link**.
-   Aplikasi akan menghasilkan link berformat:
+   Aplikasi akan menghasilkan link satu baris berformat:
 
    ```
-   aptunnel://1FTnl/xxxxxxxxxxxx...
+   aptunnel://c/1PkkrAMVmGVKJQj1SALlCOpbJ...
    ```
 
 3. Salin link tersebut (satu link = satu config).
 
-> Penting: gunakan **link hasil bagikan aplikasi APTunnel** (diawali
-> `aptunnel://`). Link mentah `vmess://` / `vless://` / `trojan://` tidak akan
-> terbuka langsung dari layar Config Otomatis.
+   > Format `aptunnel://1FTnl/...` dari versi lama juga tetap diterima.
+   > Yang penting link diawali `aptunnel://` (hasil bagikan aplikasi APTunnel).
+   > Link mentah `vmess://` / `vless://` / `trojan://` tidak akan terbuka
+   > langsung dari layar Config Otomatis.
 
 ## 2. Cara menambahkan config ke daftar (lewat situs GitHub, tanpa tools)
 
@@ -38,7 +39,7 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
      "configs": [
        {
          "name": "Telkomsel SSL/TLS 7 Hari",
-         "link": "aptunnel://1FTnl/xxxxxxx",
+         "link": "aptunnel://c/1PkkrAMVmGVKJQj1SALlCOpbJ...",
          "date": "2026-12-25",
          "note": "umur 7 hari, Kuota tiket"
        }
@@ -57,7 +58,7 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
 | `updated` | ya    | Tanggal terakhir admin memperbarui daftar (tampil di aplikasi).   |
 | `configs` | ya    | Array daftar config (boleh kosong `[]`).                          |
 | `name`    | ya    | Nama config yang tampil ke pengguna (bebas, singkat dan jelas).   |
-| `link`    | ya    | Link `aptunnel://1FTnl/...` hasil bagikan dari aplikasi APTunnel. |
+| `link`    | ya    | Link `aptunnel://c/...` hasil bagikan dari aplikasi APTunnel.     |
 | `date`    | opsional | Tanggal config dibuat / masa aktif, tampil di baris config.     |
 | `note`    | opsional | Catatan singkat, mis. "umur 7 hari" atau "untuk Tri".           |
 
