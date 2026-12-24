@@ -70,6 +70,40 @@ open(p, "w").write(c)
 print("   x3/k: e(TunnelConfig), c(), d(Z) -> selalu true (cek signature di-bypass)")
 PY
 
+echo "==> patch konstanta SHA-256 sertifikat di native lib & smali (fix ekspor/impor 'Invalid config.')"
+# AKAR MASALAH: liboneftunnel-security.so memverifikasi sertifikat APK langsung
+# di level NATIVE — membaca /base.apk, parsing APK Signing Block, menghitung
+# SHA-256 sertifikat (di-lowercase-kan) lalu membandingkannya dengan konstanta
+# hex milik 1FTunnel asli. Patch smali e()/c()/d(Z) di atas TIDAK menetralkan
+# ini, sehingga NativeSecurity.encrypt/decrypt tetap melempar
+# InvalidConfigException -> toast "Invalid config." saat ekspor/impor config.
+# SOLUSI: ganti konstanta hex 64-char dengan SHA-256 sertifikat keystore yang
+# dipakai menandatangani build ini (dihitung otomatis di workflow CI dan
+# dikirim lewat env SIGNING_CERT_SHA256). Panjang string sama (64 char) jadi
+# patch in-place aman (offset adr/adrp tidak berubah).
+if [ -z "${SIGNING_CERT_SHA256:-}" ]; then
+  echo "   WARNING: SIGNING_CERT_SHA256 tidak diset — cek sertifikat native tetap memakai hash 1FTunnel asli (build lokal unsigned)"
+else
+  python3 - "$WORK/src" "$SIGNING_CERT_SHA256" <<'PY'
+import glob, os, re, sys
+root, new_hash = sys.argv[1], sys.argv[2].strip().lower()
+assert re.fullmatch(r"[0-9a-f]{64}", new_hash), \
+    "SIGNING_CERT_SHA256 harus 64 karakter hex lowercase, dapat: %r" % new_hash
+OLD = b"d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589"
+NEW = new_hash.encode()
+targets = sorted(glob.glob(os.path.join(root, "lib", "*", "liboneftunnel-security.so"))) \
+        + [os.path.join(root, "smali", "x3", "k.smali")]
+assert targets, "target patch hash sertifikat tidak ditemukan"
+for p in targets:
+    assert os.path.exists(p), f"target hilang: {p}"
+    data = open(p, "rb").read()
+    n = data.count(OLD)
+    assert n == 1, f"{os.path.relpath(p, root)}: konstanta hash ditemukan {n}x (harus tepat 1x)"
+    open(p, "wb").write(data.replace(OLD, NEW))
+    print(f"   {os.path.relpath(p, root)}: hash sertifikat -> {new_hash}")
+PY
+fi
+
 echo "==> patch hint impor link: 1ftunnel:// -> aptunnel://"
 # hint dialog Impor Link (id + en); parser link tetap menerima 1ftunnel://
 # dan builder share tetap membuat 1ftunnel:// agar kompatibel dengan link

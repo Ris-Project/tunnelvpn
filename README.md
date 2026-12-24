@@ -14,6 +14,21 @@ Two builds live in this repo:
      signing-certificate SHA-256 to the original 1FTunnel cert and fails
      connects with `ERR Invalid config.`, is neutralized so this re-signed
      build can actually tunnel;
+   - the export/import config-file validator (`x3/k.d(Z)`, `c()`) is neutralized
+     as well;
+   - **certificate-hash constants are re-pinned to the CI keystore**: the native
+     `liboneftunnel-security.so` verifies the APK certificate *natively* (reads
+     `/base.apk`, parses the APK Signing Block, SHA-256-compares the cert against
+     the hardcoded hex of the original 1FTunnel cert) inside
+     `NativeSecurity.encrypt/decrypt` — so before this patch, exporting or
+     importing a config file always failed with `Invalid config.` even though
+     the smali validators were neutralized. The workflow now computes the
+     SHA-256 of the signing certificate from the keystore secret
+     (`keytool -exportcert | sha256sum`) and passes it to `rebrand.sh` via
+     `SIGNING_CERT_SHA256`, which replaces the 64-char hex constant in both
+     ABIs of `liboneftunnel-security.so` and in `smali/x3/k.smali` (same length,
+     in-place, offsets untouched). Export/import now work and community 1FTunnel
+     config files/links keep decrypting;
    - the "Impor Link" placeholder shows `aptunnel://` (link parser and share
      builder still use/accept `1ftunnel://` so community config links keep
      working).
@@ -60,8 +75,11 @@ skeleton.
   refuses to start, check the in-app log.
 
 ## Build
-Open in Android Studio (JDK 17, SDK 36) or just push — GitHub Actions builds a
-debug APK automatically on every push to `main` (see `.github/workflows/`).
+Open in Android Studio (JDK 17, SDK 36) or just push — GitHub Actions builds the
+signed APK automatically on every push to `main` (see
+`.github/workflows/build-aptunnel.yml`), uploads it as the `APTunnel-apk`
+artifact and publishes it to the rolling **`latest` GitHub Release**, so the
+newest APK can always be downloaded without logging in.
 
 ## Source APK fingerprint
 See `docs/APK_METADATA.txt`. Native libraries are copied unchanged from the
