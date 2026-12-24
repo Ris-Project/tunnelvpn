@@ -43,10 +43,14 @@ Two builds live in this repo:
      — the version is read from `apktool.yml` at build time, so it always
      follows the APK version. Because notes are stored as full HTML *inside
      each config*, old configs would keep showing the old text:
-     `TunnelConfig.getMessage()` is patched to transparently upgrade every old
-     note format (original 1FTunnel, first rebrand, previous 1-line format) on
+     `TunnelConfig.getMessage()` is patched with a regex
+     (`(?s)<h3>Config by.*?</h3>` → new note) that transparently upgrades
+     EVERY old note variant — original 1FTunnel, first rebrand, previous
+     1-line format, community oddities (extra symbols, nested tags) — on
      every read (display, editor, export), so existing configs show the new
-     note without recreating them. Since that changes the JSON serialization,
+     note without recreating them. Verified with JVM unit tests
+     (`scripts/NoteRegexTest.java`). Since that changes the JSON
+     serialization,
      `TunnelConfig.getChecksum()` is patched to return `null` so the
      import-time checksum validation ("Config checksum does not match") always
      passes and community configs keep importing; all other validations (UUID,
@@ -55,8 +59,11 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-   - `versionCode` is bumped (+1) on every build so reinstalls are treated as a
-     clean update.
+   - `versionCode` is now unique and monotonically increasing per build
+     (CI: `152 + GITHUB_RUN_NUMBER`, e.g. 160, 161, …; local fallback: base
+     +1). Previously every build was versionCode 153, which made new files
+     indistinguishable from old ones on a phone — check `versionCode` in
+     Settings → Apps to verify which build is installed.
 2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
    renamed to APTunnel. Its separate CI workflow was removed — only the
    `build-aptunnel.yml` workflow builds in CI now.

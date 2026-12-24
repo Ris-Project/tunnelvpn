@@ -52,7 +52,15 @@ jobs:
         env:
           APKTOOL_JAR: apktool.jar
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
-        run: bash rebrand/rebrand.sh
+        run: |
+          # versionCode monoton naik per run workflow: build ke-N -> 152+N.
+          # Dulu semua build selalu 152+1=153 sehingga file baru tak bisa
+          # dibedakan dari lama di HP. Sekarang tiap build punya versionCode
+          # unik (161, 162, ...) -> update selalu diterima Android dan user
+          # bisa memastikan build yang benar ter-install.
+          export APTUNNEL_VERSION_CODE=$((152 + GITHUB_RUN_NUMBER))
+          echo "versionCode build ini: $APTUNNEL_VERSION_CODE"
+          bash rebrand/rebrand.sh
 
       - name: Zipalign + sign
         env:
@@ -98,14 +106,30 @@ jobs:
               exit 1
             fi
           done
-          # sanity: teks catatan baru ada di dex
-          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | \
-            grep -aq "All Rights Reserved"; then
-            echo "Catatan config 'Config by APTunnel <versi> | (c) 2026 ...': OK"
-          else
-            echo "::error::Teks catatan baru tidak ditemukan di dex"
+          # sanity: teks catatan baru ada di SEMUA dex (jika suatu saat dex
+          # terpecah jadi classes3.dex dst., cek ini tetap valid).
+          found_note=0
+          for d in $(unzip -l rebrand/APTunnel.apk | awk '/classes[0-9]*\.dex/ {print $4}'); do
+            if unzip -p rebrand/APTunnel.apk "$d" | grep -aq "All Rights Reserved"; then
+              echo "Catatan config: OK di $d"
+              found_note=1
+            fi
+          done
+          if [ "$found_note" != 1 ]; then
+            echo "::error::Teks catatan baru tidak ditemukan di dex mana pun"
             exit 1
           fi
+          # sanity: bytecode migrasi regex getMessage() benar-benar ada
+          # (pattern '<h3>Config by ...' -> replaceAll)
+          if unzip -p rebrand/APTunnel.apk classes.dex | \
+            grep -aq "java/util/regex/Matcher;->replaceAll"; then
+            echo "Migrasi catatan lama via getMessage() regex: OK"
+          else
+            echo "::error::Bytecode migrasi getMessage() tidak ditemukan di dex"
+            exit 1
+          fi
+          # tampilkan identitas build agar mudah diverifikasi user
+          "$BT/aapt" dump badging rebrand/APTunnel.apk | head -1
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)

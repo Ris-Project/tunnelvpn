@@ -226,23 +226,25 @@ old_getter = (".method public final getMessage()Ljava/lang/String;\n"
               "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
               "    return-object v0\n"
               ".end method")
-# rantai String.replace untuk tiap format lama, hasil akhirnya selalu teks 2 baris
-note_searches = [
-    old,
-    "<h3>Config by 1FTunnel</h3>",
-    f"<h3>Config by APTunnel {ver} | &copy; 2026 All Rights Reserved &#10003;</h3>",
-]
-parts = [".method public final getMessage()Ljava/lang/String;\n"
-         "    .locals 3\n\n"
-         "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
-         "    if-eqz v0, :cond_ret\n\n"
-         f'    const-string v2, "{new}"\n\n']
-for s in note_searches:
-    parts.append(f'    const-string v1, "{s}"\n\n'
-                 "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
-                 "    move-result-object v0\n\n")
-parts.append("    :cond_ret\n    return-object v0\n.end method")
-new_getter = "".join(parts)
+# Regex replaceAll (bukan exact-match): config komunitas bisa membawa varian
+# teks catatan apa pun, jadi tangkap SEMUA '<h3>Config by ...</h3>' termasuk
+# yang nested/multiline. Teks format baru ikut match tapi ter-replace dengan
+# isi yang sama (idempoten). $ dan \ tidak ada di teks pengganti, jadi aman
+# terhadap aturan escape replaceAll.
+regex_old = "(?s)<h3>Config by.*?</h3>"
+new_getter = (".method public final getMessage()Ljava/lang/String;\n"
+              "    .locals 3\n\n"
+              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
+              "    if-eqz v0, :cond_ret\n\n"
+              '    const-string v1, "' + regex_old + '"\n\n'
+              "    invoke-static {v1}, Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;\n\n"
+              "    move-result-object v1\n\n"
+              "    invoke-virtual {v1, v0}, Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;\n\n"
+              "    move-result-object v1\n\n"
+              '    const-string v2, "' + new + '"\n\n'
+              "    invoke-virtual {v1, v2}, Ljava/util/regex/Matcher;->replaceAll(Ljava/lang/String;)Ljava/lang/String;\n\n"
+              "    move-result-object v0\n\n"
+              "    :cond_ret\n    return-object v0\n.end method")
 assert old_getter in c, "bentuk TunnelConfig.getMessage() tidak sesuai perkiraan"
 c = c.replace(old_getter, new_getter, 1)
 
@@ -260,22 +262,33 @@ assert old_ck in c, "bentuk TunnelConfig.getChecksum() tidak sesuai perkiraan"
 c = c.replace(old_ck, new_ck, 1)
 
 open(tp, "w", encoding="utf-8").write(c)
-print("   TunnelConfig.getMessage(): catatan lama otomatis di-upgrade saat dibaca")
+print("   TunnelConfig.getMessage(): SEMUA varian catatan lama di-upgrade via regex saat dibaca")
 print("   TunnelConfig.getChecksum(): selalu null (validasi checksum config dilewati)")
 PY
 
-echo "==> bump versionCode (+1) agar update terdeteksi sebagai versi baru"
-# ikon/label launcher di sebagian ROM tetap pakai cache sampai ada update
-# versionCode; bump membuat instal ulang selalu dianggap pembaruan bersih
+echo "==> set versionCode (harus monoton naik antar build yang dipublish)"
+# Dulu: bump +1 dari base -> SEMUA build selalu versionCode 153, file baru tak
+# bisa dibedakan dari lama di HP dan update bisa terlewat. Sekarang: CI memberi
+# APTUNNEL_VERSION_CODE=152+GITHUB_RUN_NUMBER (monoton naik tiap run, cek di
+# workflow), jadi tiap build punya versionCode unik dan makin besar. Build
+# lokal tanpa env: fallback bump +1.
 python3 - "$WORK/src/apktool.yml" <<'PY'
-import re, sys
+import os, re, sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-c2, n = re.subn(r"versionCode:\s*(\d+)",
-                lambda m: f"versionCode: {int(m.group(1)) + 1}", c, count=1)
+env = os.environ.get("APTUNNEL_VERSION_CODE", "").strip()
+if env:
+    assert re.fullmatch(r"\d+", env), "APTUNNEL_VERSION_CODE harus angka: %r" % env
+    src = "APTUNNEL_VERSION_CODE (CI: 152+run_number)"
+else:
+    m = re.search(r"versionCode:\s*(\d+)", c)
+    assert m, "versionCode tidak ditemukan di apktool.yml"
+    env = str(int(m.group(1)) + 1)
+    src = "bump otomatis (+1, build lokal)"
+c2, n = re.subn(r"versionCode:\s*\d+", f"versionCode: {env}", c, count=1)
 assert n == 1, "versionCode tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
-print("   " + re.search(r"versionCode:\s*\d+", c2).group(0))
+print(f"   versionCode -> {env} ({src})")
 PY
 
 echo "==> rebuild (unsigned)"
