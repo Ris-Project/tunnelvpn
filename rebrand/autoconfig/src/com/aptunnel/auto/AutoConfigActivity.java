@@ -61,9 +61,12 @@ import java.util.Set;
  * aptunnel://). Pemasangan config perlu internet, tapi MELIHAT daftar tidak.
  *
  * raw.githubusercontent.com sering di-reset (diblokir) oleh sebagian
- * ISP/operator, jadi pengambilan mencoba beberapa sumber (mirror) berurutan:
- *   1) raw.githubusercontent.com  (langsung, paling update)
- *   2) api.github.com Contents    (JSON, konten base64, paling update)
+ * ISP/operator DAN cache CDN-nya bisa basi sampai ±5 menit setelah admin
+ * commit, jadi pengambilan mencoba sumber berurutan:
+ *   1) api.github.com Contents    (UTAMA: selalu isi commit terbaru,
+ *      tidak lewat cache CDN; kalau kena rate-limit 403 -> lanjut ke 2)
+ *   2) raw.githubusercontent.com  (cadangan: cepat & tanpa rate limit,
+ *      tapi bisa salinan basi beberapa menit)
  * jsDelivr TIDAK dipakai lagi untuk configs.json: repo ini melewati batas
  * ukuran paket jsDelivr (50 MB), jadi jsDelivr membalas 403 atau menyajikan
  * salinan lama — keduanya berbahaya. Respons tiap mirror divalidasi sebagai
@@ -74,12 +77,14 @@ public class AutoConfigActivity extends Activity {
 
     // {url, tipe} — tipe "raw" = isi file langsung, "api" = JSON GitHub Contents
     // (param t= timestamp hanya cache-buster, diabaikan server).
-    // jsDelivr dihapus dari daftar mirror: repo melewati batas ukuran paket
+    // api.github.com DIUTAMAKAN: isinya selalu commit terbaru (tanpa cache
+    // CDN), jadi edit admin langsung terlihat. raw jadi cadangan kalau api
+    // kena rate-limit. jsDelivr dihapus: repo melewati batas ukuran paket
     // jsDelivr 50 MB (base APK ikut di dalam repo), balasannya 403 atau
-    // salinan lama. raw + api.github.com selalu berisi isi terbaru.
+    // salinan lama.
     private static final String[][] SOURCES = {
-        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json?t=", "raw"},
         {"https://api.github.com/repos/Ris-Project/tunnelvpn/contents/configs/configs.json?ref=main&t=", "api"},
+        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json?t=", "raw"},
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
@@ -441,12 +446,19 @@ public class AutoConfigActivity extends Activity {
         }
     }
 
-    /** Bandingkan dua tanggal "updated" (format yyyy-MM-dd). >= 0 berarti a lebih baru/sama. */
+    /** Bandingkan dua nilai "updated" (mis. "2026-12-24" atau
+     *  "2026-12-24 22:30"). >= 0 berarti a lebih baru/sama. Kalau keduanya
+     *  memuat jam, jam ikut dibandingkan — admin bisa menambah jam saat
+     *  mengedit file supaya perubahan di hari yang sama tetap terdeteksi. */
     private static int compareUpdated(String a, String b) {
         if (a == null) a = "";
         if (b == null) b = "";
-        if (a.length() >= 10 && b.length() >= 10
-                && a.matches("\\d{4}-\\d{2}-\\d{2}.*") && b.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
+        boolean da = a.matches("\\d{4}-\\d{2}-\\d{2}.*");
+        boolean db = b.matches("\\d{4}-\\d{2}-\\d{2}.*");
+        if (da && db) {
+            if (a.trim().length() > 10 && b.trim().length() > 10) {
+                return a.trim().compareTo(b.trim());
+            }
             return a.substring(0, 10).compareTo(b.substring(0, 10));
         }
         return a.compareTo(b);
@@ -506,10 +518,11 @@ public class AutoConfigActivity extends Activity {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject e = arr.optJSONObject(i);
                 if (e == null) continue;
-                String link = e.optString("link", "").trim();
-                if (TextUtils.isEmpty(link)) continue;
+                // SEMUA config di daftar ditampilkan — config dengan link
+                // kosong juga tampil (kartunya memberi tahu "link kosong")
+                // supaya jumlah kartu selalu sama dengan jumlah config admin.
                 Item it = new Item();
-                it.link = link;
+                it.link = e.optString("link", "").trim();
                 it.name = e.optString("name", "").trim();
                 if (TextUtils.isEmpty(it.name)) it.name = "Config " + (i + 1);
                 it.date = e.optString("date", "").trim();
@@ -627,8 +640,10 @@ public class AutoConfigActivity extends Activity {
         }
 
         TextView open = new TextView(this);
-        open.setText("Tap untuk memasang config ini");
-        open.setTextColor(0xFF8FB3FF);
+        open.setText(TextUtils.isEmpty(it.link)
+                ? "Link config kosong — hubungi admin"
+                : "Tap untuk memasang config ini");
+        open.setTextColor(TextUtils.isEmpty(it.link) ? C_DIM : 0xFF8FB3FF);
         open.setTextSize(12f);
         open.setPadding(0, dp(6), 0, 0);
         row.addView(open, new LinearLayout.LayoutParams(
@@ -637,7 +652,12 @@ public class AutoConfigActivity extends Activity {
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openConfig(it);
+                if (TextUtils.isEmpty(it.link)) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Link config kosong (hubungi admin).", Toast.LENGTH_SHORT).show();
+                } else {
+                    openConfig(it);
+                }
             }
         });
 
