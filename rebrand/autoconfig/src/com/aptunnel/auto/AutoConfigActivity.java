@@ -551,21 +551,33 @@ public class AutoConfigActivity extends Activity {
             listContainer.addView(empty, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
+            // deteksi link duplikat: dua config atau lebih yang link-nya sama
+            // persis akan menghasilkan SATU config yang sama saat dipasang —
+            // ditandai jelas di kartunya supaya admin langsung tahu
+            java.util.HashMap<String, Integer> linkCount = new java.util.HashMap<String, Integer>();
+            for (int i = 0; i < items.size(); i++) {
+                String lk = items.get(i).link;
+                Integer n = linkCount.get(lk);
+                linkCount.put(lk, n == null ? 1 : n + 1);
+            }
             int fresh = 0;
             for (int i = 0; i < items.size(); i++) {
                 final Item it = items.get(i);
                 boolean isNew = !seen.contains(key(it));
                 if (isNew) fresh++;
-                listContainer.addView(buildRow(it, isNew),
+                Integer cnt = linkCount.get(it.link);
+                listContainer.addView(buildRow(it, isNew, cnt == null ? 1 : cnt),
                         new LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             if (fresh > 0) {
                 statusView.setTextColor(0xFF7BD88F);
-                statusView.setText(fresh + " config tersedia. Tap untuk memasang (butuh internet).");
+                statusView.setText("Total: " + items.size() + " config ("
+                        + fresh + " baru). Tap untuk memasang (butuh internet).");
             } else {
                 statusView.setTextColor(C_DIM);
-                statusView.setText("Semua config sudah terpasang. Tap config untuk memasang ulang.");
+                statusView.setText("Total: " + items.size()
+                        + " config. Semua sudah pernah dipasang. Tap untuk memasang ulang.");
             }
         }
 
@@ -576,7 +588,7 @@ public class AutoConfigActivity extends Activity {
         }
     }
 
-    private View buildRow(final Item it, boolean isNew) {
+    private View buildRow(final Item it, boolean isNew, int dupCount) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -625,6 +637,17 @@ public class AutoConfigActivity extends Activity {
         }
         row.addView(head, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (dupCount > 1) {
+            TextView dup = new TextView(this);
+            dup.setText("Link sama persis dengan config lain (" + dupCount
+                    + "x) — dipasang hanya jadi 1 config. Ganti link salah satunya.");
+            dup.setTextColor(0xFFFFB74D);
+            dup.setTextSize(12f);
+            dup.setPadding(0, dp(6), 0, 0);
+            row.addView(dup, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
 
         String meta = "";
         if (!TextUtils.isEmpty(it.date)) meta += it.date;
