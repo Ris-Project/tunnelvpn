@@ -23,17 +23,9 @@
 
 # direct methods
 .method constructor <init>(Lcom/aptunnel/auto/AutoConfigActivity;)V
-    .registers 2
-    .annotation system Ldalvik/annotation/MethodParameters;
-        accessFlags = {
-            0x8010
-        }
-        names = {
-            null
-        }
-    .end annotation
+    .locals 0
 
-    .line 158
+    .line 170
     iput-object p1, p0, Lcom/aptunnel/auto/AutoConfigActivity$2;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -41,83 +33,162 @@
     return-void
 .end method
 
+.method static synthetic access$0(Lcom/aptunnel/auto/AutoConfigActivity$2;)Lcom/aptunnel/auto/AutoConfigActivity;
+    .locals 0
+
+    .line 170
+    iget-object p0, p0, Lcom/aptunnel/auto/AutoConfigActivity$2;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
+
+    return-object p0
+.end method
+
 
 # virtual methods
 .method public run()V
-    .registers 9
+    .locals 11
+
+    .line 176
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+
+    move-result-wide v4
 
     const/4 v0, 0x0
 
-    .line 164
-    :try_start_1
-    const-string v1, "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json"
+    const/4 v1, 0x0
 
-    # invokes: Lcom/aptunnel/auto/AutoConfigActivity;->httpGet(Ljava/lang/String;)Ljava/lang/String;
-    invoke-static {v1}, Lcom/aptunnel/auto/AutoConfigActivity;->access$100(Ljava/lang/String;)Ljava/lang/String;
+    move-object v2, v0
 
-    move-result-object v1
-    :try_end_7
-    .catchall {:try_start_1 .. :try_end_7} :catchall_a
+    const/4 v3, 0x0
 
-    move-object v4, v0
+    .line 177
+    :goto_0
+    invoke-static {}, Lcom/aptunnel/auto/AutoConfigActivity;->access$1()[[Ljava/lang/String;
 
-    move-object v5, v1
+    move-result-object v6
 
-    goto :goto_20
+    array-length v6, v6
 
-    :catchall_a
-    move-exception v1
+    if-lt v3, v6, :cond_0
 
-    .line 166
-    invoke-virtual {v1}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
+    move-object v3, v0
+
+    const/4 v6, 0x0
+
+    goto :goto_1
+
+    .line 179
+    :cond_0
+    :try_start_0
+    new-instance v6, Ljava/lang/StringBuilder;
+
+    invoke-static {}, Lcom/aptunnel/auto/AutoConfigActivity;->access$1()[[Ljava/lang/String;
+
+    move-result-object v7
+
+    aget-object v7, v7, v3
+
+    aget-object v7, v7, v1
+
+    invoke-static {v7}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+
+    move-result-object v7
+
+    invoke-direct {v6, v7}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v6, v4, v5}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
+
+    move-result-object v6
+
+    invoke-virtual {v6}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v6
+
+    invoke-static {v6}, Lcom/aptunnel/auto/AutoConfigActivity;->access$2(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v6
+
+    .line 180
+    const-string v7, "api"
+
+    invoke-static {}, Lcom/aptunnel/auto/AutoConfigActivity;->access$1()[[Ljava/lang/String;
+
+    move-result-object v8
+
+    aget-object v8, v8, v3
+
+    const/4 v9, 0x1
+
+    aget-object v8, v8, v9
+
+    invoke-virtual {v7, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v7
+
+    if-eqz v7, :cond_1
+
+    .line 181
+    invoke-static {v6}, Lcom/aptunnel/auto/AutoConfigActivity;->access$3(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v6
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :cond_1
+    add-int/2addr v3, v9
+
+    move-object v10, v6
+
+    move v6, v3
+
+    move-object v3, v10
+
+    .line 193
+    :goto_1
+    iget-object v0, p0, Lcom/aptunnel/auto/AutoConfigActivity$2;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
+
+    invoke-static {v0}, Lcom/aptunnel/auto/AutoConfigActivity;->access$4(Lcom/aptunnel/auto/AutoConfigActivity;)Landroid/os/Handler;
+
+    move-result-object v7
+
+    new-instance v8, Lcom/aptunnel/auto/AutoConfigActivity$2$1;
+
+    move-object v0, v8
+
+    move-object v1, p0
+
+    invoke-direct/range {v0 .. v6}, Lcom/aptunnel/auto/AutoConfigActivity$2$1;-><init>(Lcom/aptunnel/auto/AutoConfigActivity$2;Ljava/lang/String;Ljava/lang/String;JI)V
+
+    invoke-virtual {v7, v8}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+
+    return-void
+
+    :catchall_0
+    move-exception v2
+
+    .line 187
+    invoke-virtual {v2}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
+
+    move-result-object v6
+
+    if-nez v6, :cond_2
+
+    invoke-virtual {v2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
 
     move-result-object v2
 
-    if-nez v2, :cond_1a
+    invoke-virtual {v2}, Ljava/lang/Class;->getSimpleName()Ljava/lang/String;
 
-    invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    move-result-object v2
 
-    move-result-object v1
+    goto :goto_2
 
-    invoke-virtual {v1}, Ljava/lang/Class;->getSimpleName()Ljava/lang/String;
+    :cond_2
+    invoke-virtual {v2}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
 
-    move-result-object v1
+    move-result-object v2
 
-    goto :goto_1e
+    :goto_2
+    add-int/lit8 v3, v3, 0x1
 
-    :cond_1a
-    invoke-virtual {v1}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
-
-    move-result-object v1
-
-    :goto_1e
-    move-object v5, v0
-
-    move-object v4, v1
-
-    .line 170
-    :goto_20
-    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
-
-    move-result-wide v6
-
-    .line 171
-    iget-object v0, p0, Lcom/aptunnel/auto/AutoConfigActivity$2;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
-
-    # getter for: Lcom/aptunnel/auto/AutoConfigActivity;->main:Landroid/os/Handler;
-    invoke-static {v0}, Lcom/aptunnel/auto/AutoConfigActivity;->access$500(Lcom/aptunnel/auto/AutoConfigActivity;)Landroid/os/Handler;
-
-    move-result-object v0
-
-    new-instance v1, Lcom/aptunnel/auto/AutoConfigActivity$2$1;
-
-    move-object v2, v1
-
-    move-object v3, p0
-
-    invoke-direct/range {v2 .. v7}, Lcom/aptunnel/auto/AutoConfigActivity$2$1;-><init>(Lcom/aptunnel/auto/AutoConfigActivity$2;Ljava/lang/String;Ljava/lang/String;J)V
-
-    invoke-virtual {v0, v1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
-
-    return-void
+    goto :goto_0
 .end method

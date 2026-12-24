@@ -20,30 +20,14 @@
 # instance fields
 .field final synthetic this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
-.field final synthetic val$it:Lcom/aptunnel/auto/AutoConfigActivity$Item;
+.field private final synthetic val$it:Lcom/aptunnel/auto/AutoConfigActivity$Item;
 
 
 # direct methods
 .method constructor <init>(Lcom/aptunnel/auto/AutoConfigActivity;Lcom/aptunnel/auto/AutoConfigActivity$Item;)V
-    .registers 3
-    .annotation system Ldalvik/annotation/MethodParameters;
-        accessFlags = {
-            0x8010,
-            0x1010
-        }
-        names = {
-            null,
-            null
-        }
-    .end annotation
+    .locals 0
 
-    .annotation system Ldalvik/annotation/Signature;
-        value = {
-            "()V"
-        }
-    .end annotation
-
-    .line 352
+    .line 394
     iput-object p1, p0, Lcom/aptunnel/auto/AutoConfigActivity$3;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
     iput-object p2, p0, Lcom/aptunnel/auto/AutoConfigActivity$3;->val$it:Lcom/aptunnel/auto/AutoConfigActivity$Item;
@@ -56,15 +40,14 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .registers 3
+    .locals 1
 
-    .line 355
+    .line 397
     iget-object p1, p0, Lcom/aptunnel/auto/AutoConfigActivity$3;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
     iget-object v0, p0, Lcom/aptunnel/auto/AutoConfigActivity$3;->val$it:Lcom/aptunnel/auto/AutoConfigActivity$Item;
 
-    # invokes: Lcom/aptunnel/auto/AutoConfigActivity;->openConfig(Lcom/aptunnel/auto/AutoConfigActivity$Item;)V
-    invoke-static {p1, v0}, Lcom/aptunnel/auto/AutoConfigActivity;->access$700(Lcom/aptunnel/auto/AutoConfigActivity;Lcom/aptunnel/auto/AutoConfigActivity$Item;)V
+    invoke-static {p1, v0}, Lcom/aptunnel/auto/AutoConfigActivity;->access$8(Lcom/aptunnel/auto/AutoConfigActivity;Lcom/aptunnel/auto/AutoConfigActivity$Item;)V
 
     return-void
 .end method

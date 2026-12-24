@@ -23,17 +23,9 @@
 
 # direct methods
 .method constructor <init>(Lcom/aptunnel/auto/AutoConfigActivity;)V
-    .registers 2
-    .annotation system Ldalvik/annotation/MethodParameters;
-        accessFlags = {
-            0x8010
-        }
-        names = {
-            null
-        }
-    .end annotation
+    .locals 0
 
-    .line 105
+    .line 117
     iput-object p1, p0, Lcom/aptunnel/auto/AutoConfigActivity$1;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -44,13 +36,12 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .registers 2
+    .locals 0
 
-    .line 108
+    .line 120
     iget-object p1, p0, Lcom/aptunnel/auto/AutoConfigActivity$1;->this$0:Lcom/aptunnel/auto/AutoConfigActivity;
 
-    # invokes: Lcom/aptunnel/auto/AutoConfigActivity;->fetchList()V
-    invoke-static {p1}, Lcom/aptunnel/auto/AutoConfigActivity;->access$000(Lcom/aptunnel/auto/AutoConfigActivity;)V
+    invoke-static {p1}, Lcom/aptunnel/auto/AutoConfigActivity;->access$0(Lcom/aptunnel/auto/AutoConfigActivity;)V
 
     return-void
 .end method

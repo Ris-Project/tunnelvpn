@@ -80,3 +80,22 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
 - Config yang belum pernah di-tap pengguna diberi badge **BARU**.
 - Saat config di-tap, dialog impor bawaan APTunnel terbuka dengan config sudah
   terisi — pengguna tinggal menekan **Import**.
+
+## 6. Mirror sumber (anti diblokir operator)
+
+Karena `raw.githubusercontent.com` sering di-reset oleh sebagian operator
+seluler, aplikasi mencoba 3 sumber secara berurutan sampai berhasil:
+
+1. `raw.githubusercontent.com` (utama, paling instan)
+2. `cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/...` (mirror CDN)
+3. `api.github.com` Contents API (cadangan terakhir)
+
+Catatan:
+
+- Update admin **langsung terlihat** lewat sumber 1 dan 3.
+- Sumber 2 (jsDelivr) menyimpan cache hingga beberapa jam. Agar pengguna yang
+  memakai mirror jsDelivr langsung mendapat update, setelah commit buka:
+  `https://purge.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json`
+  (buka sekali di browser, balasan JSON "success" = cache sudah di-bersihkan).
+- Jika semua sumber gagal di HP pengguna: cek kuota/koneksi, atau matikan
+  sementara VPN/tunnel yang sedang aktif lalu tap **Perbarui**.

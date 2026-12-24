@@ -26,18 +26,18 @@
 
 # direct methods
 .method private constructor <init>()V
-    .registers 1
+    .locals 0
 
-    .line 66
+    .line 78
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
     return-void
 .end method
 
-.method synthetic constructor <init>(Lcom/aptunnel/auto/AutoConfigActivity$1;)V
-    .registers 2
+.method synthetic constructor <init>(Lcom/aptunnel/auto/AutoConfigActivity$Item;)V
+    .locals 0
 
-    .line 66
+    .line 78
     invoke-direct {p0}, Lcom/aptunnel/auto/AutoConfigActivity$Item;-><init>()V
 
     return-void

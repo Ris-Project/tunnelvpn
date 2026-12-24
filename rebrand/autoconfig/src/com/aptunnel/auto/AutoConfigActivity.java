@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,11 +41,22 @@ import java.util.Set;
  * Tap salah satu config -> membuka dialog impor bawaan aplikasi (link aptunnel://).
  * Tombol Perbarui / pembukaan layar selalu mengambil daftar terbaru dari admin,
  * jadi config baru yang ditambahkan admin otomatis muncul di sini.
+ *
+ * raw.githubusercontent.com sering di-reset (diblokir) oleh sebagian ISP/operator,
+ * jadi pengambilan mencoba beberapa sumber (mirror) secara berurutan:
+ *   1) raw.githubusercontent.com  (langsung, paling update)
+ *   2) cdn.jsdelivr.net           (mirror CDN GitHub)
+ *   3) api.github.com Contents    (JSON, konten base64)
  */
 public class AutoConfigActivity extends Activity {
 
-    private static final String CONFIG_URL =
-            "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json";
+    // {url, tipe} — tipe "raw" = isi file langsung, "api" = JSON GitHub Contents
+    // (param t= timestamp hanya cache-buster, diabaikan server)
+    private static final String[][] SOURCES = {
+        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json?t=", "raw"},
+        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json?t=", "raw"},
+        {"https://api.github.com/repos/Ris-Project/tunnelvpn/contents/configs/configs.json?ref=main&t=", "api"},
+    };
 
     private static final int C_BG = 0xFF0E1116;
     private static final int C_PANEL = 0xFF171B22;
@@ -160,25 +172,36 @@ public class AutoConfigActivity extends Activity {
             public void run() {
                 String err = null;
                 String body = null;
-                try {
-                    body = httpGet(CONFIG_URL);
-                } catch (Throwable t) {
-                    err = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
+                int mirror = 0;
+                final long at = System.currentTimeMillis();
+                for (int i = 0; i < SOURCES.length; i++) {
+                    try {
+                        String raw = httpGet(SOURCES[i][0] + at);
+                        if ("api".equals(SOURCES[i][1])) {
+                            raw = unwrapApi(raw);
+                        }
+                        body = raw;
+                        mirror = i + 1;
+                        break;
+                    } catch (Throwable t) {
+                        err = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
+                    }
                 }
                 final String fBody = body;
                 final String fErr = err;
-                final long at = System.currentTimeMillis();
+                final int fMirror = mirror;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
                         setBusy(false);
-                        if (fErr != null) {
-                            statusView.setText("Gagal mengambil daftar: " + fErr
-                                    + ". Cek koneksi internet lalu tap Perbarui.");
+                        if (fErr != null && fBody == null) {
+                            statusView.setText("Gagal mengambil daftar (" + SOURCES.length
+                                    + " sumber dicoba). Cek koneksi internet; jika VPN/tunnel "
+                                    + "sedang aktif coba matikan sementara lalu tap Perbarui.");
                             return;
                         }
                         try {
-                            render(fBody, at);
+                            render(fBody, at, fMirror);
                         } catch (Throwable t) {
                             statusView.setText("Format daftar config tidak valid (hubungi admin).");
                         }
@@ -188,11 +211,28 @@ public class AutoConfigActivity extends Activity {
         }, "aptunnel-autoconfig").start();
     }
 
+    /** Ambil isi JSON daftar config dari JSON Contents API GitHub (field content, base64). */
+    private static String unwrapApi(String apiJson) throws Exception {
+        JSONObject o = new JSONObject(apiJson);
+        String content = o.optString("content", "");
+        if (content.length() == 0) {
+            throw new Exception("API kosong");
+        }
+        byte[] b;
+        if ("base64".equals(o.optString("encoding", "base64"))) {
+            b = Base64.decode(content, Base64.DEFAULT);
+        } else {
+            b = content.getBytes(StandardCharsets.UTF_8);
+        }
+        return new String(b, StandardCharsets.UTF_8);
+    }
+
     private static String httpGet(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(15000);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(12000);
         c.setRequestProperty("Cache-Control", "no-cache");
+        c.setRequestProperty("Accept", "*/*");
         c.setRequestProperty("User-Agent", "APTunnel-AutoConfig");
         int code = c.getResponseCode();
         if (code != 200) {
@@ -214,7 +254,7 @@ public class AutoConfigActivity extends Activity {
 
     // ---------- rendering ----------
 
-    private void render(String json, long at) throws Exception {
+    private void render(String json, long at, int mirror) throws Exception {
         JSONObject o = new JSONObject(json);
         String updated = o.optString("updated", null);
         JSONArray arr = o.optJSONArray("configs");
@@ -239,7 +279,9 @@ public class AutoConfigActivity extends Activity {
         SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
         Set<String> seen = p.getStringSet("seen", new HashSet<String>());
 
-        updatedView.setText("Sumber: Admin APTunnel (GitHub)"
+        updatedView.setText("Sumber: Admin APTunnel (GitHub"
+                + (mirror > 1 ? " - mirror " + mirror : "")
+                + ")"
                 + (TextUtils.isEmpty(updated) ? "" : "  |  Diperbarui admin: " + updated));
 
         statusView.setText("");
