@@ -14,3 +14,11 @@ captures/
 # OS / misc
 .DS_Store
 *.log
+
+# APTunnel rebrand build outputs & signing key (keystore via GitHub Secrets)
+rebrand/build/
+rebrand/APTunnel-unsigned.apk
+rebrand/APTunnel-aligned.apk
+rebrand/APTunnel.apk
+rebrand/aptunnel.keystore
+apktool.jar

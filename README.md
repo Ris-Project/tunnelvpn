@@ -1,4 +1,25 @@
-# 1FTunnel reconstruction — Phase 2
+# APTunnel — rebrand & reconstruction of 1FTunnel v0.7.26
+
+Two builds live in this repo:
+
+1. **APTunnel (rebranded original APK)** — `rebrand/` + workflow
+   `build-aptunnel.yml`. The original `1FTunnel v0.7.26` APK is decompiled with
+   apktool, every `1FTunnel` string (app name, notifications, User-Agent) is
+   replaced with `APTunnel`, missing Material attrs are re-declared, rebuilt,
+   zipaligned and signed (v1+v2) with the repo's own keystore (stored in GitHub
+   Secrets). The package id stays `com.oneftunnel.app` so all engines keep working.
+   Artifact name: `APTunnel-apk`.
+   *Note:* it is signed with a **different key** than the store original —
+   uninstall the original app before installing, and the app's own integrity
+   checks (if any) may complain.
+2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`,
+   workflow `android-debug.yml`), also renamed to APTunnel. Artifact:
+   `1FTunnel-debug-apk`.
+
+Original app copyright belongs to its developer; the APK here is for personal
+use/study. See `docs/APK_METADATA.txt` for the source fingerprint.
+
+## Reconstruction (APTunnel Recon)
 
 Clean-room reconstruction of 1FTunnel v0.7.26. Phase 2 wires a **real tunneling
 stack** around the native libraries extracted from the original APK. This is

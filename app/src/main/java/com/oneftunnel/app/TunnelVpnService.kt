@@ -20,7 +20,7 @@ import kotlin.concurrent.thread
 class TunnelVpnService : VpnService() {
 
     companion object {
-        private const val TAG = "1FTunnel"
+        private const val TAG = "APTunnel"
         const val ACTION_CONNECT = "com.oneftunnel.app.action.CONNECT"
         const val ACTION_DISCONNECT = "com.oneftunnel.app.action.DISCONNECT"
         const val EXTRA_PROFILE_ID = "profile_id"
@@ -113,7 +113,7 @@ class TunnelVpnService : VpnService() {
                 .addDnsServer("8.8.8.8")
                 // Semua trafik aplikasi ini bypass VPN -> socket SSH/Xray tidak loop
                 .addDisallowedApplication(packageName)
-                .setSession("1FTunnel")
+                .setSession("APTunnel")
             val vpn = builder.establish()
                 ?: throw IllegalStateException("establish() null — izin VPN dicabut atau kosong")
             tunFd = vpn.detachFd()
@@ -208,7 +208,7 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun logLine(line: String) {
-        Log.d("1FTunnel", line)
+        Log.d("APTunnel", line)
         val i = Intent(ACTION_STATUS).setPackage(packageName)
             .putExtra(EXTRA_LOG, line)
         sendBroadcast(i)
@@ -230,7 +230,7 @@ class TunnelVpnService : VpnService() {
             Notification.Builder(this)
         }
         val n = b.setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("1FTunnel")
+            .setContentTitle("APTunnel")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

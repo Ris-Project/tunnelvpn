@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(TextView(this).apply {
-            text = "1FTunnel"
+            text = "APTunnel"
             textSize = 26f
             setTypeface(typeface, Typeface.BOLD)
         })

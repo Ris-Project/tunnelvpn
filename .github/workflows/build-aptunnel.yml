@@ -1,0 +1,59 @@
+name: Build APTunnel (rebranded 1FTunnel APK)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download apktool
+        run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+
+      - name: Decode + rebrand + rebuild (unsigned)
+        env:
+          APKTOOL_JAR: apktool.jar
+        run: bash rebrand/rebrand.sh
+
+      - name: Zipalign + sign
+        env:
+          KS_B64: ${{ secrets.APTUNNEL_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.APTUNNEL_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.APTUNNEL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.APTUNNEL_KEY_PASS }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::error::Secret APTUNNEL_KEYSTORE_B64 belum diset di repo Settings > Secrets"
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > rebrand/aptunnel.keystore
+          BT=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/zipalign" -f 4 rebrand/APTunnel-unsigned.apk rebrand/APTunnel-aligned.apk
+          "$BT/apksigner" sign \
+            --ks rebrand/aptunnel.keystore \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out rebrand/APTunnel.apk \
+            rebrand/APTunnel-aligned.apk
+          "$BT/apksigner" verify rebrand/APTunnel.apk
+          ls -la rebrand/APTunnel.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: APTunnel-apk
+          path: rebrand/APTunnel.apk
