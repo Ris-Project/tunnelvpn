@@ -22,6 +22,24 @@ jobs:
       - name: Download apktool
         run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
+      - name: Compile Config Otomatis (javac + d8 -> classes3.dex)
+        run: |
+          ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ANDROID_JAR" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+            ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          fi
+          D8=$(ls "$ANDROID_HOME"/build-tools/*/d8 2>/dev/null | sort -V | tail -1)
+          if [ -z "$D8" ]; then
+            echo "::error::d8 tidak ditemukan di build-tools"
+            exit 1
+          fi
+          echo "android.jar: $ANDROID_JAR"
+          echo "d8: $D8"
+          ANDROID_JAR="$ANDROID_JAR" D8="$D8" \
+            bash rebrand/autoconfig/compile.sh rebrand/autoconfig-classes3.dex
+          echo "AUTOCONFIG_DEX=$PWD/rebrand/autoconfig-classes3.dex" >> "$GITHUB_ENV"
+
       - name: Decode keystore & hitung SHA-256 sertifikat
         env:
           KS_B64: ${{ secrets.APTUNNEL_KEYSTORE_B64 }}
@@ -134,6 +152,21 @@ jobs:
             echo "::error::AutoConfigActivity tidak terdaftar di manifest"
             exit 1
           fi
+          # sanity: daftar config bawaan (offline) tertanam di assets APK —
+          # layar Config Otomatis harus langsung tampil tanpa internet
+          if unzip -l rebrand/APTunnel.apk | grep -q "assets/configs_aptunnel.json"; then
+            echo "Config bawaan offline (assets/configs_aptunnel.json): OK"
+          else
+            echo "::error::assets/configs_aptunnel.json tidak ada di APK (daftar offline gagal di-bundel)"
+            exit 1
+          fi
+          # sanity: dex Config Otomatis memuat kode offline-first (baca aset bawaan)
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "configs_aptunnel.json"; then
+            echo "Dex Config Otomatis offline-first: OK"
+          else
+            echo "::error::classes3.dex tidak memuat kode offline-first (dex lama/stale?)"
+            exit 1
+          fi
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)
@@ -148,6 +181,6 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 || \
             gh release create latest --title "APTunnel (build otomatis)" \
-              --notes "APK APTunnel terbaru, dibangun otomatis oleh CI. Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
+              --notes "APK APTunnel terbaru, dibangun otomatis oleh CI. Daftar Config Otomatis langsung tampil tanpa internet (bawaan di dalam APK). Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
           gh release upload latest rebrand/APTunnel.apk --clobber
           echo "Release latest diperbarui."

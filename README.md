@@ -47,18 +47,26 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-  - **Config Otomatis feature**: a prebuilt activity
-    (`com.aptunnel.auto.AutoConfigActivity`, sources kept in
-    `rebrand/autoconfig/`, compiled offline with javac+d8 into
-    `smali_classes3`) is registered in the manifest and wired to a
-    "Config Otomatis (config terbaru dari Admin)" button (and a clickable
-    banner) on the Beranda page. It fetches `configs/configs.json` from this
-    repo's public raw URL, lists the admin-published configs (with a `BARU`
-    badge for unseen ones), and opens the app's own import dialog for the
-    tapped config through the stock `aptunnel://` VIEW-intent path. The admin
+  - **Config Otomatis feature (offline-first)**: the activity
+    `com.aptunnel.auto.AutoConfigActivity` (Java source kept in
+    `rebrand/autoconfig/src/`, compiled to `classes3.dex` on every CI build
+    via javac+d8 — see `rebrand/autoconfig/compile.sh` for local builds) is
+    registered in the manifest and wired to a "Config Otomatis (config
+    terbaru dari Admin)" button (and a clickable banner) on the Beranda page.
+    **The config list shows up instantly, with no internet at all**: the
+    admin's `configs/configs.json` is bundled into the APK as
+    `assets/configs_aptunnel.json` at build time and rendered the moment the
+    screen opens; a successful "Perbarui" is cached to internal storage so
+    the latest known list also shows offline. The "Perbarui (cek config
+    baru)" button still fetches `configs/configs.json` from this repo's
+    public raw URL (3 mirrors: raw.githubusercontent, jsdelivr, GitHub
+    Contents API), lists the admin-published configs (with a `BARU` badge
+    for unseen ones), and a tap opens the app's own import dialog through
+    the stock `aptunnel://` VIEW-intent path. The admin
     adds/updates/removes configs by editing `configs/configs.json` on GitHub —
-    users get the new list the next time the screen opens (no APK rebuild
-    needed); see `configs/PANDUAN-ADMIN.md`;
+    existing users get the new list via "Perbarui" (no APK rebuild
+    needed); fresh installs get the bundled list immediately; see
+    `configs/PANDUAN-ADMIN.md`;
    - `versionCode` is unique and monotonically increasing per build (CI:
      `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
      so every new release installs cleanly over the previous one — never a

@@ -26,7 +26,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -37,13 +41,24 @@ import java.util.Set;
 
 /**
  * Config Otomatis APTunnel.
- * Mengambil daftar config dari admin (configs.json di GitHub) lalu menampilkannya.
- * Tap salah satu config -> membuka dialog impor bawaan aplikasi (link aptunnel://).
- * Tombol Perbarui / pembukaan layar selalu mengambil daftar terbaru dari admin,
- * jadi config baru yang ditambahkan admin otomatis muncul di sini.
  *
- * raw.githubusercontent.com sering di-reset (diblokir) oleh sebagian ISP/operator,
- * jadi pengambilan mencoba beberapa sumber (mirror) secara berurutan:
+ * DAFTAR LANGSUNG TAMPIL TANPA INTERNET:
+ *   1) Saat layar dibuka, daftar config BAWAAN yang tertanam di dalam APK
+ *      (assets/configs_aptunnel.json, di-bundel saat build) langsung
+ *      dirender — tidak butuh koneksi internet sama sekali.
+ *   2) Kalau sebelumnya pengguna pernah tap "Perbarui" saat online, hasil
+ *      pengambilan terakhir dicache (autoconfig_cache.json) dan cache yang
+ *      lebih baru itu yang ditampilkan.
+ *   3) Tombol "Perbarui (cek config baru)" mengambil daftar terbaru dari
+ *      admin (configs.json di GitHub) dan menyimpannya ke cache, jadi config
+ *      baru yang ditambahkan admin muncul saat berikutnya layar dibuka
+ *      (bahkan offline, dari cache).
+ *
+ * Tap salah satu config -> membuka dialog impor bawaan aplikasi (link
+ * aptunnel://). Pemasangan config perlu internet, tapi MELIHAT daftar tidak.
+ *
+ * raw.githubusercontent.com sering di-reset (diblokir) oleh sebagian
+ * ISP/operator, jadi pengambilan mencoba beberapa sumber (mirror) berurutan:
  *   1) raw.githubusercontent.com  (langsung, paling update)
  *   2) cdn.jsdelivr.net           (mirror CDN GitHub)
  *   3) api.github.com Contents    (JSON, konten base64)
@@ -57,6 +72,11 @@ public class AutoConfigActivity extends Activity {
         {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json?t=", "raw"},
         {"https://api.github.com/repos/Ris-Project/tunnelvpn/contents/configs/configs.json?ref=main&t=", "api"},
     };
+
+    // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
+    private static final String ASSET_FILE = "configs_aptunnel.json";
+    // cache hasil "Perbarui" terakhir yang berhasil (internal storage)
+    private static final String CACHE_FILE = "autoconfig_cache.json";
 
     private static final int C_BG = 0xFF0E1116;
     private static final int C_PANEL = 0xFF171B22;
@@ -74,6 +94,7 @@ public class AutoConfigActivity extends Activity {
     private Button refreshButton;
 
     private final List<Item> items = new ArrayList<Item>();
+    private boolean hasLocal = false;
 
     private static final class Item {
         String name;
@@ -99,7 +120,7 @@ public class AutoConfigActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Daftar config resmi dari Admin APTunnel. Tap config untuk memasang. Config baru dari admin akan muncul otomatis di layar ini.");
+        subtitle.setText("Daftar config resmi dari Admin APTunnel. Config bawaan langsung tampil tanpa internet. Tap \u201cPerbarui\u201d untuk cek config terbaru dari admin.");
         subtitle.setTextColor(C_DIM);
         subtitle.setTextSize(13f);
         subtitle.setPadding(0, dp(4), 0, dp(12));
@@ -154,7 +175,9 @@ public class AutoConfigActivity extends Activity {
 
         setContentView(root);
 
-        fetchList();
+        // LANGSUNG TAMPIL: render daftar bawaan/cache tanpa jaringan.
+        // Parsing JSON-nya kecil (beberapa KB), aman di UI thread.
+        showLocalList();
     }
 
     private int dp(int v) {
@@ -162,10 +185,99 @@ public class AutoConfigActivity extends Activity {
         return Math.round(v * s);
     }
 
-    // ---------- networking ----------
+    // ---------- daftar bawaan / cache (tanpa internet) ----------
+
+    /** Render daftar config dari cache "Perbarui" terakhir atau dari aset bawaan APK. */
+    private void showLocalList() {
+        String source = null;
+        String json = readCache();
+        if (json != null) {
+            source = "Tersimpan (offline)";
+        } else {
+            json = readAssetList();
+            if (json != null) {
+                source = "Bawaan aplikasi (offline)";
+            }
+        }
+        if (json == null) {
+            hasLocal = false;
+            statusView.setText("Config bawaan tidak ditemukan. Tap Perbarui dengan koneksi internet.");
+            return;
+        }
+        try {
+            hasLocal = true;
+            render(json, source);
+        } catch (Throwable t) {
+            hasLocal = false;
+            statusView.setText("Daftar bawaan tidak valid (hubungi admin).");
+        }
+    }
+
+    private String readAssetList() {
+        try {
+            InputStream in = getAssets().open(ASSET_FILE);
+            try {
+                String s = readAll(in);
+                new JSONObject(s); // validasi cepat
+                return s;
+            } finally {
+                try { in.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String readCache() {
+        try {
+            File f = getFileStreamPath(CACHE_FILE);
+            if (!f.exists() || f.length() == 0) return null;
+            FileInputStream in = new FileInputStream(f);
+            try {
+                String s = readAll(in);
+                new JSONObject(s); // validasi cepat
+                return s;
+            } finally {
+                try { in.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void saveCache(String json) {
+        try {
+            OutputStream out = openFileOutput(CACHE_FILE, MODE_PRIVATE);
+            try {
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { out.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) {
+            // cache hanya optimasi — gagal simpan tidak masalah
+        }
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        BufferedReader r = new BufferedReader(
+                new InputStreamReader(in, StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        try {
+            String line;
+            while ((line = r.readLine()) != null) {
+                b.append(line).append('\n');
+            }
+        } finally {
+            try { r.close(); } catch (Throwable ignore) { }
+        }
+        return b.toString();
+    }
+
+    // ---------- networking (tombol Perbarui) ----------
 
     private void fetchList() {
         setBusy(true);
+        statusView.setTextColor(C_DIM);
         statusView.setText("Mengambil daftar config dari admin...");
         new Thread(new Runnable() {
             @Override
@@ -195,13 +307,21 @@ public class AutoConfigActivity extends Activity {
                     public void run() {
                         setBusy(false);
                         if (fErr != null && fBody == null) {
-                            statusView.setText("Gagal mengambil daftar (" + SOURCES.length
-                                    + " sumber dicoba). Cek koneksi internet; jika VPN/tunnel "
-                                    + "sedang aktif coba matikan sementara lalu tap Perbarui.");
+                            statusView.setTextColor(C_DIM);
+                            if (hasLocal) {
+                                statusView.setText("Tidak ada koneksi internet — masih menampilkan daftar bawaan/tersimpan di atas. Tap Perbarui lagi saat online untuk config terbaru.");
+                            } else {
+                                statusView.setText("Gagal mengambil daftar (" + SOURCES.length
+                                        + " sumber dicoba). Cek koneksi internet; jika VPN/tunnel "
+                                        + "sedang aktif coba matikan sementara lalu tap Perbarui.");
+                            }
                             return;
                         }
                         try {
-                            render(fBody, at, fMirror);
+                            saveCache(fBody);
+                            hasLocal = true;
+                            render(fBody, "Admin APTunnel (GitHub"
+                                    + (fMirror > 1 ? " - mirror " + fMirror : "") + ")");
                         } catch (Throwable t) {
                             statusView.setText("Format daftar config tidak valid (hubungi admin).");
                         }
@@ -254,7 +374,7 @@ public class AutoConfigActivity extends Activity {
 
     // ---------- rendering ----------
 
-    private void render(String json, long at, int mirror) throws Exception {
+    private void render(String json, String sourceLabel) throws Exception {
         JSONObject o = new JSONObject(json);
         String updated = o.optString("updated", null);
         JSONArray arr = o.optJSONArray("configs");
@@ -279,11 +399,10 @@ public class AutoConfigActivity extends Activity {
         SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
         Set<String> seen = p.getStringSet("seen", new HashSet<String>());
 
-        updatedView.setText("Sumber: Admin APTunnel (GitHub"
-                + (mirror > 1 ? " - mirror " + mirror : "")
-                + ")"
+        updatedView.setText("Sumber: " + sourceLabel
                 + (TextUtils.isEmpty(updated) ? "" : "  |  Diperbarui admin: " + updated));
 
+        statusView.setTextColor(C_DIM);
         statusView.setText("");
         listContainer.removeAllViews();
 
@@ -308,16 +427,18 @@ public class AutoConfigActivity extends Activity {
             }
             if (fresh > 0) {
                 statusView.setTextColor(0xFF7BD88F);
-                statusView.setText(fresh + " config baru dari admin. Tap untuk memasang.");
+                statusView.setText(fresh + " config tersedia. Tap untuk memasang (butuh internet).");
             } else {
                 statusView.setTextColor(C_DIM);
                 statusView.setText("Semua config sudah terpasang. Tap config untuk memasang ulang.");
             }
         }
 
-        SharedPreferences.Editor ed = p.edit();
-        ed.putLong("last_check", at);
-        ed.apply();
+        if (sourceLabel != null && sourceLabel.startsWith("Admin APTunnel")) {
+            SharedPreferences.Editor ed = p.edit();
+            ed.putLong("last_check", System.currentTimeMillis());
+            ed.apply();
+        }
     }
 
     private View buildRow(final Item it, boolean isNew) {

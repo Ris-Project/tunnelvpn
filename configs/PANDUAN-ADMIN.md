@@ -48,10 +48,26 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
    ```
 
 4. Klik **Commit changes**. Selesai — config baru otomatis muncul di aplikasi
-   pengguna (layar Config Otomatis diambil langsung dari file ini setiap kali
-   dibuka / diperbarui, tidak ada cache di APK).
+   pengguna setelah mereka menekan tombol **Perbarui** di layar Config Otomatis
+   (tidak perlu build ulang APK).
 
-## 3. Field JSON
+## 3. Daftar bawaan offline (langsung tampil tanpa internet)
+
+Sejak build sekarang, file JSON ini **juga di-bundel ke dalam APK** sebagai
+`assets/configs_aptunnel.json` saat CI membangun. Artinya:
+
+- Begitu pengguna **menginstall APK**, daftar config **langsung tampil** di
+  layar Config Otomatis — **tanpa internet sama sekali** (tidak ada lagi
+  layar kosong "Gagal mengambil daftar" seperti versi lama).
+- Pengguna yang sudah lama menginstall mendapat config terbaru lewat tombol
+  **Perbarui** (online); hasilnya tersimpan dan juga tampil saat offline
+  nanti.
+- Jadi **config yang dipasang di file ini saat build** = config bawaan yang
+  langsung terlihat oleh semua pengguna baru. Setiap kali ingin memperbarui
+  daftar bawaan untuk pengguna baru, cukup edit file ini lalu push — CI
+  otomatis membangun APK baru dengan daftar terbaru.
+
+## 4. Field JSON
 
 | Field     | Wajib | Keterangan                                                        |
 |-----------|-------|-------------------------------------------------------------------|
@@ -62,7 +78,7 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
 | `date`    | opsional | Tanggal config dibuat / masa aktif, tampil di baris config.     |
 | `note`    | opsional | Catatan singkat, mis. "umur 7 hari" atau "untuk Tri".           |
 
-## 4. Hal yang perlu diperhatikan
+## 5. Hal yang perlu diperhatikan
 
 - **JSON harus valid** (klik kanan → format, atau cek di https://jsonlint.com).
   Salah koma = daftar gagal dimuat (pengguna melihat pesan "Format daftar
@@ -72,16 +88,18 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
 - Mengubah `link` pada `name` yang sama akan menandai config itu "BARU" lagi
   untuk semua pengguna (badge hijau).
 
-## 5. Sisi aplikasi pengguna (sudah otomatis oleh CI)
+## 6. Sisi aplikasi pengguna (sudah otomatis oleh CI)
 
 - Tombol **"Config Otomatis (config terbaru dari Admin)"** ada di Beranda
   (di bawah banner), banner juga bisa di-tap.
-- Layar Config Otomatis selalu mengambil daftar terbaru dari file ini.
+- Layar Config Otomatis **langsung menampilkan daftar bawaan/tersimpan tanpa
+  internet**; tombol **Perbarui** mengambil daftar terbaru dari file ini
+  (butuh internet).
 - Config yang belum pernah di-tap pengguna diberi badge **BARU**.
 - Saat config di-tap, dialog impor bawaan APTunnel terbuka dengan config sudah
   terisi — pengguna tinggal menekan **Import**.
 
-## 6. Mirror sumber (anti diblokir operator)
+## 7. Mirror sumber (anti diblokir operator)
 
 Karena `raw.githubusercontent.com` sering di-reset oleh sebagian operator
 seluler, aplikasi mencoba 3 sumber secara berurutan sampai berhasil:

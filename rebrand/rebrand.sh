@@ -238,15 +238,39 @@ print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'"
 PY
 
 echo "==> fitur Config Otomatis APTunnel (daftar config dari admin)"
-# Aktivitas com.aptunnel.auto.AutoConfigActivity (prebuilt: Java -> javac -> d8 ->
-# baksmali, tersimpan sebagai rebrand/autoconfig/smali_classes3/) mengambil
-# configs.json dari repo GitHub admin (URL raw publik), menampilkan daftar
-# config, dan saat di-tap membuka dialog impor bawaan lewat VIEW intent
-# aptunnel:// (jalur impor link resmi aplikasi). Admin tinggal menambah/
-# mengubah configs/configs.json di repo -> semua pengguna mendapat config baru.
-#   1) salin smali aktivitas (dex ke-3)
-cp -r "$ROOT/rebrand/autoconfig/smali_classes3" "$WORK/src/smali_classes3"
-#   2) daftarkan aktivitas di AndroidManifest
+# Aktivitas com.aptunnel.auto.AutoConfigActivity menampilkan daftar config
+# admin dan saat di-tap membuka dialog impor bawaan lewat VIEW intent
+# aptunnel:// (jalur impor link resmi aplikasi).
+#
+# OFFLINE-FIRST: daftar config di-BUNDEL ke assets APK saat build
+# (configs/configs.json -> assets/configs_aptunnel.json), jadi begitu
+# pengguna menginstall, daftar LANGSUNG TAMPIL tanpa internet sama sekali.
+# Tombol "Perbarui" tetap mengambil daftar terbaru dari repo GitHub admin
+# (3 mirror) dan menyimpannya ke cache internal, jadi config baru muncul
+# tanpa build ulang APK. Admin tinggal menambah/mengubah configs/configs.json
+# di repo. Lihat configs/PANDUAN-ADMIN.md.
+#   1) bundel daftar config bawaan ke assets APK
+mkdir -p "$WORK/src/assets"
+cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_aptunnel.json"
+echo "   assets/configs_aptunnel.json: $(wc -c < "$WORK/src/assets/configs_aptunnel.json") bytes (bawaan offline)"
+#   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
+#      CI meng-compile otomatis setiap build; build lokal pakai
+#      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
+if [ -z "${AUTOCONFIG_DEX:-}" ]; then
+  echo "ERROR: AUTOCONFIG_DEX tidak diset — dex AutoConfigActivity dibutuhkan." >&2
+  echo "  Compile dulu: bash rebrand/autoconfig/compile.sh \\$ANDROID_JAR \\$D8" >&2
+  echo "  (di CI langkah 'Compile Config Otomatis' mengerjakan ini otomatis)" >&2
+  exit 1
+fi
+AUTOCONFIG_DEX="$(realpath "$AUTOCONFIG_DEX")"
+# sanity: dex harus berasal dari source TERBARU (punya referensi aset offline)
+if ! grep -aq "configs_aptunnel.json" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kode offline-first." >&2
+  echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
+  exit 1
+fi
+echo "   dex aktivitas: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
+#   3) daftarkan aktivitas di AndroidManifest
 python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -261,7 +285,7 @@ else:
     open(p, "w", encoding="utf-8").write(c)
     print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
 PY
-#   3) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawahnya
+#   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawahnya
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -284,7 +308,7 @@ else:
     open(p, "w", encoding="utf-8").write(c)
     print("   fragment_home: banner clickable + tombol 'Config Otomatis' disisipkan")
 PY
-#   4) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
+#   5) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
 python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
 import sys
 p = sys.argv[1]
@@ -333,4 +357,21 @@ PY
 
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"
+
+echo "==> sisipkan classes3.dex (aktivitas Config Otomatis) ke APK"
+# apktool hanya menggabungkan dex dari smali — dex hasil compile javac+d8
+# disisipkan langsung ke zip APK unsigned (zipalign + apksigner jalan setelah
+# ini di workflow, jadi alignment/signature aman). Base APK hanya punya
+# classes.dex + classes2.dex, jadi classes3.dex belum ada.
+python3 - "$OUT" "$AUTOCONFIG_DEX" <<'PY'
+import sys, zipfile
+apk, dex = sys.argv[1], sys.argv[2]
+data = open(dex, "rb").read()
+assert data[:4] == b"dex\n", "AUTOCONFIG_DEX bukan file dex valid"
+with zipfile.ZipFile(apk, "a") as z:
+    assert "classes3.dex" not in z.namelist(), "classes3.dex sudah ada di APK"
+    z.writestr("classes3.dex", data, compress_type=zipfile.ZIP_DEFLATED)
+print(f"   classes3.dex disisipkan: {len(data)} bytes")
+PY
+
 echo "==> selesai: $OUT"
