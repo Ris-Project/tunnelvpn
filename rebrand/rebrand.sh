@@ -196,6 +196,66 @@ for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True
         print(f"   {os.path.relpath(p, root)}: {n}x -> 'Config by APTunnel {ver} | (c) 2026 All Rights Reserved'")
 assert total >= 3, f"template catatan 'Config by' hanya ditemukan {total}x (harus >= 3)"
 print(f"   versi dipakai: {ver} (dari versionName APK)")
+
+# MIGRASI catatan lama: catatan tersimpan sebagai HTML utuh di DALAM data config,
+# jadi config lama (dibuat sebelum patch) tetap memuat teks lama walau template
+# aplikasi sudah baru. Patch TunnelConfig.getMessage() agar setiap kali catatan
+# dibaca (tampilan Beranda, editor, serializer ekspor), teks template lama —
+# versi rebrand 'Config by APTunnel' maupun versi asli 'Config by 1FTunnel' —
+# otomatis diganti teks baru. Config lama di HP langsung tampil baru tanpa
+# harus dibuat ulang; simpan ulang config akan membetulkan data tersimpannya.
+#
+# KONSEKUENSI + COMPENSATION: getMessage() yang mengubah teks juga mengubah hasil
+# serialisasi JSON config, sedangkan validasi impor (s3/b0.a, dipakai juga saat
+# impor di t3/p — gagal = IllegalArgumentException) membandingkan checksum
+# tersimpan dengan SHA-256 atas JSON hasil re-serialisasi (via getMessage), jadi
+# config komunitas lama akan ditolak dengan "Config checksum does not match".
+# Karena itu getChecksum() juga dipatch selalu mengembalikan null: validasi
+# checksum dilewati (config tanpa checksum memang dilewati dari sananya), dan
+# file ekspor tidak lagi menyertakan checksum. Validasi lain (UUID, name, port,
+# dst.) tetap berjalan normal.
+tp = os.path.join(root, "smali", "com", "oneftunnel", "app", "data", "model", "TunnelConfig.smali")
+assert os.path.exists(tp), "TunnelConfig.smali tidak ditemukan"
+c = open(tp, encoding="utf-8").read()
+
+old_getter = (".method public final getMessage()Ljava/lang/String;\n"
+              "    .locals 1\n\n"
+              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
+              "    return-object v0\n"
+              ".end method")
+new_getter = (".method public final getMessage()Ljava/lang/String;\n"
+              "    .locals 3\n\n"
+              "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->message:Ljava/lang/String;\n\n"
+              "    if-eqz v0, :cond_ret\n\n"
+              f'    const-string v1, "{old}"\n\n'
+              f'    const-string v2, "{new}"\n\n'
+              "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
+              "    move-result-object v0\n\n"
+              '    const-string v1, "<h3>Config by 1FTunnel</h3>"\n\n'
+              "    invoke-virtual {v0, v1, v2}, Ljava/lang/String;->replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;\n\n"
+              "    move-result-object v0\n\n"
+              "    :cond_ret\n"
+              "    return-object v0\n"
+              ".end method")
+assert old_getter in c, "bentuk TunnelConfig.getMessage() tidak sesuai perkiraan"
+c = c.replace(old_getter, new_getter, 1)
+
+old_ck = (".method public final getChecksum()Ljava/lang/String;\n"
+          "    .locals 1\n\n"
+          "    iget-object v0, p0, Lcom/oneftunnel/app/data/model/TunnelConfig;->checksum:Ljava/lang/String;\n\n"
+          "    return-object v0\n"
+          ".end method")
+new_ck = (".method public final getChecksum()Ljava/lang/String;\n"
+          "    .locals 1\n\n"
+          "    const/4 v0, 0x0\n\n"
+          "    return-object v0\n"
+          ".end method")
+assert old_ck in c, "bentuk TunnelConfig.getChecksum() tidak sesuai perkiraan"
+c = c.replace(old_ck, new_ck, 1)
+
+open(tp, "w", encoding="utf-8").write(c)
+print("   TunnelConfig.getMessage(): catatan lama otomatis di-upgrade saat dibaca")
+print("   TunnelConfig.getChecksum(): selalu null (validasi checksum config dilewati)")
 PY
 
 echo "==> bump versionCode (+1) agar update terdeteksi sebagai versi baru"

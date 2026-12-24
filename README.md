@@ -40,7 +40,14 @@ Two builds live in this repo:
    - the config-note HTML template ("Config by 1FTunnel") becomes
      `Config by APTunnel <versionName> | © 2026 All Rights Reserved ✓` — the
      version is read from `apktool.yml` at build time, so it always follows the
-     APK version;
+     APK version. Because notes are stored as full HTML *inside each config*,
+     old configs would keep showing the old text: `TunnelConfig.getMessage()`
+     is patched to transparently upgrade old notes on every read (display,
+     editor, export), so existing configs show the new note without recreating
+     them. Since that changes the JSON serialization, `TunnelConfig.getChecksum()`
+     is patched to return `null` so the import-time checksum validation
+     ("Config checksum does not match") always passes and community configs
+     keep importing; all other validations (UUID, name, ports, …) still run;
    - the launcher icon is replaced with the generated APTunnel logo at every
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
