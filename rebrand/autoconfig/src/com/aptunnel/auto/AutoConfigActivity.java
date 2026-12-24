@@ -47,8 +47,11 @@ import java.util.Set;
  *      (assets/configs_aptunnel.json, di-bundel saat build) langsung
  *      dirender — tidak butuh koneksi internet sama sekali.
  *   2) Kalau sebelumnya pengguna pernah tap "Perbarui" saat online, hasil
- *      pengambilan terakhir dicache (autoconfig_cache.json) dan cache yang
- *      lebih baru itu yang ditampilkan.
+ *      pengambilan terakhir dicache (autoconfig_cache_v2.json, format v2 —
+ *      cache lama format lain diabaikan total). Cache dengan tanggal lebih
+ *      baru ditampilkan; kalau tanggalnya SAMA dengan bawaan, KEDUANYA
+ *      DIGABUNG (union) — config bawaan tidak pernah disembunyikan oleh
+ *      cache yang isinya lebih sedikit/basi.
  *   3) Tombol "Perbarui (cek config baru)" mengambil daftar terbaru dari
  *      admin (configs.json di GitHub) dan menyimpannya ke cache, jadi config
  *      baru yang ditambahkan admin muncul saat berikutnya layar dibuka
@@ -61,24 +64,31 @@ import java.util.Set;
  * ISP/operator, jadi pengambilan mencoba beberapa sumber (mirror) berurutan:
  *   1) raw.githubusercontent.com  (langsung, paling update)
  *   2) api.github.com Contents    (JSON, konten base64, paling update)
- *   3) cdn.jsdelivr.net           (TERAKHIR: cache CDN bisa daftar LAMA)
- * Respons tiap mirror divalidasi sebagai JSON daftar sebelum dipakai, dan
- * daftar yang tanggal "updated"-nya lebih baru selalu menang.
+ * jsDelivr TIDAK dipakai lagi untuk configs.json: repo ini melewati batas
+ * ukuran paket jsDelivr (50 MB), jadi jsDelivr membalas 403 atau menyajikan
+ * salinan lama — keduanya berbahaya. Respons tiap mirror divalidasi sebagai
+ * JSON daftar sebelum dipakai, dan daftar dengan tanggal "updated" paling
+ * baru selalu menang.
  */
 public class AutoConfigActivity extends Activity {
 
     // {url, tipe} — tipe "raw" = isi file langsung, "api" = JSON GitHub Contents
-    // (param t= timestamp hanya cache-buster, diabaikan server)
+    // (param t= timestamp hanya cache-buster, diabaikan server).
+    // jsDelivr dihapus dari daftar mirror: repo melewati batas ukuran paket
+    // jsDelivr 50 MB (base APK ikut di dalam repo), balasannya 403 atau
+    // salinan lama. raw + api.github.com selalu berisi isi terbaru.
     private static final String[][] SOURCES = {
         {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json?t=", "raw"},
         {"https://api.github.com/repos/Ris-Project/tunnelvpn/contents/configs/configs.json?ref=main&t=", "api"},
-        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json?t=", "raw"},
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
     private static final String ASSET_FILE = "configs_aptunnel.json";
-    // cache hasil "Perbarui" terakhir yang berhasil (internal storage)
-    private static final String CACHE_FILE = "autoconfig_cache.json";
+    // cache hasil "Perbarui" terakhir yang berhasil (internal storage).
+    // v2: nama+format BARU — cache versi lama otomatis diabaikan total, jadi
+    // isi basi/lama dari mirror CDN yang pernah tersimpan di HP pengguna
+    // tidak akan pernah menimpa daftar bawaan lagi.
+    private static final String CACHE_FILE = "autoconfig_cache_v2.json";
 
     private static final int C_BG = 0xFF0E1116;
     private static final int C_PANEL = 0xFF171B22;
@@ -193,19 +203,28 @@ public class AutoConfigActivity extends Activity {
     // ---------- daftar bawaan / cache (tanpa internet) ----------
 
     /** Render daftar config dari cache "Perbarui" terakhir atau dari aset bawaan APK.
-     *  Kalau keduanya ada, yang tanggal "updated"-nya lebih baru yang ditampilkan. */
+     *  - Cache hanya dipakai kalau formatnya v2 (cache lama diabaikan total).
+     *  - Tanggal cache lebih baru  -> tampilkan cache.
+     *  - Tanggal bawaan lebih baru -> tampilkan bawaan.
+     *  - Tanggal SAMA             -> gabungkan keduanya (union), supaya cache
+     *    lama yang isinya lebih sedikit tidak pernah menyembunyikan config
+     *    bawaan yang lebih banyak. */
     private void showLocalList() {
         String cacheJson = readCache();
         String assetJson = readAssetList();
         String json = null;
         String source = null;
+        boolean merged = false;
         if (cacheJson != null && assetJson != null) {
-            if (compareUpdated(updatedOf(cacheJson), updatedOf(assetJson)) >= 0) {
+            int cmp = compareUpdated(updatedOf(cacheJson), updatedOf(assetJson));
+            if (cmp > 0) {
                 json = cacheJson;
                 source = "Tersimpan (offline)";
-            } else {
+            } else if (cmp < 0) {
                 json = assetJson;
                 source = "Bawaan aplikasi (offline)";
+            } else {
+                merged = true;
             }
         } else if (cacheJson != null) {
             json = cacheJson;
@@ -214,18 +233,58 @@ public class AutoConfigActivity extends Activity {
             json = assetJson;
             source = "Bawaan aplikasi (offline)";
         }
-        if (json == null) {
-            hasLocal = false;
-            statusView.setText("Config bawaan tidak ditemukan. Tap Perbarui dengan koneksi internet.");
-            return;
-        }
         try {
             hasLocal = true;
-            render(json, source);
+            if (merged) {
+                renderMerged(cacheJson, assetJson);
+            } else if (json != null) {
+                render(json, source);
+            } else {
+                hasLocal = false;
+                statusView.setText("Config bawaan tidak ditemukan. Tap Perbarui dengan koneksi internet.");
+            }
         } catch (Throwable t) {
             hasLocal = false;
             statusView.setText("Daftar bawaan tidak valid (hubungi admin).");
         }
+    }
+
+    /** Gabungkan daftar bawaan + daftar tersimpan (tanggal "updated" sama):
+     *  semua config bawaan tetap tampil, plus config yang hanya ada di cache
+     *  (mis. ditambahkan admin hari itu dan sudah di-Perbarui pengguna).
+     *  Duplikat nama dibuang — nama bawaan menang untuk urutan tampil. */
+    private void renderMerged(String cacheJson, String assetJson) throws Exception {
+        JSONObject a = new JSONObject(assetJson);
+        JSONArray arrA = a.optJSONArray("configs");
+        if (arrA == null) {
+            render(assetJson, "Bawaan aplikasi (offline)");
+            return;
+        }
+        Set<String> names = new HashSet<String>();
+        JSONArray mergedArr = new JSONArray();
+        for (int i = 0; i < arrA.length(); i++) {
+            JSONObject e = arrA.optJSONObject(i);
+            if (e == null) continue;
+            mergedArr.put(e);
+            String nm = e.optString("name", "").trim();
+            if (nm.length() > 0) names.add(nm);
+        }
+        JSONObject c = new JSONObject(cacheJson);
+        JSONArray arrC = c.optJSONArray("configs");
+        if (arrC != null) {
+            for (int i = 0; i < arrC.length(); i++) {
+                JSONObject e = arrC.optJSONObject(i);
+                if (e == null) continue;
+                String nm = e.optString("name", "").trim();
+                if (nm.length() == 0 || names.contains(nm)) continue;
+                names.add(nm);
+                mergedArr.put(e);
+            }
+        }
+        JSONObject out = new JSONObject();
+        out.put("updated", a.optString("updated", c.optString("updated", "")));
+        out.put("configs", mergedArr);
+        render(out.toString(), "Bawaan + Tersimpan (offline)");
     }
 
     private String readAssetList() {
@@ -250,7 +309,12 @@ public class AutoConfigActivity extends Activity {
             FileInputStream in = new FileInputStream(f);
             try {
                 String s = readAll(in);
-                new JSONObject(s); // validasi cepat
+                JSONObject o = new JSONObject(s);
+                // HANYA cache format v2 yang dipakai — cache versi lama diabaikan
+                // total (ini yang menyembuhkan HP dengan cache lama berisi
+                // daftar basi dari mirror CDN yang belum di-purge).
+                if (o.optInt("cacheVersion", 0) != 2) return null;
+                if (o.optJSONArray("configs") == null) return null;
                 return s;
             } finally {
                 try { in.close(); } catch (Throwable ignore) { }
@@ -262,11 +326,17 @@ public class AutoConfigActivity extends Activity {
 
     private void saveCache(String json) {
         try {
-            OutputStream out = openFileOutput(CACHE_FILE, MODE_PRIVATE);
+            JSONObject o = new JSONObject(json);
+            JSONObject wrapped = new JSONObject();
+            wrapped.put("cacheVersion", 2);
+            wrapped.put("updated", o.optString("updated", ""));
+            JSONArray arr = o.optJSONArray("configs");
+            if (arr != null) wrapped.put("configs", arr);
+            OutputStream os = openFileOutput(CACHE_FILE, MODE_PRIVATE);
             try {
-                out.write(json.getBytes(StandardCharsets.UTF_8));
+                os.write(wrapped.toString().getBytes(StandardCharsets.UTF_8));
             } finally {
-                try { out.close(); } catch (Throwable ignore) { }
+                try { os.close(); } catch (Throwable ignore) { }
             }
         } catch (Throwable ignore) {
             // cache hanya optimasi — gagal simpan tidak masalah

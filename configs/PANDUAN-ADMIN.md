@@ -102,24 +102,27 @@ Sejak build sekarang, file JSON ini **juga di-bundel ke dalam APK** sebagai
 ## 7. Mirror sumber (anti diblokir operator)
 
 Karena `raw.githubusercontent.com` sering di-reset oleh sebagian operator
-seluler, aplikasi mencoba 3 sumber secara berurutan sampai berhasil. Setiap
+seluler, aplikasi mencoba sumber berikut berurutan sampai berhasil. Setiap
 respons divalidasi sebagai JSON daftar (respons sampah/HTML tidak dipakai):
 
 1. `raw.githubusercontent.com` (utama, paling instan)
 2. `api.github.com` Contents API (paling instan)
-3. `cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/...` (TERAKHIR — cache CDN
-   bisa daftar lama)
+
+**jsDelivr TIDAK dipakai lagi** untuk configs.json: repo ini sudah melewati
+batas ukuran paket jsDelivr (50 MB — base APK ikut tersimpan di dalam repo),
+jadi jsDelivr membalas HTTP 403 atau menyajikan salinan lama. Jangan gunakan
+juga link purge jsDelivr untuk configs.json — purge hanya meng-cache balasan
+403. raw + api.github.com keduanya selalu berisi isi terbaru.
 
 Catatan:
 
-- Update admin **langsung terlihat** lewat sumber 1 dan 2.
-- Sumber 3 (jsDelivr) menyimpan cache hingga beberapa jam. Agar pengguna yang
-  memakai mirror jsDelivr langsung mendapat update, setelah commit buka:
-  `https://purge.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json`
-  (buka sekali di browser, balasan JSON "success" = cache sudah di-bersihkan).
 - Aplikasi selalu menampilkan daftar dengan tanggal `updated` PALING BARU di
-  antara (bawaan APK, cache pengguna, hasil Perbarui) — jadi mirror lama tidak
-  bisa menimpa daftar yang lebih baru.
+  antara (bawaan APK, cache pengguna, hasil Perbarui); kalau tanggalnya SAMA,
+  KEDUANYA DIGABUNG (union) — config bawaan tidak pernah disembunyikan oleh
+  cache lama yang isinya lebih sedikit.
+- Cache di HP pengguna memakai format v2 (autoconfig_cache_v2.json); cache
+  versi lama otomatis diabaikan total, jadi HP yang pernah menyimpan daftar
+  basi dari mirror lama otomatis pulih setelah memasang APK terbaru.
 - Jika semua sumber gagal di HP pengguna: cek kuota/koneksi, atau matikan
   sementara VPN/tunnel yang sedang aktif lalu tap **Perbarui**.
 
