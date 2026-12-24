@@ -40,6 +40,9 @@ Two builds live in this repo:
    - the config-note HTML template ("Config by 1FTunnel") becomes the plain
     `Config by APTunnel` — no version suffix, no copyright line (owner's
     request); CI sanity-checks that the long variant never reappears;
+  - the Beranda note box falls back to the same `Config by APTunnel` template
+    when a config has no note stored (e.g. Xray or imported community configs),
+    so every profile shows a note instead of an empty box;
    - the launcher icon is replaced with the generated APTunnel logo at every
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall

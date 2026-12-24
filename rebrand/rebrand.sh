@@ -193,6 +193,50 @@ assert stale == 0, f"masih ada {stale} sisa catatan panjang lama di smali"
 print(f"   template catatan polos 'Config by APTunnel': {total}x; sisa format lama: 0")
 PY
 
+echo "==> beranda: fallback catatan 'Config by APTunnel' untuk config tanpa catatan"
+# Kotak Catatan di Beranda (smali f4/j, method V) hanya merender
+# config.getMessage(); kalau null/kosong (mis. config Xray atau config hasil
+# impor link komunitas yang tidak membawa catatan) kotaknya disembunyikan.
+# Patch: saat message null, pakai template catatan yang sama dengan dialog
+# (diambil dari c4/i1.smali agar selalu sinkron dengan format catatan di atas),
+# sehingga SEMUA config — SSH maupun Xray — selalu punya catatan di Beranda.
+python3 - "$WORK/src" <<'PY'
+import glob, os, re, sys
+root = sys.argv[1]
+# 1) ambil baris const-string template catatan dari smali dialog (c4/i1),
+#    lalu ganti register targetnya menjadi v0
+tpl_line = None
+for p in glob.glob(os.path.join(root, "smali*", "c4", "i1.smali")):
+    for line in open(p, encoding="utf-8"):
+        if "<h3>Config by APTunnel</h3>" in line and line.strip().startswith("const-string"):
+            tpl_line = line.strip()
+            break
+    if tpl_line:
+        break
+assert tpl_line, "template catatan tidak ditemukan di c4/i1.smali"
+tpl_line = re.sub(r"^const-string v\d+", "const-string v0", tpl_line)
+# 2) sisipkan fallback di f4/j.smali (Beranda, method V) tepat setelah
+#    getMessage() dikembalikan null
+patched = 0
+for p in glob.glob(os.path.join(root, "smali*", "f4", "j.smali")):
+    c = open(p, encoding="utf-8").read()
+    old = ("    :goto_c\n"
+           "    if-nez v0, :cond_14\n\n"
+           "    goto :goto_d\n\n"
+           "    :cond_14\n")
+    new = ("    :goto_c\n"
+           "    if-nez v0, :cond_14\n\n"
+           + tpl_line + "\n\n"
+           "    :cond_14\n")
+    n = c.count(old)
+    assert n == 1, f"pola fallback catatan Beranda ditemukan {n}x (harus 1x)"
+    c = c.replace(old, new)
+    open(p, "w", encoding="utf-8").write(c)
+    patched += 1
+assert patched >= 1, "f4/j.smali tidak ditemukan"
+print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
+PY
+
 echo "==> set versionCode (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release
