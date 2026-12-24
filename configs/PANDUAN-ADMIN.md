@@ -99,30 +99,39 @@ Sejak build sekarang, file JSON ini **juga di-bundel ke dalam APK** sebagai
 - Saat config di-tap, dialog impor bawaan APTunnel terbuka dengan config sudah
   terisi — pengguna tinggal menekan **Import**.
 
-## 7. Mirror sumber (anti diblokir operator)
+## 7. Mirror sumber (anti diblokir operator & anti salinan basi)
 
-Karena `raw.githubusercontent.com` sering di-reset oleh sebagian operator
-seluler, aplikasi mencoba sumber berikut berurutan sampai berhasil. Setiap
-respons divalidasi sebagai JSON daftar (respons sampah/HTML tidak dipakai):
+Aplikasi mencoba sumber berikut berurutan sampai berhasil. Setiap respons
+divalidasi sebagai JSON daftar (respons sampah/HTML tidak dipakai):
 
-1. `raw.githubusercontent.com` (utama, paling instan)
-2. `api.github.com` Contents API (paling instan)
+1. `api.github.com` Contents API (**UTAMA**) — selalu berisi commit terbaru,
+   tidak lewat cache CDN, jadi edit admin **langsung terlihat**.
+2. `raw.githubusercontent.com` (cadangan) — dipakai kalau api kena
+   rate-limit; cache CDN-nya bisa menyimpan salinan basi sampai ±5 menit
+   setelah commit, jadi kalau tap **Perbarui** tepat setelah commit dan
+   daftarnya masih lama, tunggu ±1 menit lalu tap **Perbarui** lagi.
 
 **jsDelivr TIDAK dipakai lagi** untuk configs.json: repo ini sudah melewati
 batas ukuran paket jsDelivr (50 MB — base APK ikut tersimpan di dalam repo),
 jadi jsDelivr membalas HTTP 403 atau menyajikan salinan lama. Jangan gunakan
 juga link purge jsDelivr untuk configs.json — purge hanya meng-cache balasan
-403. raw + api.github.com keduanya selalu berisi isi terbaru.
+403.
 
-Catatan:
+Catatan penting:
 
-- Aplikasi selalu menampilkan daftar dengan tanggal `updated` PALING BARU di
-  antara (bawaan APK, cache pengguna, hasil Perbarui); kalau tanggalnya SAMA,
-  KEDUANYA DIGABUNG (union) — config bawaan tidak pernah disembunyikan oleh
-  cache lama yang isinya lebih sedikit.
+- **Semua config di file PASTI tampil semua** — termasuk config yang link-nya
+  kosong (kartunya bertuliskan "Link config kosong — hubungi admin"). Jumlah
+  kartu di aplikasi selalu = jumlah entri di configs.json.
+- Aplikasi menampilkan daftar dengan tanggal `updated` paling baru di antara
+  (bawaan APK, cache pengguna, hasil Perbarui); kalau tanggalnya sama,
+  keduanya digabung — config tidak pernah hilang karena cache lama.
 - Cache di HP pengguna memakai format v2 (autoconfig_cache_v2.json); cache
   versi lama otomatis diabaikan total, jadi HP yang pernah menyimpan daftar
   basi dari mirror lama otomatis pulih setelah memasang APK terbaru.
+- Opsional: isi `updated` dengan jam, mis. `"updated": "2026-12-24 22:30"`,
+  supaya beberapa kali edit di hari yang sama tetap terdeteksi lebih baru.
+- Setiap commit admin memicu build APK baru yang aset daftarnya ikut file
+  terbaru + pengguna diingatkan lewat dialog auto-update.
 - Jika semua sumber gagal di HP pengguna: cek kuota/koneksi, atau matikan
   sementara VPN/tunnel yang sedang aktif lalu tap **Perbarui**.
 
