@@ -112,7 +112,7 @@ class TunnelVpnService : VpnService() {
                 .addDnsServer(HevTunnel.MAPDNS_ADDR)
                 .addDnsServer("8.8.8.8")
                 // Semua trafik aplikasi ini bypass VPN -> socket SSH/Xray tidak loop
-                .addDisallowedApplication(applicationInfo.uid)
+                .addDisallowedApplication(packageName)
                 .setSession("1FTunnel")
             val vpn = builder.establish()
                 ?: throw IllegalStateException("establish() null — izin VPN dicabut atau kosong")
