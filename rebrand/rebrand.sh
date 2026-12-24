@@ -73,6 +73,15 @@ echo "==> patch hint impor link: 1ftunnel:// -> aptunnel://"
 find "$WORK/src/res" -name 'strings.xml' -path '*/values*' \
   -exec sed -i 's|1ftunnel://|aptunnel://|g' {} \;
 
+echo "==> ganti link situs & channel jadi WhatsApp (permintaan pemilik)"
+# menu drawer yang membuka situs 1forcrkuota.com -> chat WhatsApp pribadi
+grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
+  sed -i 's|https://www\.1forcrkuota\.com|https://wa.me/6285888801241|g'
+# tombol "Gabung Channel" (t.me/OneFTunnel) + link Telegram di About
+# -> channel WhatsApp
+grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \
+  sed -i 's|https://t\.me/OneFTunnel|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
+
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"
 echo "==> selesai: $OUT"
