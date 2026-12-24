@@ -66,7 +66,24 @@ Two builds live in this repo:
     adds/updates/removes configs by editing `configs/configs.json` on GitHub —
     existing users get the new list via "Perbarui" (no APK rebuild
     needed); fresh installs get the bundled list immediately; see
-    `configs/PANDUAN-ADMIN.md`;
+    `configs/PANDUAN-ADMIN.md`; mirror responses are validated as JSON
+    before use, and among the bundled list, the cached list and the
+    freshly fetched list, the one with the newest `updated` date always
+    wins (a stale CDN mirror can never downgrade the displayed list);
+   - **In-app auto-update**: on every app launch (throttled to once per
+    10 minutes) `com.aptunnel.auto.UpdateChecker` (same `classes3.dex`)
+    compares the installed `versionCode` against
+    `update/version.json` on the `release-info` branch (3 mirrors: raw,
+    GitHub Contents API, jsDelivr — purged by CI after each build). If a
+    newer build exists it shows an in-app notice dialog with an
+    **"Update Sekarang"** button; tapping it downloads the signed APK
+    straight from the rolling `latest` release inside the app, with a
+    progress dialog ("Mohon menunggu, aplikasi sedang diunduh...") showing
+    **percent + MB**, then installs it via `PackageInstaller` (system
+    install dialog; `REQUEST_INSTALL_PACKAGES` permission added by the
+    build) — no browser, no manual download. CI publishes
+    `update/version.json` to the `release-info` branch after every build
+    (that branch does not trigger the workflow);
    - `versionCode` is unique and monotonically increasing per build (CI:
      `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
      so every new release installs cleanly over the previous one — never a

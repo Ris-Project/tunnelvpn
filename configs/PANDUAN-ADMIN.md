@@ -102,18 +102,41 @@ Sejak build sekarang, file JSON ini **juga di-bundel ke dalam APK** sebagai
 ## 7. Mirror sumber (anti diblokir operator)
 
 Karena `raw.githubusercontent.com` sering di-reset oleh sebagian operator
-seluler, aplikasi mencoba 3 sumber secara berurutan sampai berhasil:
+seluler, aplikasi mencoba 3 sumber secara berurutan sampai berhasil. Setiap
+respons divalidasi sebagai JSON daftar (respons sampah/HTML tidak dipakai):
 
 1. `raw.githubusercontent.com` (utama, paling instan)
-2. `cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/...` (mirror CDN)
-3. `api.github.com` Contents API (cadangan terakhir)
+2. `api.github.com` Contents API (paling instan)
+3. `cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/...` (TERAKHIR — cache CDN
+   bisa daftar lama)
 
 Catatan:
 
-- Update admin **langsung terlihat** lewat sumber 1 dan 3.
-- Sumber 2 (jsDelivr) menyimpan cache hingga beberapa jam. Agar pengguna yang
+- Update admin **langsung terlihat** lewat sumber 1 dan 2.
+- Sumber 3 (jsDelivr) menyimpan cache hingga beberapa jam. Agar pengguna yang
   memakai mirror jsDelivr langsung mendapat update, setelah commit buka:
   `https://purge.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json`
   (buka sekali di browser, balasan JSON "success" = cache sudah di-bersihkan).
+- Aplikasi selalu menampilkan daftar dengan tanggal `updated` PALING BARU di
+  antara (bawaan APK, cache pengguna, hasil Perbarui) — jadi mirror lama tidak
+  bisa menimpa daftar yang lebih baru.
 - Jika semua sumber gagal di HP pengguna: cek kuota/koneksi, atau matikan
   sementara VPN/tunnel yang sedang aktif lalu tap **Perbarui**.
+
+## 8. Auto-update aplikasi (otomatis oleh CI)
+
+Setiap kali build CI sukses, workflow otomatis menulis `update/version.json`
+(berisi `versionCode` terbaru) ke **branch `release-info`** branch khusus yang
+TIDAK memicu build baru, lalu membersihkan cache jsDelivr. Aplikasi:
+
+- cek versi terbaru **setiap aplikasi dibuka** (maks. sekali per 10 menit);
+- kalau ada versi lebih baru → dialog **"Update APTunnel Tersedia"** dengan
+  tombol **Update Sekarang**;
+- unduhan langsung di dalam aplikasi dengan **progres persen (%) + MB**
+  ("Mohon menunggu, aplikasi sedang diunduh...");
+- selesai unduh → dialog pasang bawaan Android muncul (pengguna tinggal
+  konfirmasi; saat pertama kali Android minta izin "Install aplikasi tidak
+  dikenal" — sekali saja).
+
+Jadi pengguna tidak perlu lagi buka browser/GitHub untuk update APK. Admin
+tidak perlu melakukan apa pun — semua otomatis setiap push ke `main`.

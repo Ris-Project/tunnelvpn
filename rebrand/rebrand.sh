@@ -263,9 +263,15 @@ if [ -z "${AUTOCONFIG_DEX:-}" ]; then
   exit 1
 fi
 AUTOCONFIG_DEX="$(realpath "$AUTOCONFIG_DEX")"
-# sanity: dex harus berasal dari source TERBARU (punya referensi aset offline)
+# sanity: dex harus berasal dari source TERBARU (punya kode offline-first
+# dan auto-update UpdateChecker)
 if ! grep -aq "configs_aptunnel.json" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kode offline-first." >&2
+  echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
+  exit 1
+fi
+if ! grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kelas UpdateChecker." >&2
   echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
   exit 1
 fi
@@ -328,6 +334,48 @@ else:
         c += "\n"
     open(p, "w", encoding="utf-8").write(c + meth)
     print("   MainActivity: metode onOpenAutoConfig ditambahkan")
+PY
+#   6) auto-update: sisipkan pemanggil UpdateChecker.onLaunch di akhir onCreate
+#      launcher (MainActivity) — tiap aplikasi dibuka, UpdateChecker mengecek
+#      versi baru (release-info branch) dan menawarkan update dengan progres %
+#      di dalam aplikasi (tanpa browser).
+#      CATATAN: onCreate memakai .locals 19 sehingga p0 = v19 — invoke-static
+#      biasa hanya menerima register v0-v15, jadi p0 harus dipindah ke v0
+#      dengan move-object/from16 dulu (pola yang sama dengan kode asli).
+python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "UpdateChecker" in c:
+    print("   MainActivity: hook UpdateChecker sudah ada, skip")
+else:
+    m = re.search(r'(\.method public final onCreate\(Landroid/os/Bundle;\)V\n)(.*?)(\.end method)', c, re.S)
+    assert m, "onCreate MainActivity tidak ditemukan"
+    body = m.group(2)
+    n = body.count("    return-void")
+    assert n == 1, f"return-void onCreate MainActivity ditemukan {n}x (harus 1)"
+    hook = ("    move-object/from16 v0, p0\n\n"
+            "    invoke-static {v0}, Lcom/aptunnel/auto/UpdateChecker;->onLaunch"
+            "(Landroid/app/Activity;)V\n\n")
+    new_body = body.replace("    return-void", hook + "    return-void", 1)
+    c = c[:m.start(2)] + new_body + c[m.end(2):]
+    open(p, "w", encoding="utf-8").write(c)
+    print("   MainActivity: hook UpdateChecker->onLaunch disisipkan di akhir onCreate")
+PY
+#   7) auto-update: izin pasang paket (PackageInstaller, Android 8+)
+python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "REQUEST_INSTALL_PACKAGES" in c:
+    print("   manifest: permission update sudah ada, skip")
+else:
+    assert c.count("</manifest>") == 1, "</manifest> tidak unik di manifest"
+    c = c.replace("</manifest>",
+                  '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n'
+                  '</manifest>')
+    open(p, "w", encoding="utf-8").write(c)
+    print("   manifest: REQUEST_INSTALL_PACKAGES ditambahkan (auto-update)")
 PY
 
 echo "==> set versionCode (monoton naik antar build yang dipublish)"

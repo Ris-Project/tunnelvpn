@@ -27,7 +27,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
-      -d "$WORK/classes" "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java"
+      -d "$WORK/classes" \
+      "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
+      "$HERE/src/com/aptunnel/auto/UpdateChecker.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -38,9 +40,13 @@ mkdir -p "$WORK/dex"
 
 mv "$WORK/dex/classes.dex" "$OUT"
 
-# sanity: dex hasil compile harus memuat kode offline-first (referensi aset)
+# sanity: dex hasil compile harus memuat kode offline-first + auto-update
 grep -aq "configs_aptunnel.json" "$OUT" || {
   echo "ERROR: dex hasil tidak berisi kode offline-first (stale?)" >&2
+  exit 1
+}
+grep -aq "UpdateChecker" "$OUT" || {
+  echo "ERROR: dex hasil tidak berisi kelas UpdateChecker (auto-update)" >&2
   exit 1
 }
 echo "OK: $OUT ($(wc -c < "$OUT") bytes)"

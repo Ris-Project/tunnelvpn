@@ -60,8 +60,10 @@ import java.util.Set;
  * raw.githubusercontent.com sering di-reset (diblokir) oleh sebagian
  * ISP/operator, jadi pengambilan mencoba beberapa sumber (mirror) berurutan:
  *   1) raw.githubusercontent.com  (langsung, paling update)
- *   2) cdn.jsdelivr.net           (mirror CDN GitHub)
- *   3) api.github.com Contents    (JSON, konten base64)
+ *   2) api.github.com Contents    (JSON, konten base64, paling update)
+ *   3) cdn.jsdelivr.net           (TERAKHIR: cache CDN bisa daftar LAMA)
+ * Respons tiap mirror divalidasi sebagai JSON daftar sebelum dipakai, dan
+ * daftar yang tanggal "updated"-nya lebih baru selalu menang.
  */
 public class AutoConfigActivity extends Activity {
 
@@ -69,8 +71,8 @@ public class AutoConfigActivity extends Activity {
     // (param t= timestamp hanya cache-buster, diabaikan server)
     private static final String[][] SOURCES = {
         {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/main/configs/configs.json?t=", "raw"},
-        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json?t=", "raw"},
         {"https://api.github.com/repos/Ris-Project/tunnelvpn/contents/configs/configs.json?ref=main&t=", "api"},
+        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@main/configs/configs.json?t=", "raw"},
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
@@ -95,6 +97,9 @@ public class AutoConfigActivity extends Activity {
 
     private final List<Item> items = new ArrayList<Item>();
     private boolean hasLocal = false;
+    // tanggal "updated" dari daftar yang SEDANG ditampilkan — dipakai agar
+    // mirror/cache yang lebih lama tidak menimpa daftar yang lebih baru
+    private String shownUpdated = "";
 
     private static final class Item {
         String name;
@@ -187,17 +192,27 @@ public class AutoConfigActivity extends Activity {
 
     // ---------- daftar bawaan / cache (tanpa internet) ----------
 
-    /** Render daftar config dari cache "Perbarui" terakhir atau dari aset bawaan APK. */
+    /** Render daftar config dari cache "Perbarui" terakhir atau dari aset bawaan APK.
+     *  Kalau keduanya ada, yang tanggal "updated"-nya lebih baru yang ditampilkan. */
     private void showLocalList() {
+        String cacheJson = readCache();
+        String assetJson = readAssetList();
+        String json = null;
         String source = null;
-        String json = readCache();
-        if (json != null) {
-            source = "Tersimpan (offline)";
-        } else {
-            json = readAssetList();
-            if (json != null) {
+        if (cacheJson != null && assetJson != null) {
+            if (compareUpdated(updatedOf(cacheJson), updatedOf(assetJson)) >= 0) {
+                json = cacheJson;
+                source = "Tersimpan (offline)";
+            } else {
+                json = assetJson;
                 source = "Bawaan aplikasi (offline)";
             }
+        } else if (cacheJson != null) {
+            json = cacheJson;
+            source = "Tersimpan (offline)";
+        } else if (assetJson != null) {
+            json = assetJson;
+            source = "Bawaan aplikasi (offline)";
         }
         if (json == null) {
             hasLocal = false;
@@ -292,6 +307,7 @@ public class AutoConfigActivity extends Activity {
                         if ("api".equals(SOURCES[i][1])) {
                             raw = unwrapApi(raw);
                         }
+                        validate(raw); // tolak respons sampah/HTML (HTTP 200 pun)
                         body = raw;
                         mirror = i + 1;
                         break;
@@ -318,10 +334,16 @@ public class AutoConfigActivity extends Activity {
                             return;
                         }
                         try {
-                            saveCache(fBody);
-                            hasLocal = true;
-                            render(fBody, "Admin APTunnel (GitHub"
-                                    + (fMirror > 1 ? " - mirror " + fMirror : "") + ")");
+                            if (compareUpdated(updatedOf(fBody), shownUpdated) >= 0) {
+                                saveCache(fBody);
+                                hasLocal = true;
+                                render(fBody, "Admin APTunnel (GitHub"
+                                        + (fMirror > 1 ? " - mirror " + fMirror : "") + ")");
+                            } else {
+                                statusView.setText("Sumber mirror masih menyimpan daftar LAMA"
+                                        + " (cache CDN). Daftar di layar sudah paling baru —"
+                                        + " coba Perbarui lagi nanti.");
+                            }
                         } catch (Throwable t) {
                             statusView.setText("Format daftar config tidak valid (hubungi admin).");
                         }
@@ -329,6 +351,35 @@ public class AutoConfigActivity extends Activity {
                 });
             }
         }, "aptunnel-autoconfig").start();
+    }
+
+    /** Validasi isi daftar: harus JSON dengan array "configs" — menolak
+     *  respons sampah (halaman HTML / pesan blokir operator yang balas 200). */
+    private static void validate(String json) throws Exception {
+        JSONObject o = new JSONObject(json);
+        if (o.optJSONArray("configs") == null) {
+            throw new Exception("daftar configs tidak ada");
+        }
+    }
+
+    /** Baca tanggal "updated" dari JSON daftar ("" kalau tidak ada/tidak valid). */
+    private static String updatedOf(String json) {
+        try {
+            return new JSONObject(json).optString("updated", "").trim();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** Bandingkan dua tanggal "updated" (format yyyy-MM-dd). >= 0 berarti a lebih baru/sama. */
+    private static int compareUpdated(String a, String b) {
+        if (a == null) a = "";
+        if (b == null) b = "";
+        if (a.length() >= 10 && b.length() >= 10
+                && a.matches("\\d{4}-\\d{2}-\\d{2}.*") && b.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
+            return a.substring(0, 10).compareTo(b.substring(0, 10));
+        }
+        return a.compareTo(b);
     }
 
     /** Ambil isi JSON daftar config dari JSON Contents API GitHub (field content, base64). */
@@ -378,6 +429,7 @@ public class AutoConfigActivity extends Activity {
         JSONObject o = new JSONObject(json);
         String updated = o.optString("updated", null);
         JSONArray arr = o.optJSONArray("configs");
+        shownUpdated = TextUtils.isEmpty(updated) ? "" : updated.trim();
 
         items.clear();
         if (arr != null) {

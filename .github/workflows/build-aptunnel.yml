@@ -167,6 +167,29 @@ jobs:
             echo "::error::classes3.dex tidak memuat kode offline-first (dex lama/stale?)"
             exit 1
           fi
+          # sanity: auto-update di dalam aplikasi (UpdateChecker + hook + izin)
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "UpdateChecker"; then
+            echo "UpdateChecker (auto-update, dex): OK"
+          else
+            echo "::error::classes3.dex tidak berisi kelas UpdateChecker"
+            exit 1
+          fi
+          # hook di classes.dex: dex menyimpan class & nama method terpisah,
+          # jadi cek keduanya secara individual
+          if unzip -p rebrand/APTunnel.apk classes.dex | grep -aq "Lcom/aptunnel/auto/UpdateChecker;" && \
+             unzip -p rebrand/APTunnel.apk classes.dex | grep -aq "onLaunch"; then
+            echo "Hook UpdateChecker di MainActivity (onCreate): OK"
+          else
+            echo "::error::Hook UpdateChecker->onLaunch tidak ada di classes.dex"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | \
+            strings -e l | grep -aq "REQUEST_INSTALL_PACKAGES"; then
+            echo "Permission REQUEST_INSTALL_PACKAGES: OK"
+          else
+            echo "::error::Permission REQUEST_INSTALL_PACKAGES tidak ada di manifest"
+            exit 1
+          fi
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)
@@ -184,3 +207,26 @@ jobs:
               --notes "APK APTunnel terbaru, dibangun otomatis oleh CI. Daftar Config Otomatis langsung tampil tanpa internet (bawaan di dalam APK). Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
           gh release upload latest rebrand/APTunnel.apk --clobber
           echo "Release latest diperbarui."
+
+      - name: Publish update/version.json (branch release-info, untuk auto-update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION_CODE=$((152 + GITHUB_RUN_NUMBER))
+          W="$(mktemp -d)"
+          git init -q "$W"
+          cd "$W"
+          git config user.email "actions@github.com"
+          git config user.name "APTunnel CI"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir -p update
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "apkUrl": "https://github.com/%s/releases/download/latest/APTunnel.apk"}\n' \
+            "$VERSION_CODE" "$VERSION_CODE" "$GITHUB_REPOSITORY" > update/version.json
+          cat update/version.json
+          git add update/version.json
+          git commit -qm "update/version.json: versionCode ${VERSION_CODE}"
+          # push -f ke branch release-info TIDAK memicu workflow (trigger hanya main)
+          git push -qf origin "HEAD:release-info"
+          # bersihkan cache CDN jsDelivr agar mirror cepat berisi versi terbaru
+          curl -sf "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@release-info/update/version.json" >/dev/null || true
+          echo "update/version.json (versionCode=${VERSION_CODE}) dipublish ke branch release-info"
