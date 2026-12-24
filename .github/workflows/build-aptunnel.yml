@@ -22,24 +22,6 @@ jobs:
       - name: Download apktool
         run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
-      - name: Compile Config Otomatis (javac + d8 -> classes3.dex)
-        run: |
-          ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
-          if [ -z "$ANDROID_JAR" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
-            ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
-          fi
-          D8=$(ls "$ANDROID_HOME"/build-tools/*/d8 2>/dev/null | sort -V | tail -1)
-          if [ -z "$D8" ]; then
-            echo "::error::d8 tidak ditemukan di build-tools"
-            exit 1
-          fi
-          echo "android.jar: $ANDROID_JAR"
-          echo "d8: $D8"
-          ANDROID_JAR="$ANDROID_JAR" D8="$D8" \
-            bash rebrand/autoconfig/compile.sh rebrand/autoconfig-classes3.dex
-          echo "AUTOCONFIG_DEX=$PWD/rebrand/autoconfig-classes3.dex" >> "$GITHUB_ENV"
-
       - name: Decode keystore & hitung SHA-256 sertifikat
         env:
           KS_B64: ${{ secrets.APTUNNEL_KEYSTORE_B64 }}
@@ -137,57 +119,24 @@ jobs:
             echo "::error::Masih ada catatan panjang lama ('All Rights Reserved') di dex"
             exit 1
           fi
-          # sanity: fitur Config Otomatis (aktivitas prebuilt + tombol beranda)
-          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | \
-            grep -aq "Config Otomatis"; then
-            echo "Fitur Config Otomatis (dex): OK"
-          else
-            echo "::error::Smali Config Otomatis tidak ada di dex (classes3.dex hilang?)"
+          # sanity: APK hanya berisi classes.dex + classes2.dex —
+          # tidak ada lagi classes3.dex (fitur Config Otomatis/auto-update
+          # sudah dihapus permanen dari build)
+          if unzip -l rebrand/APTunnel.apk | grep -q "classes3.dex"; then
+            echo "::error::classes3.dex masih ada di APK (sisa fitur lama)"
             exit 1
           fi
-          if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | \
-            strings -e l | grep -aq "AutoConfigActivity"; then
-            echo "Manifest AutoConfigActivity: OK"
-          else
-            echo "::error::AutoConfigActivity tidak terdaftar di manifest"
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | grep -aq "AutoConfigActivity"; then
+            echo "::error::Masih ada referensi AutoConfigActivity di dex (sisa fitur lama)"
             exit 1
           fi
-          # sanity: daftar config bawaan (offline) tertanam di assets APK —
-          # layar Config Otomatis harus langsung tampil tanpa internet
-          if unzip -l rebrand/APTunnel.apk | grep -q "assets/configs_aptunnel.json"; then
-            echo "Config bawaan offline (assets/configs_aptunnel.json): OK"
-          else
-            echo "::error::assets/configs_aptunnel.json tidak ada di APK (daftar offline gagal di-bundel)"
-            exit 1
-          fi
-          # sanity: dex Config Otomatis memuat kode offline-first (baca aset bawaan)
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "configs_aptunnel.json"; then
-            echo "Dex Config Otomatis offline-first: OK"
-          else
-            echo "::error::classes3.dex tidak memuat kode offline-first (dex lama/stale?)"
-            exit 1
-          fi
-          # sanity: auto-update di dalam aplikasi (UpdateChecker + hook + izin)
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "UpdateChecker"; then
-            echo "UpdateChecker (auto-update, dex): OK"
-          else
-            echo "::error::classes3.dex tidak berisi kelas UpdateChecker"
-            exit 1
-          fi
-          # hook di classes.dex: dex menyimpan class & nama method terpisah,
-          # jadi cek keduanya secara individual
-          if unzip -p rebrand/APTunnel.apk classes.dex | grep -aq "Lcom/aptunnel/auto/UpdateChecker;" && \
-             unzip -p rebrand/APTunnel.apk classes.dex | grep -aq "onLaunch"; then
-            echo "Hook UpdateChecker di MainActivity (onCreate): OK"
-          else
-            echo "::error::Hook UpdateChecker->onLaunch tidak ada di classes.dex"
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | grep -aq "UpdateChecker"; then
+            echo "::error::Masih ada referensi UpdateChecker di dex (sisa fitur lama)"
             exit 1
           fi
           if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | \
             strings -e l | grep -aq "REQUEST_INSTALL_PACKAGES"; then
-            echo "Permission REQUEST_INSTALL_PACKAGES: OK"
-          else
-            echo "::error::Permission REQUEST_INSTALL_PACKAGES tidak ada di manifest"
+            echo "::error::Permission REQUEST_INSTALL_PACKAGES masih ada di manifest (sisa fitur lama)"
             exit 1
           fi
           ls -la rebrand/APTunnel.apk
@@ -204,32 +153,6 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 || \
             gh release create latest --title "APTunnel (build otomatis)" \
-              --notes "APK APTunnel terbaru, dibangun otomatis oleh CI. Daftar Config Otomatis langsung tampil tanpa internet (bawaan di dalam APK). Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
+              --notes "APK APTunnel terbaru, dibangun otomatis oleh CI. Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
           gh release upload latest rebrand/APTunnel.apk --clobber
           echo "Release latest diperbarui."
-
-      - name: Publish update/version.json (branch release-info, untuk auto-update)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION_CODE=$((152 + GITHUB_RUN_NUMBER))
-          W="$(mktemp -d)"
-          git init -q "$W"
-          cd "$W"
-          git config user.email "actions@github.com"
-          git config user.name "APTunnel CI"
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          mkdir -p update
-          printf '{"versionCode": %s, "versionName": "1.0.%s", "apkUrl": "https://github.com/%s/releases/download/latest/APTunnel.apk"}\n' \
-            "$VERSION_CODE" "$VERSION_CODE" "$GITHUB_REPOSITORY" > update/version.json
-          cat update/version.json
-          git add update/version.json
-          git commit -qm "update/version.json: versionCode ${VERSION_CODE}"
-          # push -f ke branch release-info TIDAK memicu workflow (trigger hanya main)
-          git push -qf origin "HEAD:release-info"
-          # bersihkan cache CDN jsDelivr untuk version.json (branch release-info
-          # kecil, masih dilayani). CATATAN: configs.json @main TIDAK di-purge —
-          # repo sudah melewati batas ukuran paket jsDelivr 50 MB, purge hanya
-          # akan meng-cache balasan 403.
-          curl -sf "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@release-info/update/version.json" >/dev/null || true
-          echo "update/version.json (versionCode=${VERSION_CODE}) dipublish ke branch release-info + purge CDN"

@@ -47,44 +47,13 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-  - **Config Otomatis feature (offline-first)**: the activity
-    `com.aptunnel.auto.AutoConfigActivity` (Java source kept in
-    `rebrand/autoconfig/src/`, compiled to `classes3.dex` on every CI build
-    via javac+d8 — see `rebrand/autoconfig/compile.sh` for local builds) is
-    registered in the manifest and wired to a "Config Otomatis (config
-    terbaru dari Admin)" button (and a clickable banner) on the Beranda page.
-    **The config list shows up instantly, with no internet at all**: the
-    admin's `configs/configs.json` is bundled into the APK as
-    `assets/configs_aptunnel.json` at build time and rendered the moment the
-    screen opens; a successful "Perbarui" is cached to internal storage so
-    the latest known list also shows offline. The "Perbarui (cek config
-    baru)" button still fetches `configs/configs.json` from this repo's
-    public URL (2 mirrors, commit-fresh first: api.github.com Contents API,
-    then raw.githubusercontent), lists the admin-published configs (with a
-    `BARU` badge
-    for unseen ones), and a tap opens the app's own import dialog through
-    the stock `aptunnel://` VIEW-intent path. The admin
-    adds/updates/removes configs by editing `configs/configs.json` on GitHub —
-    existing users get the new list via "Perbarui" (no APK rebuild
-    needed); fresh installs get the bundled list immediately; see
-    `configs/PANDUAN-ADMIN.md`; mirror responses are validated as JSON
-    before use, and among the bundled list, the cached list and the
-    freshly fetched list, the one with the newest `updated` date always
-    wins (a stale CDN mirror can never downgrade the displayed list);
-   - **In-app auto-update**: on every app launch (throttled to once per
-    10 minutes) `com.aptunnel.auto.UpdateChecker` (same `classes3.dex`)
-    compares the installed `versionCode` against
-    `update/version.json` on the `release-info` branch (3 mirrors: raw,
-    GitHub Contents API, jsDelivr — purged by CI after each build). If a
-    newer build exists it shows an in-app notice dialog with an
-    **"Update Sekarang"** button; tapping it downloads the signed APK
-    straight from the rolling `latest` release inside the app, with a
-    progress dialog ("Mohon menunggu, aplikasi sedang diunduh...") showing
-    **percent + MB**, then installs it via `PackageInstaller` (system
-    install dialog; `REQUEST_INSTALL_PACKAGES` permission added by the
-    build) — no browser, no manual download. CI publishes
-    `update/version.json` to the `release-info` branch after every build
-    (that branch does not trigger the workflow);
+   - **removed for good (owner's request)**: the "Config Otomatis" screen
+     (`AutoConfigActivity`, `configs/`, `classes3.dex`) and the in-app
+     auto-updater (`UpdateChecker`, `release-info` branch,
+     `REQUEST_INSTALL_PACKAGES`) are deleted from the repo, the build script
+     and CI — the APK now ships only `classes.dex` + `classes2.dex`, no
+     Config Otomatis button, no update checker, no install-packages
+     permission. CI sanity-checks that none of these ever reappear;
    - `versionCode` is unique and monotonically increasing per build (CI:
      `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
      so every new release installs cleanly over the previous one — never a
