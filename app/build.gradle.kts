@@ -11,8 +11,8 @@ android {
         applicationId = "com.oneftunnel.app.reconstructed"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-reconstruction"
+        versionCode = 2
+        versionName = "0.2.0-reconstruction"
     }
 
     buildFeatures { buildConfig = true }
@@ -28,6 +28,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // SSH engine used by the original APK appears to include JSch.
-    // Add a maintained JSch-compatible dependency only after license/version review.
+    // SSH engine: fork JSch yang dirawat (API identik dengan JSch yang dipakai APK asli).
+    implementation("com.github.mwiede:jsch:0.2.21")
 }

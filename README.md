@@ -1,29 +1,42 @@
-# 1FTunnel reconstruction starter
+# 1FTunnel reconstruction — Phase 2
 
-This is a **starter project**, not a recovered copy of the original source code and not yet a functional VPN app.
+Clean-room reconstruction of 1FTunnel v0.7.26. Phase 2 wires a **real tunneling
+stack** around the native libraries extracted from the original APK. This is
+still not the original source code, but the app is now a functional VPN client
+skeleton.
 
-## What is included
-- Kotlin Android project skeleton.
-- `VpnService` entry-point scaffold.
-- A basic tunnel profile model for SSH, VMess, VLESS, Trojan and SlowDNS.
-- Native `.so` libraries extracted unchanged from the user-provided APK for ARM64 and ARMv7.
-- SlowDNS license asset and APK build metadata.
+## What is wired now
+- **Profile management UI** — add/edit/select SSH, VMess, VLESS, Trojan profiles
+  (host, port, user, password, UUID, SNI, payload, WS path, TLS), stored locally.
+- **SSH engine** — JSch session + minimal SOCKS5 (CONNECT) server built on
+  `direct-tcpip` channels, as upstream for tun2socks.
+- **Xray engine** — `libxray.so` (full Xray-core CLI binary) executed with a
+  generated config (VMess/VLESS/Trojan, TLS, WebSocket), SOCKS5 inbound local.
+- **tun2socks** — `libhev-socks5-tunnel.so` started through the JNI bridge
+  **registered inside the library itself** (recovered by ELF relocation analysis:
+  class `com.oneftunnel.app.nativebridge.HevSocks5Tunnel`, methods
+  `TProxyStartService/TProxyStopService/TProxyIsRunning/TProxyGetStats/TProxyFlowWatch`).
+- **VpnService lifecycle** — TUN via `establish()`, all-traffic routes (IPv4+IPv6),
+  app-UID disallowed (no routing loop), foreground notification with live traffic,
+  monitor thread with auto-stop on tunnel death.
+- **DNS** — hev `mapdns` enabled (fake DNS answered over SOCKS5-TCP) so DNS works
+  even with the TCP-only SSH SOCKS5.
 
-## What is not complete
-- Original Kotlin/Java source, original layouts, navigation and resources have not been fully decompiled.
-- JNI signatures and native engine startup contract are unknown; loading the libraries alone does not make the engines work.
-- SSH, Xray, SlowDNS, payload/TLS/SNI, import/export, load-balance and security flows are not wired into the app.
-- Gradle build has not been tested in this environment. The app is not a production-ready replacement.
-
-## Next reverse-engineering steps
-1. Decompile `classes.dex` and `classes2.dex` with JADX to recover class and method bodies.
-2. Decode the binary AndroidManifest and resources with apktool.
-3. Trace `com.oneftunnel.app.nativebridge` and JNI declarations to identify native call signatures.
-4. Verify native library licenses and redistribution rights before sharing/releasing an APK.
-5. Implement VPN TUN lifecycle, engine process lifecycle, profile persistence and safe import/export.
+## Still not complete
+- **SlowDNS** — `libdnstt.so` is a Go executable; its CLI arguments in the
+  original app were not recovered yet. Selecting a SlowDNS profile shows a clear
+  error instead of pretending to work.
+- Payload injection (SSH bug host/payload lines) is stored per profile but not
+  applied by the SSH engine yet.
+- Import/export of subscription links, load balance, and the original security
+  (`liboneftunnel-security.so`) flows are not reimplemented.
+- The native bridge may perform original-app integrity checks; if a device
+  refuses to start, check the in-app log.
 
 ## Build
-Open this folder in Android Studio with JDK 17 and Android SDK 36 installed, then sync Gradle. This only builds the scaffold if dependencies and SDK are available; it does not recreate original app behavior.
+Open in Android Studio (JDK 17, SDK 36) or just push — GitHub Actions builds a
+debug APK automatically on every push to `main` (see `.github/workflows/`).
 
 ## Source APK fingerprint
-See `docs/APK_METADATA.txt`.
+See `docs/APK_METADATA.txt`. Native libraries are copied unchanged from the
+supplied APK and remain proprietary/third-party components.
