@@ -22,3 +22,6 @@ rebrand/APTunnel-aligned.apk
 rebrand/APTunnel.apk
 rebrand/aptunnel.keystore
 apktool.jar
+
+# dex lokal hasil compile.sh (CI compile versinya sendiri)
+rebrand/autoconfig-classes3.dex

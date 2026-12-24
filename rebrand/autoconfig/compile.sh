@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Compile AutoConfigActivity (Java) -> classes3.dex untuk rebrand.sh.
+# Compile UpdateChecker (Java) -> classes3.dex untuk rebrand.sh.
+# (Fitur Config Otomatis/AutoConfigActivity sudah DIHAPUS — v183; dex ini
+#  kini hanya berisi kelas auto-update UpdateChecker.)
 #
 # Butuh (set sebagai env):
 #   ANDROID_JAR — android.jar dari platform SDK

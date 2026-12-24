@@ -1,10 +1,24 @@
-# PANDUAN ADMIN — Config Otomatis APTunnel
+# PANDUAN ADMIN — APTunnel
 
-Layar **Config Otomatis** di aplikasi APTunnel mengambil daftar config dari file
-`configs/configs.json` di repo ini (URL publik `raw.githubusercontent.com`),
-jadi **cukup edit file JSON ini dan commit — semua pengguna langsung mendapat
-config baru saat membuka layar Config Otomatis atau menekan tombol "Perbarui".**
-Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
+> ## ⚠️ FITUR "CONFIG OTOMATIS" SUDAH DIHAPUS (mulai v183)
+>
+> Layar **Config Otomatis** (daftar config dari `configs.json`), tombol
+> berandanya, dan bundel offline-nya **sudah dihapus dari aplikasi** karena
+> gagal menambahkan config di lapangan. File `configs.json` di repo ini
+> **tidak dibaca lagi oleh aplikasi** (disimpan hanya sebagai arsip).
+>
+> **Cara membagikan config sekarang (manual):**
+> 1. Buat config di aplikasi APTunnel → **Config → Config Actions →
+>    Share / Bagikan sebagai Link** → dapatkan link `aptunnel://c/...`
+>    (satu link = satu config; **pastikan tiap config punya link BERBEDA**).
+> 2. Bagikan link itu langsung ke pengguna (WhatsApp/Telegram/catatan).
+> 3. Pengguna men-tap link → aplikasi APTunnel terbuka → dialog impor
+>    muncul → tekan **Import**. Ini jalur impor resmi aplikasi dasar dan
+>    selalu menambah config baru ke daftar.
+>
+> **Auto-update aplikasi TETAP AKTIF** (UpdateChecker): setiap build CI
+> menulis versi ke branch `release-info` dan aplikasi menawarkan update
+> dengan progres unduhan di dalam aplikasi. Lihat bagian 8.
 
 ---
 
@@ -26,6 +40,11 @@ Tidak perlu build ulang APK untuk menambah / mengubah / menghapus config.
    > langsung dari layar Config Otomatis.
 
 ## 2. Cara menambahkan config ke daftar (lewat situs GitHub, tanpa tools)
+
+> **TIDAK BERLAKU LAGI** — layar Config Otomatis sudah dihapus (v183),
+> aplikasi tidak lagi membaca `configs.json`. Bagikan link `aptunnel://c/...`
+> langsung ke pengguna (lihat banner di atas). Bagian ini disimpan sebagai
+> arsip sejarah.
 
 1. Buka `https://github.com/Ris-Project/tunnelvpn` → folder `configs`.
 2. Klik **`configs.json`** → ikon pensil (**Edit in place**) — butuh login akun

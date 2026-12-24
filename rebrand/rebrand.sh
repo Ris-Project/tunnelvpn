@@ -237,104 +237,37 @@ assert patched >= 1, "f4/j.smali tidak ditemukan"
 print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
 PY
 
-echo "==> fitur Config Otomatis APTunnel (daftar config dari admin)"
-# Aktivitas com.aptunnel.auto.AutoConfigActivity menampilkan daftar config
-# admin dan saat di-tap membuka dialog impor bawaan lewat VIEW intent
-# aptunnel:// (jalur impor link resmi aplikasi).
-#
-# OFFLINE-FIRST: daftar config di-BUNDEL ke assets APK saat build
-# (configs/configs.json -> assets/configs_aptunnel.json), jadi begitu
-# pengguna menginstall, daftar LANGSUNG TAMPIL tanpa internet sama sekali.
-# Tombol "Perbarui" tetap mengambil daftar terbaru dari repo GitHub admin
-# (3 mirror) dan menyimpannya ke cache internal, jadi config baru muncul
-# tanpa build ulang APK. Admin tinggal menambah/mengubah configs/configs.json
-# di repo. Lihat configs/PANDUAN-ADMIN.md.
-#   1) bundel daftar config bawaan ke assets APK
-mkdir -p "$WORK/src/assets"
-cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_aptunnel.json"
-echo "   assets/configs_aptunnel.json: $(wc -c < "$WORK/src/assets/configs_aptunnel.json") bytes (bawaan offline)"
-#   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
-#      CI meng-compile otomatis setiap build; build lokal pakai
-#      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
+echo "==> dex auto-update APTunnel (UpdateChecker — classes3.dex)"
+# FITUR CONFIG OTOMATIS DIHAPUS (v183): layar daftar config admin, tombol
+# beranda "Config Otomatis", pendaftaran aktivitasnya, dan bundel aset
+# configs_aptunnel.json sudah tidak ada lagi. Pengguna memasang config
+# secara MANUAL: tap link aptunnel://c/... yang dibagikan admin (jalur impor
+# link resmi aplikasi dasar, tidak berubah) atau impor file config.
+# Yang tersisa dari dex tambahan hanya UpdateChecker (auto-update aplikasi
+# di dalam aplikasi), yang di-hook ke MainActivity pada langkah 6 di bawah.
+#   dex hasil compile (javac + d8) — WAJIB tersedia.
+#   CI meng-compile otomatis setiap build; build lokal pakai
+#   rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
 if [ -z "${AUTOCONFIG_DEX:-}" ]; then
-  echo "ERROR: AUTOCONFIG_DEX tidak diset — dex AutoConfigActivity dibutuhkan." >&2
+  echo "ERROR: AUTOCONFIG_DEX tidak diset — dex UpdateChecker dibutuhkan." >&2
   echo "  Compile dulu: bash rebrand/autoconfig/compile.sh \\$ANDROID_JAR \\$D8" >&2
-  echo "  (di CI langkah 'Compile Config Otomatis' mengerjakan ini otomatis)" >&2
+  echo "  (di CI langkah 'Compile UpdateChecker' mengerjakan ini otomatis)" >&2
   exit 1
 fi
 AUTOCONFIG_DEX="$(realpath "$AUTOCONFIG_DEX")"
-# sanity: dex harus berasal dari source TERBARU (punya kode offline-first
-# dan auto-update UpdateChecker)
-if ! grep -aq "configs_aptunnel.json" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kode offline-first." >&2
-  echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
-  exit 1
-fi
+# sanity: dex harus berasal dari source TERBARU — berisi kelas UpdateChecker
+# dan TIDAK lagi berisi AutoConfigActivity (fitur sudah dihapus)
 if ! grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kelas UpdateChecker." >&2
   echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
   exit 1
 fi
-echo "   dex aktivitas: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
-#   3) daftarkan aktivitas di AndroidManifest
-python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if "AutoConfigActivity" in c:
-    print("   manifest: aktivitas sudah terdaftar, skip")
-else:
-    act = ('    <activity android:exported="false" '
-           'android:name="com.aptunnel.auto.AutoConfigActivity" />\n')
-    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
-    c = c.replace("</application>", act + "</application>")
-    open(p, "w", encoding="utf-8").write(c)
-    print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
-PY
-#   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawahnya
-python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if "onOpenAutoConfig" in c:
-    print("   fragment_home: tombol Config Otomatis sudah ada, skip")
-else:
-    banner_old = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
-                  ' android:layout_marginBottom="12.0dip" android:background="@drawable/banner_aptunnel"'
-                  ' android:contentDescription="@string/app_name" />\n')
-    banner_new = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
-                  ' android:layout_marginBottom="8.0dip" android:background="@drawable/banner_aptunnel"'
-                  ' android:clickable="true" android:focusable="true" android:contentDescription="@string/app_name"'
-                  ' android:onClick="onOpenAutoConfig" />\n'
-                  '        <Button android:id="@+id/btn_auto_config" android:layout_width="fill_parent"'
-                  ' android:layout_height="wrap_content" android:layout_marginBottom="12.0dip"'
-                  ' android:onClick="onOpenAutoConfig" android:text="Config Otomatis (config terbaru dari Admin)" />\n')
-    assert banner_old in c, "blok banner beranda tidak ditemukan di fragment_home.xml"
-    c = c.replace(banner_old, banner_new, 1)
-    open(p, "w", encoding="utf-8").write(c)
-    print("   fragment_home: banner clickable + tombol 'Config Otomatis' disisipkan")
-PY
-#   5) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
-python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if "onOpenAutoConfig" in c:
-    print("   MainActivity: metode pembuka sudah ada, skip")
-else:
-    meth = ("\n.method public onOpenAutoConfig(Landroid/view/View;)V\n"
-            "    .locals 2\n\n"
-            "    new-instance v0, Landroid/content/Intent;\n\n"
-            "    const-class v1, Lcom/aptunnel/auto/AutoConfigActivity;\n\n"
-            "    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V\n\n"
-            "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n\n"
-            "    return-void\n"
-            ".end method\n")
-    if not c.endswith("\n"):
-        c += "\n"
-    open(p, "w", encoding="utf-8").write(c + meth)
-    print("   MainActivity: metode onOpenAutoConfig ditambahkan")
-PY
+if grep -aq "AutoConfigActivity" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih berisi AutoConfigActivity — fitur Config Otomatis sudah dihapus." >&2
+  echo "  Hapus rebrand/autoconfig/src/com/aptunnel/auto/AutoConfigActivity.java lalu compile ulang." >&2
+  exit 1
+fi
+echo "   dex auto-update: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
 #   6) auto-update: sisipkan pemanggil UpdateChecker.onLaunch di akhir onCreate
 #      launcher (MainActivity) — tiap aplikasi dibuka, UpdateChecker mengecek
 #      versi baru (release-info branch) dan menawarkan update dengan progres %
@@ -406,7 +339,7 @@ PY
 echo "==> rebuild (unsigned)"
 java -jar "$APKTOOL_JAR" b -q -o "$OUT" "$WORK/src"
 
-echo "==> sisipkan classes3.dex (aktivitas Config Otomatis) ke APK"
+echo "==> sisipkan classes3.dex (auto-update UpdateChecker) ke APK"
 # apktool hanya menggabungkan dex dari smali — dex hasil compile javac+d8
 # disisipkan langsung ke zip APK unsigned (zipalign + apksigner jalan setelah
 # ini di workflow, jadi alignment/signature aman). Base APK hanya punya

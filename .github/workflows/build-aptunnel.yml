@@ -22,7 +22,7 @@ jobs:
       - name: Download apktool
         run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
-      - name: Compile Config Otomatis (javac + d8 -> classes3.dex)
+      - name: Compile UpdateChecker (javac + d8 -> classes3.dex)
         run: |
           ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
           if [ -z "$ANDROID_JAR" ]; then
@@ -137,34 +137,25 @@ jobs:
             echo "::error::Masih ada catatan panjang lama ('All Rights Reserved') di dex"
             exit 1
           fi
-          # sanity: fitur Config Otomatis (aktivitas prebuilt + tombol beranda)
+          # sanity: fitur Config Otomatis SUDAH DIHAPUS (v183) — tidak boleh
+          # ada sisa aktivitas, tombol beranda, metode pembuka, atau asetnya
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | \
-            grep -aq "Config Otomatis"; then
-            echo "Fitur Config Otomatis (dex): OK"
-          else
-            echo "::error::Smali Config Otomatis tidak ada di dex (classes3.dex hilang?)"
+            grep -aq "AutoConfigActivity"; then
+            echo "::error::AutoConfigActivity masih ada di dex (fitur sudah dihapus)"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | \
+            grep -aq "onOpenAutoConfig"; then
+            echo "::error::Sisa tombol/metode Config Otomatis (onOpenAutoConfig) masih ada di dex"
             exit 1
           fi
           if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | \
             strings -e l | grep -aq "AutoConfigActivity"; then
-            echo "Manifest AutoConfigActivity: OK"
-          else
-            echo "::error::AutoConfigActivity tidak terdaftar di manifest"
+            echo "::error::AutoConfigActivity masih terdaftar di manifest"
             exit 1
           fi
-          # sanity: daftar config bawaan (offline) tertanam di assets APK —
-          # layar Config Otomatis harus langsung tampil tanpa internet
-          if unzip -l rebrand/APTunnel.apk | grep -q "assets/configs_aptunnel.json"; then
-            echo "Config bawaan offline (assets/configs_aptunnel.json): OK"
-          else
-            echo "::error::assets/configs_aptunnel.json tidak ada di APK (daftar offline gagal di-bundel)"
-            exit 1
-          fi
-          # sanity: dex Config Otomatis memuat kode offline-first (baca aset bawaan)
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "configs_aptunnel.json"; then
-            echo "Dex Config Otomatis offline-first: OK"
-          else
-            echo "::error::classes3.dex tidak memuat kode offline-first (dex lama/stale?)"
+          if unzip -l rebrand/APTunnel.apk | grep -q "configs_aptunnel"; then
+            echo "::error::assets/configs_aptunnel.json masih ada di APK"
             exit 1
           fi
           # sanity: auto-update di dalam aplikasi (UpdateChecker + hook + izin)
