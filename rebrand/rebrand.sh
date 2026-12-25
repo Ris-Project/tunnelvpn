@@ -120,6 +120,54 @@ grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
 grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \
   sed -i 's|https://t\.me/OneFTunnel|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
 
+echo "==> kredit developer & label channel WhatsApp (permintaan pemilik)"
+# Footer About: "APTunnel by 1FORCR" -> "APTunnel by RiswanTSM".
+# HARUS dijalankan SEBELUM replace 1FORCR di bawahnya, agar tidak berubah
+# menjadi "APTunnel by APTunnel".
+grep -rl "by 1FORCR" res smali* assets 2>/dev/null | xargs -r \
+  sed -i 's/APTunnel by 1FORCR/APTunnel by RiswanTSM/g; s/1FTunnel by 1FORCR/APTunnel by RiswanTSM/g'
+# Sisa kredit 1FORCR -> APTunnel: nama developer di panel Developer & Komunitas
+# (hardcoded di fragment_about.xml), poin 5-6 Syarat & Ketentuan (values +
+# values-in), dan baris "Developer: 1FORCR" pada dialog info aplikasi
+# (smali a4/a.smali).
+grep -rl "1FORCR" res smali* assets 2>/dev/null | xargs -r \
+  sed -i 's/1FORCR/APTunnel/g'
+# Teks channel Telegram -> Channel WhatsApp resmi: CHANNEL WA APPTUNNEL.
+# Menyentuh judul panel, deskripsi, tombol, pesan error tanpa aplikasi WhatsApp,
+# serta baris kontak di Kebijakan Privasi & Syarat (values + values-in;
+# locale lain tidak memuat string ini sehingga fallback ke values/).
+find res -name 'strings.xml' -path '*/values*' -exec sed -i \
+  -e 's/Channel Telegram resmi/Channel WhatsApp resmi/g' \
+  -e 's/Official Telegram channel/Official WhatsApp channel/g' \
+  -e 's/Gabung @OneFTunnel/Gabung CHANNEL WA APPTUNNEL/g' \
+  -e 's/Join @OneFTunnel/Join CHANNEL WA APPTUNNEL/g' \
+  -e 's/Buka Channel Telegram/Buka Channel WhatsApp/g' \
+  -e 's/Open Telegram Channel/Open WhatsApp Channel/g' \
+  -e 's/membuka channel Telegram/membuka channel WhatsApp/g' \
+  -e 's/open the Telegram channel/open the WhatsApp channel/g' \
+  -e 's/Tombol Telegram dan toko/Tombol WhatsApp dan toko/g' \
+  -e 's/The Telegram and store buttons/The WhatsApp and store buttons/g' \
+  -e 's/Telegram @OneFTunnel atau grup @Oneftnl\./Channel WhatsApp APTunnel./g' \
+  -e 's/Telegram @OneFTunnel or the @Oneftnl group\./WhatsApp channel APTunnel./g' \
+  {} \;
+# Label "Telegram:" pada teks info aplikasi (URL-nya sudah WhatsApp) -> "Channel WA:"
+grep -rl "Telegram: https://whatsapp\.com/channel" smali* 2>/dev/null | xargs -r \
+  sed -i 's|Telegram: https://whatsapp\.com/channel|Channel WA: https://whatsapp.com/channel|g'
+# verifikasi: kredit & channel WA wajib terpasang — build gagal kalau tidak
+if grep -rq "1FORCR" res smali* assets 2>/dev/null; then
+  echo "ERROR: masih ada sisa '1FORCR' setelah patch kredit" >&2; exit 1
+fi
+if grep -rq "OneFTunnel\|Oneftnl" res/values*/strings.xml 2>/dev/null; then
+  echo "ERROR: masih ada handle channel lama (@OneFTunnel/@Oneftnl) di strings" >&2; exit 1
+fi
+grep -q "APTunnel by RiswanTSM" res/layout/fragment_about.xml \
+  || { echo "ERROR: footer 'APTunnel by RiswanTSM' tidak terpasang" >&2; exit 1; }
+grep -q "CHANNEL WA APPTUNNEL" res/values-in/strings.xml \
+  || { echo "ERROR: label 'CHANNEL WA APPTUNNEL' tidak terpasang" >&2; exit 1; }
+grep -q "Buka Channel WhatsApp" res/values-in/strings.xml \
+  || { echo "ERROR: tombol 'Buka Channel WhatsApp' tidak terpasang" >&2; exit 1; }
+echo "   kredit RiswanTSM + channel WA: terpasang"
+
 echo "==> bersihkan sisa '1ftunnel' (lowercase) di smali, res, manifest, assets"
 # scheme link, MIME type, tag internal (parser, builder share, backup) —
 # diganti aptunnel agar tidak ada '1ftunnel' tersisa di app

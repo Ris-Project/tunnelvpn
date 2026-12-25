@@ -34,6 +34,14 @@ Two builds live in this repo:
      working);
    - exported config files are now named `<config>.aptnl` (was `.1ftnl`);
      import stays MIME-based so old `.1ftnl` files keep importing;
+   - developer credits and the channel gateway follow the owner's rebrand:
+     every visible "1FORCR" becomes "APTunnel" (Developer & community panel,
+     Terms items 5-6, app-info dialog), the About footer becomes
+     "APTunnel by RiswanTSM", and every Telegram mention (panel title,
+     description, open-channel button, no-app error, privacy/terms contact
+     lines, app-info label) becomes the official WhatsApp channel
+     "CHANNEL WA APPTUNNEL" (https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d)
+     — `rebrand.sh` fails the build if any of these stop applying;
   - the Beranda page gets a branded banner above the profile panel — the
     neon sci-fi frame version ("A" ring logo + shield, globe, italic
     "APTunnel", "Fast • Secure • Reliable" tagline), cropped from the
