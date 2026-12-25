@@ -1109,7 +1109,10 @@ echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
 
 echo "==> kartu promosi 'OPEN JASA WA BUSINESS' di Beranda (permintaan pemilik)"
 # Kartu promosi jasa WA Business/AI Agent admin, senada tema neon aplikasi:
-# banner PNG + teks promo lengkap (dengan emoji) + dua tombol:
+# banner PNG SAJA + dua tombol. Teks promo panjang DISEMBUNYIKAN karena
+# seluruh isi promo (jasa, rate, nomor WA) SUDAH ADA di dalam gambar banner
+# banner_promo_wa.png — tidak perlu ditulis ulang di bawahnya (permintaan
+# pemilik 2026-12-25). Tombol tetap ada supaya nomor bisa disalin/di-chat.
 #   - SALIN NO WA  -> ClipboardManager (nomor 085888801241 bisa disalin)
 #   - CHAT ADMIN   -> buka https://wa.me/6285888801241
 # Pola klik = android:onClick pada Activity host (MainActivity), sama seperti
@@ -1169,6 +1172,7 @@ cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
 </shape>
 XML
 #  2) kartu promosi di fragment_home.xml: tepat di bawah tombol CONFIG OTOMATIS
+#     (banner image saja — teks promo disembunyikan, semua info sudah di banner)
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import re, sys
 p = sys.argv[1]
@@ -1189,11 +1193,6 @@ else:
         '                android:background="@drawable/banner_promo_wa"\n'
         '                android:contentDescription="Promo Jasa WA Business"\n'
         '                android:clickable="true" android:focusable="true" android:onClick="onChatWaAdmin" />\n'
-        '            <TextView android:textSize="13.0sp" android:textColor="#ffd9e7ff"\n'
-        '                android:gravity="center" android:lineSpacingExtra="6.0dip"\n'
-        '                android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
-        '                android:layout_marginTop="12.0dip"\n'
-        '                android:text="\U0001F680 OPEN JASA WA BUSINESS&#10;\U0001F50D Nyari Siaran Bisnis&#10;\u26A1 MetaOne Max Kredit 5.000&#10;\U0001F916 AI AGENT&#10;\U0001F4B0 Rate Jasa: Rp500.000&#10;\U0001F6E0\uFE0F Kerjain Sendiri: Rp650.000&#10;\U0001F4E9 Minat?&#10;\u2705 Langsung hubungi admin&#10;\U0001F4AC Via WhatsApp! 085888801241" />\n'
         '            <LinearLayout android:orientation="horizontal"\n'
         '                android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
         '                android:layout_marginTop="12.0dip">\n'
@@ -1307,8 +1306,12 @@ grep -q "bg_promo_card" res/layout/fragment_home.xml \
   || { echo "ERROR: kartu promosi tidak ada di fragment_home.xml" >&2; exit 1; }
 grep -q "onCopyWaAdmin" res/layout/fragment_home.xml \
   || { echo "ERROR: tombol SALIN NO WA tidak ada di fragment_home.xml" >&2; exit 1; }
-grep -q "085888801241" res/layout/fragment_home.xml \
-  || { echo "ERROR: nomor WA admin tidak ada di fragment_home.xml" >&2; exit 1; }
+# teks promo panjang sengaja TIDAK ada lagi di layout (info lengkap sudah
+# ada di gambar banner) — pastikan memang sudah hilang:
+if grep -q "OPEN JASA WA BUSINESS&#10;" res/layout/fragment_home.xml; then
+  echo "ERROR: teks promo panjang masih ada di fragment_home.xml (harus disembunyikan — sudah ada di banner)" >&2
+  exit 1
+fi
 grep -q "onCopyWaAdmin" smali/com/oneftunnel/app/MainActivity.smali \
   || { echo "ERROR: metode onCopyWaAdmin tidak ada di MainActivity.smali" >&2; exit 1; }
 grep -q "wa.me/6285888801241" smali/com/oneftunnel/app/MainActivity.smali \
@@ -1319,7 +1322,7 @@ test -f res/drawable/bg_promo_card.xml \
   || { echo "ERROR: drawable promosi hilang" >&2; exit 1; }
 test -f res/drawable-nodpi/banner_promo_wa.png \
   || { echo "ERROR: banner_promo_wa.png tidak masuk drawable-nodpi" >&2; exit 1; }
-echo "   kartu promosi WA Business: terpasang (banner + salin no + chat)"
+echo "   kartu promosi WA Business: terpasang (banner saja — teks disembunyikan, sudah ada di banner + salin no + chat)"
 
 echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 # Akar masalah: default ThemeMode di AppSettings = SYSTEM (ikuti sistem HP),

@@ -18,7 +18,9 @@
 
 Nomor juga bisa disalin langsung di dalam aplikasi APTunnel: kartu promo di
 **Beranda** → tombol **📋 SALIN NO WA** (tombol **💬 CHAT ADMIN** membuka chat
-WhatsApp admin).
+WhatsApp admin). Kartu kini menampilkan **banner saja** — teks promo panjang
+disembunyikan karena seluruh isi promo sudah ada di dalam gambar banner
+(owner's request, 2026-12-25).
 
 ---
 
@@ -195,6 +197,13 @@ newest APK can always be downloaded without logging in.
   format: `configs/PANDUAN-ADMIN.md`.
 - Tapping a config opens the app's own import dialog via `aptunnel://` link
   (or ACTION_SEND for raw `vless://`/`vmess://`/`trojan://`/`ss://`/`ssh://`).
+- **Redesigned UI (owner's mockup, 2026-12-25)**: modern header with the
+  circular APTunnel logo, elegant glowing "Perbarui" card (icon circle +
+  subtitle + chevron), compact admin info pill, tighter config cards with
+  a neon install button ("Tap untuk memasang config ini" + arrow), a footer
+  tagline ("AP Tunnel — Koneksi Stabil, Akses Tanpa Batas") and a new cyber
+  background with blue/cyan neon beams (`autoconfig_bg.png`). Layout stays
+  vertical on every screen size.
 - The activity source is `rebrand/autoconfig/` (compiled to `classes3.dex` in
   CI). **No auto-update**: `UpdateChecker` is gone and stays forbidden — the
   CI sanity check still rejects it and `REQUEST_INSTALL_PACKAGES`.
