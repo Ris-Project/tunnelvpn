@@ -11,6 +11,7 @@ import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,6 +25,7 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -167,10 +169,27 @@ public class AutoConfigActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.TRANSPARENT);
-        // atas 28dip (sebelumnya 16dip): header halaman diturunkan sedikit
-        // lagi supaya tidak mepet ikon status bar — permintaan pemilik
-        // 2026-12-25 ("bagian ini turunkan sedikit lagi")
-        root.setPadding(dp(16), dp(28), dp(16), dp(16));
+        // Jarak atas header PERSIS SEPERTI BERANDA (permintaan pemilik
+        // 2026-12-25: "turunkan lagi agar seperti yang di beranda").
+        // appHeader Beranda = paddingTop 8dip di bawah status bar:
+        //   - jendela edge-to-edge (Android 15+): tinggi status bar + 8dip
+        //   - jendela biasa: inset sudah dihitung dekor (0) -> 8dip polos
+        // di kedua mode posisinya sama dengan header Beranda.
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int sb;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    sb = insets.getInsets(WindowInsets.Type.statusBars()).top;
+                } else {
+                    sb = insets.getSystemWindowInsetTop();
+                }
+                v.setPadding(v.getPaddingLeft(), sb + dp(8),
+                        v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            }
+        });
 
         // ==== header modern: logo APTunnel | judul 2 warna | perisai ====
         LinearLayout headerRow = new LinearLayout(this);

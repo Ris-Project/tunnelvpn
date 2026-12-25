@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -14,6 +15,7 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -79,10 +81,26 @@ public class PromoWaActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        // atas 28dip (sebelumnya 16dip): header diturunkan sedikit lagi,
-        // senada dengan halaman Config Otomatis — permintaan pemilik
-        // 2026-12-25 (konsisten global antar halaman)
-        root.setPadding(dp(16), dp(28), dp(16), dp(16));
+        // Jarak atas header PERSIS SEPERTI BERANDA (permintaan pemilik
+        // 2026-12-25: "turunkan lagi agar seperti yang di beranda") —
+        // senada dengan halaman Config Otomatis: tinggi status bar + 8dip
+        // (edge-to-edge) atau 8dip polos (jendela biasa), sama dengan
+        // paddingTop appHeader Beranda.
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int sb;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    sb = insets.getInsets(WindowInsets.Type.statusBars()).top;
+                } else {
+                    sb = insets.getSystemWindowInsetTop();
+                }
+                v.setPadding(v.getPaddingLeft(), sb + dp(8),
+                        v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            }
+        });
 
         // ==== header: logo APTunnel + judul dua warna (putih + hijau WA) ====
         LinearLayout headerRow = new LinearLayout(this);
