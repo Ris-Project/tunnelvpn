@@ -858,6 +858,12 @@ echo "==> fitur Config Otomatis APTunnel v2 (sumber: Bot Telegram via Worker adm
 mkdir -p "$WORK/src/assets"
 cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_aptunnel.json"
 echo "   assets/configs_aptunnel.json: $(wc -c < "$WORK/src/assets/configs_aptunnel.json") bytes (bawaan offline)"
+#   1b) latar tema layar Config Otomatis (perisai + gembok + peta dunia, senada
+#       tema neon gelap aplikasi) — dibaca AutoConfigActivity via getIdentifier
+test -f "$ROOT/rebrand/icons/autoconfig_bg.png" \
+  || { echo "ERROR: rebrand/icons/autoconfig_bg.png tidak ada (jalankan scripts/gen_bg.py)" >&2; exit 1; }
+cp "$ROOT/rebrand/icons/autoconfig_bg.png" "$WORK/src/res/drawable-nodpi/autoconfig_bg.png"
+echo "   res/drawable-nodpi/autoconfig_bg.png: $(wc -c < "$WORK/src/res/drawable-nodpi/autoconfig_bg.png") bytes (tema Config Otomatis)"
 #   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
 #      CI meng-compile otomatis setiap build; build lokal pakai
 #      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
@@ -877,6 +883,10 @@ if ! grep -aq "configs_aptunnel.json" "$AUTOCONFIG_DEX"; then
 fi
 if ! grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL Worker admin — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "autoconfig_bg" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat tema autoconfig_bg — compile ulang (source lama?)." >&2
   exit 1
 fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
@@ -955,6 +965,8 @@ grep -q "onOpenAutoConfig" smali/com/oneftunnel/app/MainActivity.smali \
 grep -q "AutoConfigActivity" AndroidManifest.xml \
   || { echo "ERROR: AutoConfigActivity tidak terdaftar di manifest" >&2; exit 1; }
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
+test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
+  || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
 echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
 
 echo "==> set versionCode (monoton naik antar build yang dipublish)"

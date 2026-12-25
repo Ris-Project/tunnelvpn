@@ -167,6 +167,12 @@ jobs:
             echo "::error::assets/configs_aptunnel.json tidak ada di APK"
             exit 1
           fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/autoconfig_bg.png"; then
+            echo "Tema neon Config Otomatis (autoconfig_bg): OK"
+          else
+            echo "::error::res/drawable-nodpi/autoconfig_bg.png tidak ada di APK"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
             echo "::error::Masih ada referensi UpdateChecker di dex (sisa fitur lama)"
             exit 1

@@ -52,6 +52,10 @@ grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL Worker admin (source salah?)" >&2
   exit 1
 }
+grep -aq "autoconfig_bg" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat tema autoconfig_bg (source lama?)" >&2
+  exit 1
+}
 if grep -aq "UpdateChecker" "$OUT"; then
   echo "ERROR: dex hasil memuat UpdateChecker — auto-update harus TIDAK ada" >&2
   exit 1

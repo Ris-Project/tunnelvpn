@@ -16,6 +16,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -90,11 +92,15 @@ public class AutoConfigActivity extends Activity {
     // tidak akan pernah menimpa daftar bawaan lagi.
     private static final String CACHE_FILE = "autoconfig_cache_v2.json";
 
-    private static final int C_BG = 0xFF0E1116;
-    private static final int C_PANEL = 0xFF171B22;
+    // tema navy neon (senada layar utama APTunnel — latar perisai + peta dunia)
+    private static final int C_BG = 0xFF0A0F1E;
+    private static final int C_PANEL = 0xE6121D32;   // kartu navy, sedang transparan
+    private static final int C_PANEL_STROKE = 0x4D3E7BFF; // garis neon tipis
     private static final int C_TEXT = 0xFFF2F4F8;
-    private static final int C_DIM = 0xFF9AA3AF;
+    private static final int C_DIM = 0xFF93A6C9;
     private static final int C_ACCENT = 0xFF2E6BFF;
+    private static final int C_ACCENT_HI = 0xFF3E7BFF;
+    private static final int C_ACCENT_LO = 0xFF1F4FD0;
     private static final int C_BADGE = 0xFF1F7A3D;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -122,9 +128,24 @@ public class AutoConfigActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // ==== tema neon: gambar latar (perisai + gembok + peta dunia) di belakang ====
+        // aset autoconfig_bg.png dipasang rebrand.sh ke res/drawable-nodpi saat build.
+        FrameLayout rootF = new FrameLayout(this);
+        rootF.setBackgroundColor(C_BG);
+        try {
+            int rid = getResources().getIdentifier("autoconfig_bg", "drawable", getPackageName());
+            if (rid != 0) {
+                ImageView bg = new ImageView(this);
+                bg.setImageResource(rid);
+                bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                rootF.addView(bg, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        } catch (Throwable ignore) { /* tanpa gambar latar pun layar tetap jalan */ }
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(C_BG);
+        root.setBackgroundColor(Color.TRANSPARENT);
         root.setPadding(dp(16), dp(16), dp(16), dp(16));
 
         TextView title = new TextView(this);
@@ -132,6 +153,8 @@ public class AutoConfigActivity extends Activity {
         title.setTextColor(C_TEXT);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        // glow neon di belakang judul, seperti gaya layar utama
+        title.setShadowLayer(18f, 0f, 0f, C_ACCENT);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
@@ -146,9 +169,11 @@ public class AutoConfigActivity extends Activity {
         refreshButton.setTextColor(Color.WHITE);
         refreshButton.setTextSize(14f);
         refreshButton.setAllCaps(false);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(C_ACCENT);
-        bg.setCornerRadius(dp(12));
+        // gradien neon biru (bukan warna rata)
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{C_ACCENT_HI, C_ACCENT_LO});
+        bg.setCornerRadius(dp(14));
         refreshButton.setBackground(bg);
         refreshButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -188,7 +213,12 @@ public class AutoConfigActivity extends Activity {
         root.addView(statusView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        setContentView(root);
+        // ==== isi layar di atas latar ====
+        rootF.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(rootF, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // LANGSUNG TAMPIL: render daftar bawaan/cache tanpa jaringan.
         // Parsing JSON-nya kecil (beberapa KB), aman di UI thread.
@@ -602,7 +632,9 @@ public class AutoConfigActivity extends Activity {
         row.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable panel = new GradientDrawable();
         panel.setColor(C_PANEL);
-        panel.setCornerRadius(dp(12));
+        panel.setCornerRadius(dp(14));
+        // garis tepi neon tipis — senada tema layar utama
+        panel.setStroke(dp(1), C_PANEL_STROKE);
         row.setBackground(panel);
         row.setClickable(true);
         row.setFocusable(true);
