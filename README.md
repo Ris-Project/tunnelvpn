@@ -147,6 +147,21 @@ signed APK automatically on every push to `main` (see
 artifact and publishes it to the rolling **`latest` GitHub Release**, so the
 newest APK can always be downloaded without logging in.
 
+## Config Otomatis (v2 — config dari admin via Bot Telegram)
+- APK has a **Config Otomatis** screen (Beranda button + tappable banner):
+  offline-first list bundled as `assets/configs_aptunnel.json` (from
+  `configs/configs.json`), auto-refreshed online from the admin's
+  **Cloudflare Worker** `.../config`, plus a manual **Perbarui** button.
+- The admin pushes configs to a **Telegram bot** whose webhook runs on the
+  worker (`worker/`): bot commands `/tambah /ganti /lihat /hapus /status`,
+  plain config links appended automatically. Setup & deploy:
+  **`worker/PANDUAN-ADMIN.md`**, list format: `configs/PANDUAN-ADMIN.md`.
+- Tapping a config opens the app's own import dialog via `aptunnel://` link
+  (or ACTION_SEND for raw `vless://`/`vmess://`/`trojan://`/`ss://`/`ssh://`).
+- The activity source is `rebrand/autoconfig/` (compiled to `classes3.dex` in
+  CI). **No auto-update**: `UpdateChecker` is gone and stays forbidden — the
+  CI sanity check still rejects it and `REQUEST_INSTALL_PACKAGES`.
+
 ## Source APK fingerprint
 See `docs/APK_METADATA.txt`. Native libraries are copied unchanged from the
 supplied APK and remain proprietary/third-party components.

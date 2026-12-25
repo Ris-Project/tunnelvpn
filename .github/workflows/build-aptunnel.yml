@@ -22,6 +22,27 @@ jobs:
       - name: Download apktool
         run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
+      - name: Compile Config Otomatis (javac + d8 -> classes3.dex)
+        run: |
+          # Fitur Config Otomatis v2: daftar config dari Bot Telegram admin
+          # via Worker Cloudflare (TANPA auto-update — UpdateChecker tidak
+          # dikembalikan). compile.sh menolak dex yang memuat UpdateChecker.
+          ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ANDROID_JAR" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+            ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          fi
+          D8=$(ls "$ANDROID_HOME"/build-tools/*/d8 2>/dev/null | sort -V | tail -1)
+          if [ -z "$D8" ]; then
+            echo "::error::d8 tidak ditemukan di build-tools"
+            exit 1
+          fi
+          echo "android.jar: $ANDROID_JAR"
+          echo "d8: $D8"
+          ANDROID_JAR="$ANDROID_JAR" D8="$D8" \
+            bash rebrand/autoconfig/compile.sh rebrand/autoconfig-classes3.dex
+          echo "AUTOCONFIG_DEX=$PWD/rebrand/autoconfig-classes3.dex" >> "$GITHUB_ENV"
+
       - name: Decode keystore & hitung SHA-256 sertifikat
         env:
           KS_B64: ${{ secrets.APTUNNEL_KEYSTORE_B64 }}
@@ -52,6 +73,7 @@ jobs:
         env:
           APKTOOL_JAR: apktool.jar
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
+          AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
           # versionCode monoton naik per run (152+run_number) supaya build baru
           # selalu bisa ter-install menggantikan release sebelumnya; tanpa ini
@@ -119,18 +141,33 @@ jobs:
             echo "::error::Masih ada catatan panjang lama ('All Rights Reserved') di dex"
             exit 1
           fi
-          # sanity: APK hanya berisi classes.dex + classes2.dex —
-          # tidak ada lagi classes3.dex (fitur Config Otomatis/auto-update
-          # sudah dihapus permanen dari build)
+          # sanity: fitur Config Otomatis v2 (Bot Telegram via Worker admin)
+          # terpasang — classes3.dex wajib ADA dan memuat aktivitas + URL worker
           if unzip -l rebrand/APTunnel.apk | grep -q "classes3.dex"; then
-            echo "::error::classes3.dex masih ada di APK (sisa fitur lama)"
+            echo "classes3.dex (Config Otomatis): ADA"
+          else
+            echo "::error::classes3.dex tidak ada — fitur Config Otomatis gagal disisipkan"
             exit 1
           fi
-          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | grep -aq "AutoConfigActivity"; then
-            echo "::error::Masih ada referensi AutoConfigActivity di dex (sisa fitur lama)"
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AutoConfigActivity"; then
+            echo "Aktivitas AutoConfigActivity di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat AutoConfigActivity"
             exit 1
           fi
-          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex | grep -aq "UpdateChecker"; then
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config"; then
+            echo "URL Worker admin di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat URL Worker admin"
+            exit 1
+          fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "assets/configs_aptunnel.json"; then
+            echo "Daftar config bawaan offline (assets): OK"
+          else
+            echo "::error::assets/configs_aptunnel.json tidak ada di APK"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
             echo "::error::Masih ada referensi UpdateChecker di dex (sisa fitur lama)"
             exit 1
           fi
