@@ -430,7 +430,12 @@ public class AutoConfigActivity extends Activity {
                                         + " coba Perbarui lagi nanti.");
                             }
                         } catch (Throwable t) {
-                            statusView.setText("Format daftar config tidak valid (hubungi admin).");
+                            // sertakan detail kegagalan supaya admin bisa tahu
+                            // apa yang salah dengan isi daftar dari server
+                            String det = (t.getMessage() == null)
+                                    ? t.getClass().getSimpleName() : t.getMessage();
+                            statusView.setText("Format daftar config tidak valid (hubungi admin)."
+                                    + " Detail: " + det);
                         }
                     }
                 });
@@ -560,9 +565,12 @@ public class AutoConfigActivity extends Activity {
                 boolean isNew = !seen.contains(key(it));
                 if (isNew) fresh++;
                 Integer cnt = linkCount.get(it.link);
-                listContainer.addView(buildRow(it, isNew, cnt == null ? 1 : cnt),
-                        new LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                try {
+                    // satu kartu gagal tidak boleh menggagalkan seluruh daftar
+                    listContainer.addView(buildRow(it, isNew, cnt == null ? 1 : cnt),
+                            new LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                } catch (Throwable t) { /* lanjut ke config berikutnya */ }
             }
             if (fresh > 0) {
                 statusView.setTextColor(0xFF7BD88F);
@@ -608,7 +616,9 @@ public class AutoConfigActivity extends Activity {
         name.setTextColor(C_TEXT);
         name.setTextSize(15f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setMaxLines(1);
+        // nama config admin (mis. "Confix XL", "ILFix", "Jabar") bisa panjang:
+        // beri 2 baris sebelum dipotong
+        name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(name, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

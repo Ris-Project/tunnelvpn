@@ -48,15 +48,34 @@ Cek status kapan saja: `/status` di chat bot (webhook, pending, jumlah config).
 
 | Perintah / bentuk pesan        | Efek                                       |
 |--------------------------------|--------------------------------------------|
-| Kirim link config langsung (1 per baris) | **ditambahkan** ke daftar         |
+| `Nama \| link` (1 per baris)         | ditambahkan **dengan nama** (mis. `Confix XL \| vless://...`) |
+| Kirim link config langsung (1 per baris) | **ditambahkan** ke daftar (nama dari fragment `#` link, kalau ada) |
 | `/tambah` + link               | ditambahkan                                |
 | `/ganti` + link                | ganti seluruh daftar                       |
+| `/nama 2 Confix XL`            | ganti nama config nomor 2                  |
 | Kirim file **.json** daftar    | ganti seluruh daftar (format di bawah)     |
 | Kirim file **.txt** berisi link| ditambahkan                                |
 | `/lihat`                       | lihat daftar aktif                         |
 | `/hapus`                       | kosongkan daftar                           |
 | `/status`                      | cek webhook & jumlah config                |
 | `/setup`                       | pasang webhook otomatis                    |
+
+### Memberi nama config (Confix XL, ILFix, Jabar, ...)
+
+Kirim satu pesan berisi satu config per baris dengan format **`Nama | link`**:
+
+```
+Confix XL | vless://uuid@host:443?...#XL1
+ILFix | ssh://user:pass@host:22@ip:443
+Jabar | vmess://...
+```
+
+- Nama di kiri `|` yang tampil di APK; link di kanan.
+- Catatan opsional setelah link: `Confix XL | vless://... | bebas kuota`.
+- Tanpa nama, bot memakai nama di fragment URI link (`#Confix%20XL` ->
+  "Confix XL"); kalau tidak ada juga, otomatis `Config Admin #N (tanggal)`.
+- Ganti nama config yang sudah masuk daftar: **`/nama <nomor> <nama baru>`**
+  (nomor dari `/lihat`), contoh: `/nama 1 Confix XL`.
 
 Format file `.json` (sama dengan yang dibaca APK):
 
@@ -65,16 +84,22 @@ Format file `.json` (sama dengan yang dibaca APK):
   "updated": "2026-12-25 10:00",
   "configs": [
     {
-      "name": "Config SSH SGDO-01 (25 Des)",
-      "link": "ssh://user:pass@host:port@172.16.0.1:443",
+      "name": "Confix XL",
+      "link": "vless://uuid@host:443?...#XL1",
       "date": "2026-12-25",
       "note": "bebas kuota"
     },
     {
-      "name": "Config Xray CDN (25 Des)",
-      "link": "vless://uuid@host:443?...#Xray-CDN",
+      "name": "ILFix",
+      "link": "ssh://user:pass@host:22@172.16.0.1:443",
       "date": "2026-12-25",
-      "note": "1 GB/day"
+      "note": ""
+    },
+    {
+      "name": "Jabar",
+      "link": "vmess://...",
+      "date": "2026-12-25",
+      "note": ""
     }
   ]
 }

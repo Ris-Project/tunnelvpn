@@ -105,18 +105,61 @@ async function putList(env, list) {
 
 // ---------- pengolahan config ----------
 
-// Ambil baris-baris yang tampak seperti link/URI config dari teks bebas.
+const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
+const SCHEME_FIND = /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/\S*/;
+
+// Ambil nama config dari fragment URI di akhir link.
+// Contoh: "vless://uuid@host:443#Confix%20XL"  -> "Confix XL"
+//         "vless://uuid@host:443#Confix_XL"   -> "Confix XL"
+//         "vmess://(base64)#Jabar"            -> "Jabar"
+// Kalau tidak ada fragment, balikkan "" (nama dibuat otomatis nanti).
+function nameFromLink(link) {
+  const m = String(link || "").match(/#([^#]*)$/);
+  if (!m) return "";
+  let raw = m[1];
+  try { raw = decodeURIComponent(raw); } catch (e) { /* fragment mentah */ }
+  raw = raw.replace(/[+_\s]+/g, " ").trim();
+  return raw.slice(0, 60);
+}
+
+// Ambil baris-baris config dari teks bebas. Satu baris = satu config.
 // Menerima: aptunnel://, 1ftunnel://, vless://, vmess://, trojan://, ss://,
 // ssh://, http(s):// (subscription), dan baris lain yang memuat "://".
-function extractLinks(text) {
+// DUKUNGAN NAMA (permintaan admin):
+//   "Confix XL | vless://uuid@host:443?...#XL1"  -> nama "Confix XL"
+//   "vless://uuid@host:443?...#Confix%20XL"      -> nama dari fragment URI
+//   "vless://... | bebas kuota"                  -> link + catatan
+//   "Confix XL | vless://... | bebas kuota"      -> nama + link + catatan
+function extractEntries(text) {
   const out = [];
   const seen = new Set();
   for (let line of String(text ?? "").split(/\r?\n/)) {
-    line = line.trim().replace(/^[`"'<\[]+|[`"'>\]]+$/g, "").trim();
-    if (!line || !line.includes("://")) continue;
-    if (seen.has(line)) continue;
-    seen.add(line);
-    out.push(line);
+    line = line.trim();
+    if (!line) continue;
+    let name = "", note = "", link = line;
+    const parts = line.split("|").map(p => p.trim());
+    if (parts.length >= 2) {
+      const idx = parts.findIndex(p => SCHEME_RE.test(p));
+      if (idx > 0) {
+        // teks sebelum link = nama, teks sesudah link = catatan
+        name = parts.slice(0, idx).join(" | ").trim();
+        link = parts[idx];
+        note = parts.slice(idx + 1).join(" | ").trim();
+      } else if (idx === 0) {
+        // link di awal, sisanya catatan
+        link = parts[0];
+        note = parts.slice(1).join(" | ").trim();
+      }
+    }
+    // baris dengan awalan teks (mis. "config baru: vless://..") -> ambil dari skema
+    const m = link.match(SCHEME_FIND);
+    if (m && m.index > 0) link = link.slice(m.index);
+    link = link.trim().replace(/^[`"'<\[]+/, "").replace(/[`"'>\]]+$/, "").trim();
+    if (!SCHEME_RE.test(link)) continue;
+    if (seen.has(link)) continue;
+    seen.add(link);
+    if (!name) name = nameFromLink(link);
+    out.push({ name, link, note });
   }
   return out;
 }
@@ -130,23 +173,29 @@ function nextNumber(list) {
   return max + 1;
 }
 
-function makeEntry(list, link, note) {
+function makeEntry(list, ent) {
   const t = nowJakarta();
+  // Prioritas nama: 1) nama dari pesan admin ("Nama | link")
+  //                 2) nama di fragment URI link (#Nama)
+  //                 3) otomatis "Config Admin #N (tanggal)"
+  const name = (ent.name && ent.name.trim())
+    || nameFromLink(ent.link)
+    || `Config Admin #${nextNumber(list)} (${t.date})`;
   return {
-    name: `Config Admin #${nextNumber(list)} (${t.date})`,
-    link,
+    name: name.trim().slice(0, 60),
+    link: ent.link,
     date: t.date,
-    note: note || "Dikirim Admin via Bot",
+    note: ent.note || "Dikirim Admin via Bot",
   };
 }
 
-function addEntries(list, links) {
+function addEntries(list, entries) {
   const existing = new Set(list.configs.map(c => c.link));
   let added = 0;
-  for (const link of links) {
-    if (existing.has(link)) continue;
-    existing.add(link);
-    list.configs.push(makeEntry(list, link));
+  for (const ent of entries) {
+    if (existing.has(ent.link)) continue;
+    existing.add(ent.link);
+    list.configs.push(makeEntry(list, ent));
     added++;
   }
   return added;
@@ -178,8 +227,15 @@ const HELP = [
   "",
   "Kirim config untuk pengguna APK APTunnel:",
   "&#8226; Kirim/paste <b>link config langsung</b> (aptunnel://, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
+  "&#8226; <b>Kasih nama config</b>: <code>Nama | link</code> — satu per baris. Contoh:",
+  "<code>Confix XL | vless://uuid@host:443?...#XL1</code>",
+  "<code>ILFix | ssh://user:pass@host:22@ip:443</code>",
+  "<code>Jabar | vmess://...</code>",
+  "&#8226; Nama juga diambil otomatis dari nama di akhir link (tanda <code>#</code>, mis. <code>vless://...#Confix%20XL</code>). Tanpa nama -&gt; otomatis <i>Config Admin #N</i>.",
+  "&#8226; Catatan (opsional): <code>Nama | link | bebas kuota</code>",
   "&#8226; <code>/tambah</code> + link -&gt; tambahkan.",
   "&#8226; <code>/ganti</code> + link -&gt; ganti seluruh daftar.",
+  "&#8226; <code>/nama 2 Confix XL</code> -&gt; ganti nama config nomor 2.",
   "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar.",
   "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
   "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini.",
@@ -242,26 +298,47 @@ async function handleAdminCommand(env, request, chatId, msg) {
 
     case "/tambah":
     case "/ganti": {
-      const links = extractLinks(args);
-      if (!links.length) {
-        await reply(env, chatId, `Tidak ada link valid di pesan. Contoh:\n<code>${cmd}\naptunnel://c/xxxx\nvless://uuid@host:443?...#nama</code>`);
+      const entries = extractEntries(args);
+      if (!entries.length) {
+        await reply(env, chatId, `Tidak ada link valid di pesan. Contoh:\n<code>${cmd}\nConfix XL | vless://uuid@host:443?...#XL1\nILFix | ssh://user:pass@host:22@ip:443\nJabar | vmess://...</code>`);
         return;
       }
       let list = await getList(env);
       if (cmd === "/ganti") list = emptyList();
-      const added = addEntries(list, links);
+      const added = addEntries(list, entries);
+      await putList(env, list);
+      const names = entries.map(e => e.name || "(otomatis)").join(", ");
+      await reply(env, chatId,
+        `${cmd === "/ganti" ? "Daftar DIGANTI" : "Config DITAMBAHKAN"}: <b>${added}</b> baru (total ${list.configs.length}).\nNama: ${esc(names)}\nUpdate: ${esc(list.updated)} ${t.time ? "(" + t.time + " WIB)" : ""}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+      return;
+    }
+
+    case "/nama": {
+      const m = args.match(/^(\d+)\s+([\s\S]+)$/);
+      if (!m) {
+        await reply(env, chatId, `Cara pakai:\n<code>/nama 2 Confix XL</code>\n(nomor config dari /lihat, lalu nama baru)`);
+        return;
+      }
+      const idx = parseInt(m[1], 10) - 1;
+      const list = await getList(env);
+      if (idx < 0 || idx >= list.configs.length) {
+        await reply(env, chatId, `Config nomor <b>${esc(m[1])}</b> tidak ada. Daftar hanya berisi <b>${list.configs.length}</b> config — lihat /lihat.`);
+        return;
+      }
+      const oldName = list.configs[idx].name;
+      list.configs[idx].name = m[2].trim().slice(0, 60);
       await putList(env, list);
       await reply(env, chatId,
-        `${cmd === "/ganti" ? "Daftar DIGANTI" : "Config DITAMBAHKAN"}: <b>${added}</b> baru (total ${list.configs.length}).\nUpdate: ${esc(list.updated)} ${t.time ? "(" + t.time + " WIB)" : ""}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+        `Config #${idx + 1} ganti nama:\n"${esc(oldName)}" -&gt; <b>"${esc(list.configs[idx].name)}"</b>\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
       return;
     }
   }
 
   // bukan perintah -> anggap /tambah
   if (text.includes("://")) {
-    const links = extractLinks(text);
+    const entries = extractEntries(text);
     const list = await getList(env);
-    const added = addEntries(list, links);
+    const added = addEntries(list, entries);
     await putList(env, list);
     await reply(env, chatId,
       `Config DITAMBAHKAN: <b>${added}</b> baru (total ${list.configs.length}).\nUpdate: ${esc(list.updated)}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
@@ -289,11 +366,11 @@ async function handleDocument(env, chatId, msg) {
       return;
     }
 
-    // bukan .json -> perlakukan sebagai daftar link
-    const links = extractLinks(content);
-    if (!links.length) throw new Error("tidak ada link di file");
+    // bukan .json -> perlakukan sebagai daftar link (baris "Nama | link" dipakai namanya)
+    const entries = extractEntries(content);
+    if (!entries.length) throw new Error("tidak ada link di file");
     const list = await getList(env);
-    const added = addEntries(list, links);
+    const added = addEntries(list, entries);
     await putList(env, list);
     await reply(env, chatId, `Config DITAMBAHKAN dari <b>${esc(name)}</b>: <b>${added}</b> baru (total ${list.configs.length}).`);
   } catch (e) {

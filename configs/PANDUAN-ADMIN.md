@@ -1,5 +1,26 @@
 # Config Otomatis APTunnel — Panduan Admin
 
+## Cara memberi NAMA config (tanpa "Config Admin #1")
+
+Di Bot Telegram admin, config dikirim dengan format **`Nama | link`** (satu
+config per baris). Nama inilah yang tampil di layar **Config Otomatis** APK:
+
+```
+Confix XL | vless://uuid@host:443?...#XL1
+ILFix | ssh://user:pass@host:22@ip:443
+Jabar | vmess://...
+```
+
+Ketiga baris di atas menghasilkan kartu **Confix XL**, **ILFix**, dan
+**Jabar** di APK (bukan "Config Admin #1").
+
+- Nama juga diambil otomatis dari **fragment URI** di akhir link
+  (`vless://...#Confix%20XL` -> "Confix XL").
+- Catatan opsional: `Confix XL | vless://... | bebas kuota`.
+- Ganti nama config yang sudah ada: **`/nama 2 Confix XL`** (nomor dari
+  /lihat).
+- Daftar lengkap perintah bot: **[docs/PANDUAN-WORKER.md](../docs/PANDUAN-WORKER.md)**.
+
 ## Dua tempat daftar config
 
 1. **Sumber LANGSUNG (utama): Bot Telegram admin via Worker Cloudflare**
