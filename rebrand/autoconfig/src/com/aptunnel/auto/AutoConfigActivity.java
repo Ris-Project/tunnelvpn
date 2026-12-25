@@ -201,7 +201,7 @@ public class AutoConfigActivity extends Activity {
         headCol.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Daftar config resmi dari Admin APTunnel. Config bawaan langsung tampil tanpa internet. Tap \u201cPerbarui\u201d untuk cek config terbaru dari admin.");
+        subtitle.setText("Daftar config resmi dari Admin APTunnel. Config langsung tampil tanpa internet (bawaan/tersimpan). Config baru dari admin muncul OTOMATIS saat online \u2014 tanpa perlu tap Perbarui.");
         subtitle.setTextColor(C_DIM);
         subtitle.setTextSize(13f);
         subtitle.setPadding(0, dp(4), 0, dp(12));
@@ -264,7 +264,33 @@ public class AutoConfigActivity extends Activity {
         ilp.topMargin = dp(10);
         root.addView(infoPill, ilp);
 
+        // ==== bar status (Total config + notifikasi) DI ATAS DAFTAR ====
+        // Dulu pill ini ada di BAWAH layar: tidak kelihatan karena tertutup
+        // tombol navigasi HP (home/back). Pemilik minta pindah ke atas supaya
+        // Total config dan notifikasi offline langsung terlihat saat dibuka.
+        statusView = new TextView(this);
+        statusView.setTextColor(C_DIM);
+        statusView.setTextSize(12f);
+        statusView.setGravity(Gravity.CENTER);
+
+        LinearLayout statusPill = new LinearLayout(this);
+        statusPill.setOrientation(LinearLayout.HORIZONTAL);
+        statusPill.setGravity(Gravity.CENTER);
+        GradientDrawable spBg = new GradientDrawable();
+        spBg.setColor(0xE60C1730);
+        spBg.setCornerRadius(dp(14));
+        spBg.setStroke(dp(1), 0x3D3E7BFF);
+        statusPill.setBackground(spBg);
+        statusPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        statusPill.addView(statusView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = dp(6);
+        root.addView(statusPill, stlp);
+
         progress = new ProgressBar(this);
+        progress.setVisibility(View.GONE); // hanya muncul saat benar-benar mengambil data
         root.addView(progress, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(28)));
 
@@ -277,28 +303,6 @@ public class AutoConfigActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        statusView = new TextView(this);
-        statusView.setTextColor(C_DIM);
-        statusView.setTextSize(12f);
-        statusView.setGravity(Gravity.CENTER);
-
-        // bar total di bawah dalam pill rounded (foto pemilik)
-        LinearLayout footPill = new LinearLayout(this);
-        footPill.setOrientation(LinearLayout.HORIZONTAL);
-        footPill.setGravity(Gravity.CENTER);
-        GradientDrawable fpBg = new GradientDrawable();
-        fpBg.setColor(0xE60C1730);
-        fpBg.setCornerRadius(dp(14));
-        fpBg.setStroke(dp(1), 0x3D3E7BFF);
-        footPill.setBackground(fpBg);
-        footPill.setPadding(dp(12), dp(8), dp(12), dp(8));
-        footPill.addView(statusView, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = dp(6);
-        root.addView(footPill, flp);
 
         // ==== isi layar di atas latar ====
         rootF.addView(root, new FrameLayout.LayoutParams(
@@ -514,20 +518,51 @@ public class AutoConfigActivity extends Activity {
 
     // ---------- networking (tombol Perbarui + auto-refresh saat dibuka) ----------
 
-    /** Auto-refresh saat layar dibuka: hanya kalau pemeriksaan terakhir
-     *  lebih dari 60 detik lalu (lihat render(): last_check disimpan hanya
-     *  ketika daftar berhasil diambil dari server admin). */
+    private final Runnable autoTick = new Runnable() {
+        @Override
+        public void run() {
+            autoRefreshMaybe();
+            main.postDelayed(this, 45000L);
+        }
+    };
+
+    /** Auto-refresh config baru TANPA perlu tap "Perbarui": dijalankan
+     *  setiap layar dibuka / dikunjungi lagi (onCreate + onResume) dan
+     *  berkala selama layar terbuka (autoTick, tiap 45 detik).
+     *  Pencobaan dibatasi minimal 15 detik sekali (anti-spam rotasi layar).
+     *  Jadi begitu admin menambahkan config lewat Bot Telegram, config
+     *  langsung muncul sendiri di layar saat aplikasi online. */
     private void autoRefreshMaybe() {
         try {
             SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
-            long last = p.getLong("last_check", 0L);
-            if (System.currentTimeMillis() - last > 60000L) {
+            long last = p.getLong("last_attempt", 0L);
+            if (System.currentTimeMillis() - last > 15000L) {
                 fetchList();
             }
         } catch (Throwable ignore) { }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // layar dikunjungi lagi (mis. balik dari aplikasi lain) -> cek config
+        // baru juga, tetap otomatis tanpa perlu tap Perbarui
+        autoRefreshMaybe();
+        main.postDelayed(autoTick, 45000L);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        main.removeCallbacks(autoTick);
+    }
+
     private void fetchList() {
+        // catat waktu percobaan (sukses/gagal) untuk jeda auto-refresh
+        try {
+            getSharedPreferences("aptunnel_auto", MODE_PRIVATE)
+                    .edit().putLong("last_attempt", System.currentTimeMillis()).apply();
+        } catch (Throwable ignore) { }
         setBusy(true);
         statusView.setTextColor(C_DIM);
         statusView.setText("Mengambil daftar config dari admin...");
@@ -561,7 +596,10 @@ public class AutoConfigActivity extends Activity {
                             if (fErr.contains("HTTP 404")) {
                                 statusView.setText("Server admin belum berisi config (worker belum aktif). Admin kirim config lewat Bot Telegram dulu, lalu tap Perbarui.");
                             } else if (hasLocal) {
-                                statusView.setText("Tidak ada koneksi internet — masih menampilkan daftar bawaan/tersimpan di atas. Tap Perbarui lagi saat online untuk config terbaru.");
+                                // warna amber + teks sesuai posisi baru (bar status
+                                // sekarang di ATAS, daftar ada DI BAWAHnya)
+                                statusView.setTextColor(0xFFFFC46B);
+                                statusView.setText("Tidak ada koneksi internet \u2014 tetap menampilkan config tersimpan di bawah. Saat online, config terbaru admin muncul otomatis.");
                             } else {
                                 statusView.setText("Gagal mengambil daftar (" + SOURCES.length
                                         + " sumber dicoba: " + fErr + "). Cek koneksi internet; jika VPN/tunnel "
@@ -575,9 +613,8 @@ public class AutoConfigActivity extends Activity {
                                 hasLocal = true;
                                 render(fBody, "Admin APTunnel (Bot)");
                             } else {
-                                statusView.setText("Sumber mirror masih menyimpan daftar LAMA"
-                                        + " (cache CDN). Daftar di layar sudah paling baru —"
-                                        + " coba Perbarui lagi nanti.");
+                                statusView.setText("Server masih menyimpan daftar lebih lama."
+                                        + " Daftar di layar sudah paling baru \u2014 coba lagi nanti.");
                             }
                         } catch (Throwable t) {
                             // sertakan detail kegagalan supaya admin bisa tahu
@@ -732,11 +769,6 @@ public class AutoConfigActivity extends Activity {
             }
         }
 
-        if (sourceLabel != null && sourceLabel.startsWith("Admin APTunnel")) {
-            SharedPreferences.Editor ed = p.edit();
-            ed.putLong("last_check", System.currentTimeMillis());
-            ed.apply();
-        }
     }
 
     private View buildRow(final Item it, boolean isNew, int dupCount) {
