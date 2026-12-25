@@ -174,13 +174,14 @@ jobs:
             exit 1
           fi
           for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
-                     autoconfig_person autoconfig_bolt autoconfig_logo; do
+                     autoconfig_person autoconfig_bolt autoconfig_logo \
+                     autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane; do
             if ! unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/$png.png"; then
               echo "::error::res/drawable-nodpi/$png.png tidak ada di APK"
               exit 1
             fi
           done
-          echo "Ikon tema Config Otomatis (6): OK"
+          echo "Ikon tema Config Otomatis (10): OK"
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
             echo "::error::Masih ada referensi UpdateChecker di dex (sisa fitur lama)"
             exit 1
