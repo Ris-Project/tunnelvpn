@@ -11,10 +11,10 @@
 #   buka https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/setup
 #   (atau kirim /setup ke bot) -> webhook Telegram terpasang otomatis.
 #
-# CATATAN KEAMANAN: BOT_TOKEN di bawah adalah [vars] (repo private).
-# Lebih aman pindahkan ke secret: dashboard Cloudflare -> worker tunnelvpn
-# -> Settings -> Variables and Secrets -> BOT_TOKEN (Secret), lalu hapus
-# baris ini dari file.
+# WAJIB (KEAMANAN): token bot TIDAK disimpan di file ini (repo publik).
+# Set di dashboard Cloudflare: Workers -> tunnelvpn -> Settings ->
+# Variables and Secrets -> tambah Secret bernama BOT_TOKEN
+# (isi token dari @BotFather). Secret langsung aktif tanpa deploy ulang.
 
 name = "tunnelvpn"
 main = "src/worker.js"
@@ -23,7 +23,6 @@ compatibility_date = "2025-01-01"
 [vars]
 # ID Telegram admin (yang boleh mengirim config ke bot)
 ADMIN_ID = "7545471466"
-BOT_TOKEN = "REDACTED-BOT-TOKEN"
 
 # Opsional: kalau diisi sebagai secret (FETCH_KEY), APK wajib memuat
 # ?key=... saat mengambil /config — default terbuka.

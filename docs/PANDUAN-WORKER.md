@@ -20,10 +20,12 @@ live. Tidak ada langkah manual di komputer.
 
 - KV namespace `CONFIG_KV` **auto-provisioned** saat deploy pertama
   (binding di wrangler.toml tanpa id) — tidak perlu dibuat manual.
-- Token bot ada di `[vars]` wrangler.toml. Kalau ingin lebih aman, pindahkan
-  ke secret: dashboard Cloudflare → Workers → `tunnelvpn` → Settings →
-  Variables and Secrets → `BOT_TOKEN` (Secret) → lalu hapus baris BOT_TOKEN
-  dari wrangler.toml.
+- **WAJIB (sekali, ±1 menit): set token bot sebagai Secret** — token TIDAK
+  ditulis di repo (repo publik): dashboard Cloudflare → Workers →
+  `tunnelvpn` → Settings → Variables and Secrets → **Add** → tipe
+  **Secret**, nama `BOT_TOKEN`, isi token dari @BotFather. Secret langsung
+  aktif tanpa deploy ulang. Sebelum secret ini diisi, bot belum menjawab
+  (endpoint `/config` tetap jalan).
 
 Cek status build: commit di GitHub → check **"Workers Builds: tunnelvpn"**,
 atau dashboard Cloudflare → Workers → `tunnelvpn` → Builds.
