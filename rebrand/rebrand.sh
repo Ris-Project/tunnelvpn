@@ -515,31 +515,32 @@ assert patched >= 1, "f4/j.smali tidak ditemukan"
 print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
 PY
 
-echo "==> tema neon gelap APTunnel (tampilan & tema kaya di foto pemilik)"
-# Reskin penuh: hitam pekat + panel neon cyan ala sci-fi (frame glow), tombol
-# connect gradient hijau->biru, pill status hijau neon, bottom nav pill
-# mengambang, judul header pill, aksen cyan di seluruh halaman.
+echo "==> tema navy-biru APTunnel (tampilan & tema kaya di foto pemilik)"
+# Reskin penuh v2: navy gelap + panel neon biru ala sci-fi (frame glow), tombol
+# connect gradient cyan->biru, pill status hijau neon, bottom nav pill
+# mengambang, judul header pill, latar gambar neon (bg_app/bg_config) di
+# seluruh halaman — senada layar Config Otomatis (foto pemilik).
 #  1) palet warna — values (mode terang) & values-night (mode gelap) dibuat
 #     SAMA, aplikasi selalu tampil neon gelap apa pun mode sistem
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
 PAL = {
-    "surface": "#ff000000",
-    "panel": "#ff0a1418",
-    "panel_soft": "#ff102028",
-    "teal": "#ff2bd9e8",
+    "surface": "#ff090e1c",
+    "panel": "#ff0c1830",
+    "panel_soft": "#ff12234a",
+    "teal": "#ff3e7bff",
     "teal_dark": "#ff8deeff",
-    "teal_soft": "#ff123240",
-    "ink": "#ffeef7fa",
-    "muted": "#ff8fa8b2",
-    "line": "#ff2a7a8c",
+    "teal_soft": "#ff142852",
+    "ink": "#ffeef6ff",
+    "muted": "#ff8fa6cc",
+    "line": "#ff2e5ba6",
     "status_background": "#ff17c964",
     "status_line": "#ff54ff9c",
     "red": "#ffff6b61",
     "red_soft": "#ff3a1d1b",
     "green": "#ff37e37e",
-    "blue": "#ff59a9f2",
+    "blue": "#ff3e7bff",
     "amber": "#fff0b449",
     "warning_background": "#ff3b2f14",
     "warning_line": "#ff8a6d1f",
@@ -578,15 +579,15 @@ cat > "$WORK/src/res/drawable/bg_panel.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="20.0dip" />
-            <solid android:color="#142bd9e8" />
-            <stroke android:width="5.0dip" android:color="#2635e0f5" />
+            <solid android:color="#143e7bff" />
+            <stroke android:width="5.0dip" android:color="#265d96ff" />
         </shape>
     </item>
     <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
         <shape android:shape="rectangle">
             <corners android:radius="16.0dip" />
-            <gradient android:angle="270.0" android:endColor="#ff060c11" android:startColor="#ff122430" />
-            <stroke android:width="1.5dip" android:color="#ff35e0f5" />
+            <gradient android:angle="270.0" android:endColor="#ff070d1c" android:startColor="#ff0e1c3a" />
+            <stroke android:width="1.5dip" android:color="#ff4c86ff" />
             <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
         </shape>
     </item>
@@ -596,8 +597,8 @@ cat > "$WORK/src/res/drawable/bg_input.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0a161c" />
-    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <solid android:color="#ff0c1730" />
+    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
     <corners android:radius="10.0dip" />
     <padding android:bottom="8.0dip" android:left="12.0dip" android:right="12.0dip" android:top="8.0dip" />
 </shape>
@@ -626,8 +627,8 @@ cat > "$WORK/src/res/drawable/bg_action_menu.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0a161c" />
-    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <solid android:color="#ff0c1730" />
+    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
     <corners android:radius="18.0dip" />
 </shape>
 XML
@@ -638,15 +639,15 @@ cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="27.0dip" />
-            <solid android:color="#262bd9e8" />
-            <stroke android:width="5.0dip" android:color="#3335e0f5" />
+            <solid android:color="#263e7bff" />
+            <stroke android:width="5.0dip" android:color="#335d96ff" />
         </shape>
     </item>
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
             <corners android:radius="25.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff1e86ff" android:startColor="#ff30e85a" />
-            <stroke android:width="1.5dip" android:color="#ff54ff9c" />
+            <gradient android:angle="0.0" android:endColor="#ff1e6fff" android:startColor="#ff2bd9e8" />
+            <stroke android:width="1.5dip" android:color="#ffa9ddff" />
         </shape>
     </item>
 </layer-list>
@@ -658,15 +659,15 @@ cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="30.0dip" />
-            <solid android:color="#262bd9e8" />
-            <stroke android:width="5.0dip" android:color="#2e35e0f5" />
+            <solid android:color="#263e7bff" />
+            <stroke android:width="5.0dip" android:color="#2e5d96ff" />
         </shape>
     </item>
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
             <corners android:radius="27.0dip" />
-            <solid android:color="#ff0a161c" />
-            <stroke android:width="1.5dip" android:color="#ff35e0f5" />
+            <solid android:color="#ff0c1730" />
+            <stroke android:width="1.5dip" android:color="#ff4c86ff" />
         </shape>
     </item>
 </layer-list>
@@ -675,11 +676,50 @@ cat > "$WORK/src/res/drawable/bg_title_pill.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0a161c" />
-    <stroke android:width="1.0dip" android:color="#ff2a8aa0" />
+    <solid android:color="#ff0c1730" />
+    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
     <corners android:radius="16.0dip" />
     <padding android:bottom="8.0dip" android:left="16.0dip" android:right="16.0dip" android:top="8.0dip" />
 </shape>
+XML
+cat > "$WORK/src/res/drawable/bg_btn_neon.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="16.0dip" />
+            <solid android:color="#1a3e7bff" />
+            <stroke android:width="4.0dip" android:color="#265d96ff" />
+        </shape>
+    </item>
+    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="14.0dip" />
+            <gradient android:angle="0.0" android:endColor="#ff54a0ff" android:startColor="#ff2e6fff" />
+            <stroke android:width="1.0dip" android:color="#ff9fc6ff" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_search_neon.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff0c1730" />
+    <stroke android:width="1.5dip" android:color="#ff3e7bff" />
+    <corners android:radius="24.0dip" />
+    <padding android:bottom="10.0dip" android:left="14.0dip" android:right="12.0dip" android:top="10.0dip" />
+</shape>
+XML
+cat > "$WORK/src/res/drawable/ic_neon_search.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18.0dip" android:height="18.0dip"
+    android:viewportWidth="24.0" android:viewportHeight="24.0">
+    <path android:fillColor="#ff8deeff"
+        android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" />
+</vector>
 XML
 cat > "$WORK/src/res/drawable/ic_neon_person.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
@@ -705,9 +745,18 @@ cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="#ff35e0f5" android:state_checked="true" />
-    <item android:color="#ff7f9aa4" />
+    <item android:color="#ff8296b8" />
 </selector>
 XML
+#  3b) latar gambar tema navy (bg_app utk seluruh aplikasi, bg_config khusus
+#      halaman Config dgn beam neon + watermark logo + peta dunia) — hasil
+#      scripts/gen_bg2.py
+for png in bg_app bg_config; do
+  test -f "$ROOT/rebrand/icons/$png.png" \
+    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_bg2.py)" >&2; exit 1; }
+  cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
+done
+echo "   drawable-nodpi/bg_app.png + bg_config.png terpasang"
 #  4) item popup/dropdown yang masih hard-code putih -> navy gelap
 for f in bg_action_menu_item.xml bg_dropdown_option.xml; do
   p="$WORK/src/res/drawable/$f"
@@ -815,6 +864,70 @@ open(p, "w", encoding="utf-8").write(c)
 print("   fragment_home: label Profil + ikon, Catatan + ikon, connect gradient")
 PY
 
+#  8b) activity_main: latar navy bg_app di root DrawerLayout + contentRoot &
+#      appHeader transparan supaya gambar terlihat sampai ke area header
+python3 - "$WORK/src/res/layout/activity_main.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p).read()
+reps = [
+    ('android:id="@id/mainRoot" android:background="@color/surface"',
+     'android:id="@id/mainRoot" android:background="@drawable/bg_app"'),
+    ('android:id="@id/contentRoot" android:background="@color/surface"',
+     'android:id="@id/contentRoot" android:background="@android:color/transparent"'),
+    ('android:id="@id/appHeader" android:background="@color/surface"',
+     'android:id="@id/appHeader" android:background="@android:color/transparent"'),
+]
+for old, new in reps:
+    assert c.count(old) == 1, f"anchor activity_main tidak unik: {old}"
+    c = c.replace(old, new)
+open(p, "w").write(c)
+print("   activity_main: latar bg_app + header/content transparan")
+PY
+
+#  8c) fragment_config: latar bg_config (beam neon + watermark) di root +
+#      kotak pencarian jadi pill neon dgn ikon kaca pembesar
+python3 - "$WORK/src/res/layout/fragment_config.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p).read()
+old_root = ('<LinearLayout android:orientation="vertical" android:padding="16.0dip"'
+            ' android:layout_width="fill_parent" android:layout_height="fill_parent"')
+assert c.count(old_root) == 1, "root fragment_config tidak unik"
+c = c.replace(old_root,
+              '<LinearLayout android:orientation="vertical" android:background="@drawable/bg_config"'
+              ' android:padding="16.0dip" android:layout_width="fill_parent"'
+              ' android:layout_height="fill_parent"')
+old_search = '<EditText android:id="@id/searchEdit" android:background="@drawable/bg_input"'
+assert c.count(old_search) == 1, "searchEdit tidak unik"
+c = c.replace(old_search,
+              '<EditText android:id="@id/searchEdit"'
+              ' android:drawableStart="@drawable/ic_neon_search"'
+              ' android:drawablePadding="10.0dip"'
+              ' android:background="@drawable/bg_search_neon"')
+open(p, "w").write(c)
+print("   fragment_config: latar bg_config + pencarian pill neon")
+PY
+
+#  8d) styles: semua tombol Primary (Buat SSH/Xray, Gunakan Config, dll)
+#      memakai gradien neon bg_btn_neon seperti di foto pemilik
+python3 - "$WORK/src/res/values/styles.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+m = re.search(r'<style name="Widget\.OneFTunnel\.Button\.Primary".*?</style>', c, re.S)
+assert m, "style Primary tidak ditemukan"
+b = m.group(0)
+old = '<item name="backgroundTint">@color/teal</item>'
+assert b.count(old) == 1, "backgroundTint Primary tidak unik"
+b2 = b.replace(old,
+               '<item name="android:background">@drawable/bg_btn_neon</item>'
+               '<item name="backgroundTint">@null</item>')
+c = c[:m.start()] + b2 + c[m.end():]
+open(p, "w", encoding="utf-8").write(c)
+print("   styles: tombol Primary -> gradien bg_btn_neon")
+PY
+
 #  9) smali f4/j: buang setBackgroundTintList runtime agar gradient tetap
 #     tampil di kedua state (tersambung/terputus) — sebelumnya tint diubah
 #     merah/teal saat runtime dan menutupi background gradient
@@ -833,11 +946,19 @@ PY
 
 #  10) sanity: semua aset tema baru harus ada
 for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
-         ic_neon_person.xml ic_neon_bars.xml; do
+         ic_neon_person.xml ic_neon_bars.xml bg_btn_neon.xml \
+         bg_search_neon.xml ic_neon_search.xml; do
   test -f "$WORK/src/res/drawable/$f" || { echo "ERROR: res/drawable/$f hilang" >&2; exit 1; }
 done
 test -f "$WORK/src/res/color/nav_item_tint.xml" || { echo "ERROR: nav_item_tint.xml hilang" >&2; exit 1; }
-echo "   tema neon: semua aset terpasang"
+for png in bg_app bg_config; do
+  test -f "$WORK/src/res/drawable-nodpi/$png.png" || { echo "ERROR: drawable-nodpi/$png.png hilang" >&2; exit 1; }
+done
+grep -q "@drawable/bg_app" res/layout/activity_main.xml \
+  || { echo "ERROR: latar bg_app tidak terpasang di activity_main" >&2; exit 1; }
+grep -q "@drawable/bg_config" res/layout/fragment_config.xml \
+  || { echo "ERROR: latar bg_config tidak terpasang di fragment_config" >&2; exit 1; }
+echo "   tema navy-biru: semua aset terpasang"
 
 echo "==> fitur Config Otomatis APTunnel v2 (sumber: Bot Telegram via Worker admin)"
 # Aktivitas com.aptunnel.auto.AutoConfigActivity menampilkan daftar config
@@ -927,9 +1048,11 @@ else:
         print("   fragment_home: banner jadi clickable (buka Config Otomatis)")
     m2 = re.search(r'<TextView [^>]*marqueeWarningText[^>]*/>', c)
     assert m2, "teks berjalan marqueeWarningText tidak ditemukan di fragment_home.xml"
-    btn = ('\n        <Button android:id="@+id/btn_auto_config" android:layout_width="fill_parent"'
-           ' android:layout_height="wrap_content" android:layout_marginBottom="12.0dip"'
-           ' android:onClick="onOpenAutoConfig" android:text="Config Otomatis (config terbaru dari Admin)" />')
+    btn = ('\n        <Button android:id="@+id/btn_auto_config" android:background="@drawable/bg_btn_neon"'
+           ' app:backgroundTint="@null" android:textColor="#ffffffff" android:textStyle="bold"'
+           ' android:layout_width="fill_parent" android:layout_height="48.0dip"'
+           ' android:layout_marginTop="4.0dip" android:layout_marginBottom="12.0dip"'
+           ' android:onClick="onOpenAutoConfig" android:text="CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)" />')
     c = c.replace(m2.group(0), m2.group(0) + btn, 1)
     open(p, "w", encoding="utf-8").write(c)
     print("   fragment_home: tombol 'Config Otomatis' disisipkan di bawah teks berjalan")
