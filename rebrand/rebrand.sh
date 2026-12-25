@@ -848,7 +848,7 @@ echo "==> fitur Config Otomatis APTunnel v2 (sumber: Bot Telegram via Worker adm
 # SUMBER LIVE: Worker Cloudflare admin
 #   https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config
 #   (backend Bot Telegram; admin mengirim config lewat bot, lihat
-#   worker/PANDUAN-ADMIN.md). Tidak ada auto-update aplikasi.
+#   docs/PANDUAN-WORKER.md). Tidak ada auto-update aplikasi.
 #
 # OFFLINE-FIRST: daftar config di-BUNDEL ke assets APK saat build
 # (configs/configs.json -> assets/configs_aptunnel.json), jadi daftar

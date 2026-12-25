@@ -1,0 +1,33 @@
+# Konfigurasi Cloudflare Worker: APTunnel Admin Bot
+# Deploy OTOMATIS: setiap push ke main, integrasi Cloudflare Workers Builds
+# di repo ini menjalankan wrangler deploy (root repo) dan worker
+# "tunnelvpn" langsung live di:
+#   https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev
+#
+# KV namespace TIDAK perlu dibuat manual: wrangler meng-auto-provision
+# CONFIG_KV saat deploy pertama (binding tanpa id).
+#
+# WAJIB SEKALI setelah worker live:
+#   buka https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/setup
+#   (atau kirim /setup ke bot) -> webhook Telegram terpasang otomatis.
+#
+# CATATAN KEAMANAN: BOT_TOKEN di bawah adalah [vars] (repo private).
+# Lebih aman pindahkan ke secret: dashboard Cloudflare -> worker tunnelvpn
+# -> Settings -> Variables and Secrets -> BOT_TOKEN (Secret), lalu hapus
+# baris ini dari file.
+
+name = "tunnelvpn"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# ID Telegram admin (yang boleh mengirim config ke bot)
+ADMIN_ID = "7545471466"
+BOT_TOKEN = "REDACTED-BOT-TOKEN"
+
+# Opsional: kalau diisi sebagai secret (FETCH_KEY), APK wajib memuat
+# ?key=... saat mengambil /config — default terbuka.
+# Opsional: WEBHOOK_SECRET secret_token webhook Telegram.
+
+[[kv_namespaces]]
+binding = "CONFIG_KV"

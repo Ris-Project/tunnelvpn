@@ -153,9 +153,11 @@ newest APK can always be downloaded without logging in.
   `configs/configs.json`), auto-refreshed online from the admin's
   **Cloudflare Worker** `.../config`, plus a manual **Perbarui** button.
 - The admin pushes configs to a **Telegram bot** whose webhook runs on the
-  worker (`worker/`): bot commands `/tambah /ganti /lihat /hapus /status`,
-  plain config links appended automatically. Setup & deploy:
-  **`worker/PANDUAN-ADMIN.md`**, list format: `configs/PANDUAN-ADMIN.md`.
+  worker (`wrangler.toml` + `src/worker.js` at repo root, deployed
+  automatically by the Cloudflare Workers Builds integration on every push):
+  bot commands `/tambah /ganti /lihat /hapus /status`, plain config links
+  appended automatically. Setup & deploy: **`docs/PANDUAN-WORKER.md`**, list
+  format: `configs/PANDUAN-ADMIN.md`.
 - Tapping a config opens the app's own import dialog via `aptunnel://` link
   (or ACTION_SEND for raw `vless://`/`vmess://`/`trojan://`/`ss://`/`ssh://`).
 - The activity source is `rebrand/autoconfig/` (compiled to `classes3.dex` in

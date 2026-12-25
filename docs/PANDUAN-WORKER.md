@@ -6,37 +6,32 @@ chat Telegram, semua pengguna APK mendapatkannya lewat tombol **Perbarui**.
 
 Target: `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev`
 
+File di repo:
+- `wrangler.toml` (root) — konfigurasi worker + vars (ADMIN_ID, BOT_TOKEN)
+- `src/worker.js` — kode worker (bot + endpoint)
+
 ---
 
-## A. Deploy ke Cloudflare (sekali saja, ± 5 menit)
+## A. Deploy — OTOMATIS lewat push
 
-Prasyarat: akun Cloudflare gratis + Node.js di komputer.
+Integrasi **Cloudflare Workers Builds** sudah terhubung ke repo ini: setiap
+push ke `main` otomatis menjalankan `wrangler deploy` dan worker langsung
+live. Tidak ada langkah manual di komputer.
 
-```bash
-cd worker
-npm install -g wrangler      # atau: npx wrangler (tanpa install)
-wrangler login               # buka browser, izinkan
+- KV namespace `CONFIG_KV` **auto-provisioned** saat deploy pertama
+  (binding di wrangler.toml tanpa id) — tidak perlu dibuat manual.
+- Token bot ada di `[vars]` wrangler.toml. Kalau ingin lebih aman, pindahkan
+  ke secret: dashboard Cloudflare → Workers → `tunnelvpn` → Settings →
+  Variables and Secrets → `BOT_TOKEN` (Secret) → lalu hapus baris BOT_TOKEN
+  dari wrangler.toml.
 
-# 1) buat KV (penyimpanan daftar config)
-wrangler kv namespace create CONFIG_KV
-#    -> salin "id" yang muncul, paste ke worker/wrangler.toml
-#       bagian [[kv_namespaces]] id = "..."
-
-# 2) set token bot (dari @BotFather)
-wrangler secret put BOT_TOKEN
-#    -> paste token bot, Enter
-
-# (opsional, disarankan)
-# wrangler secret put WEBHOOK_SECRET   # string rahasia bebas utk webhook
-# wrangler secret put FETCH_KEY       # kalau ingin /config butuh ?key=
-
-# 3) deploy
-wrangler deploy
-```
+Cek status build: commit di GitHub → check **"Workers Builds: tunnelvpn"**,
+atau dashboard Cloudflare → Workers → `tunnelvpn` → Builds.
 
 ## B. Pasang webhook — OTOMATIS
 
-Setelah deploy, pilih salah satu (keduanya melakukan hal yang sama):
+Setelah worker live (build Cloudflare hijau), pilih salah satu (keduanya
+melakukan hal yang sama):
 
 - Buka di browser: **`https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/setup`**
 - Atau kirim `/setup` ke bot di Telegram.
@@ -105,5 +100,5 @@ HP, dan daftar bawaan ikut tertanam di APK saat build
 - Hanya chat dengan ID `ADMIN_ID` (default `7545471466`) yang bisa mengubah
   daftar — chat lain ditolak.
 - `GET /config` terbuka (datanya memang untuk semua pengguna). Kalau ingin
-  dibatasi, set `FETCH_KEY` lalu APK perlu diminta memuat `?key=`.
-- **Jangan pernah** menaruh token bot di dalam APK — hanya di Worker secret.
+  dibatasi, set secret `FETCH_KEY` lalu APK perlu diminta memuat `?key=`.
+- Sebaiknya BOT_TOKEN disimpan sebagai Secret (lihat bagian A), bukan vars.

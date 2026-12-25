@@ -6,7 +6,7 @@
    - Admin mengirim config ke Bot Telegram → Worker menyimpan → APK
      mengambil dari `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config`.
    - Ini sumber live: config baru langsung muncul di APK tanpa build ulang.
-   - Cara deploy & perintah bot: lihat **[worker/PANDUAN-ADMIN.md](../worker/PANDUAN-ADMIN.md)**.
+   - Cara deploy & perintah bot: lihat **[docs/PANDUAN-WORKER.md](../docs/PANDUAN-WORKER.md)**.
 
 2. **Bawaan OFFLINE (cadangan): file `configs/configs.json` di repo ini**
    - File ini di-bundel ke APK sebagai `assets/configs_aptunnel.json` setiap
