@@ -20,6 +20,13 @@ name = "tunnelvpn"
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
 
+# PENTING: tanpa flag ini, wrangler deploy (dijalankan Workers Builds pada
+# SETIAP push) bisa menghapus Variables/Secret yang di-set langsung lewat
+# dashboard Cloudflare -> bot tiba-tiba mati lagi padahal secret pernah
+# diisi. keep_vars = true menjaga secret dashboard (BOT_TOKEN, FETCH_KEY,
+# WEBHOOK_SECRET) tetap ada di semua deploy berikutnya.
+keep_vars = true
+
 [vars]
 # ID Telegram admin (yang boleh mengirim config ke bot)
 ADMIN_ID = "7545471466"

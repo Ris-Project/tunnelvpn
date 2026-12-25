@@ -7,7 +7,8 @@ chat Telegram, semua pengguna APK mendapatkannya lewat tombol **Perbarui**.
 Target: `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev`
 
 File di repo:
-- `wrangler.toml` (root) — konfigurasi worker + vars (ADMIN_ID, BOT_TOKEN)
+- `wrangler.toml` (root) — konfigurasi worker + var ADMIN_ID + `keep_vars`
+  (BOT_TOKEN sengaja TIDAK di file ini; di-set sebagai Secret dashboard)
 - `src/worker.js` — kode worker (bot + endpoint)
 
 ---
