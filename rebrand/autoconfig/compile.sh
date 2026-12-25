@@ -17,9 +17,12 @@
 # Di CI (.github/workflows/build-aptunnel.yml) langkah "Compile Config
 # Otomatis" mengerjakan hal yang sama otomatis pada setiap build.
 #
-# v2: hanya AutoConfigActivity (TANPA UpdateChecker — auto-update sudah
+# v2: AutoConfigActivity (TANPA UpdateChecker — auto-update sudah
 # dihapus permanen). Sumber daftar config = Worker Cloudflare admin
 # (backend Bot Telegram), bukan GitHub.
+# v3: + PromoWaActivity — halaman tombol ke-4 nav bawah 'Promo WA'
+#      (kartu promosi WA Business pindah dari Beranda ke halaman sendiri;
+#      permintaan pemilik 2026-12-25).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -32,7 +35,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       -d "$WORK/classes" \
-      "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java"
+      "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
+      "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -62,6 +66,14 @@ grep -aq "autoconfig_shield" "$OUT" || {
 }
 grep -aq "autoconfig_logo" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat badge kartu (autoconfig_logo) — source lama?" >&2
+  exit 1
+}
+grep -aq "PromoWaActivity" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat PromoWaActivity (halaman Promo WA) — source lama?" >&2
+  exit 1
+}
+grep -aq "wa.me/6285888801241" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat link wa.me admin (PromoWaActivity lama?)" >&2
   exit 1
 }
 if grep -aq "UpdateChecker" "$OUT"; then

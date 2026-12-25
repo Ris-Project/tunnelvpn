@@ -1022,25 +1022,47 @@ if ! grep -aq "autoconfig_bg" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat tema autoconfig_bg — compile ulang (source lama?)." >&2
   exit 1
 fi
+if ! grep -aq "PromoWaActivity" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat PromoWaActivity (halaman tombol Promo WA) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "wa.me/6285888801241" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat link wa.me admin (halaman Promo WA) — compile ulang." >&2
+  exit 1
+fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX memuat UpdateChecker — auto-update harus TIDAK ada." >&2
   exit 1
 fi
 echo "   dex aktivitas: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
-#   3) daftarkan aktivitas di AndroidManifest
+#   3) daftarkan KEDUA aktivitas di AndroidManifest (Config Otomatis + Promo WA)
 python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
+changed = False
 if "AutoConfigActivity" in c:
-    print("   manifest: aktivitas sudah terdaftar, skip")
+    print("   manifest: AutoConfigActivity sudah terdaftar, skip")
 else:
     act = ('    <activity android:exported="false" '
            'android:name="com.aptunnel.auto.AutoConfigActivity" />\n')
     assert c.count("</application>") == 1, "</application> tidak unik di manifest"
     c = c.replace("</application>", act + "</application>")
-    open(p, "w", encoding="utf-8").write(c)
+    changed = True
     print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
+if "PromoWaActivity" in c:
+    print("   manifest: PromoWaActivity sudah terdaftar, skip")
+else:
+    act = ('    <activity android:exported="false" '
+           'android:name="com.aptunnel.promo.PromoWaActivity" />\n')
+    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
+    c = c.replace("</application>", act + "</application>")
+    changed = True
+    print("   manifest: com.aptunnel.promo.PromoWaActivity terdaftar (exported=false)")
+if changed:
+    open(p, "w", encoding="utf-8").write(c)
+else:
+    print("   manifest: kedua aktivitas sudah terdaftar, skip")
 PY
 #   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
 #      teks berjalan 'DILARANG KERAS' (di atas panel profil)
@@ -1083,16 +1105,22 @@ else:
     open(p, "w", encoding="utf-8").write(c + meth)
     print("   MainActivity: metode onOpenAutoConfig ditambahkan")
 PY
-#   5b) NAV BAWAH 3 TOMBOL: Beranda | Config Gratis | Config (permintaan
-#       pemilik 2026-12-25 — tombol besar CONFIG OTOMATIS di Beranda pindah
-#       ke bar nav bawah sebagai tombol ke-3).
-#       - menu bottom_nav mendapat item ke-3 TANPA android:id (getItemId()
-#         = 0, unik vs nav_home/nav_config) + judul literal 'Config Gratis'
-#         + ikon vector petir baru ic_nav_free (ditint nav_item_tint);
-#       - klik di-dispatch lewat patch smali androidx/lifecycle/c0.smali
+#   5b) NAV BAWAH 4 TOMBOL: Beranda | Config | Config Gratis | Promo WA
+#       (tombol ke-3 'Config Gratis' permintaan pemilik 2026-12-25;
+#       tombol ke-4 'Promo WA' permintaan pemilik 2026-12-25 — kartu
+#       promosi WA Business pindah dari Beranda ke halaman sendiri,
+#       supaya masing-masing tombol punya halaman).
+#       - menu bottom_nav: item ke-3 TANPA android:id (getItemId() = 0,
+#         unik vs nav_home/nav_config) + judul literal 'Config Gratis'
+#         + ikon vector petir ic_nav_free; item ke-4 DENGAN id baru
+#         navPromoWa (0x7f090335, ids.xml + public.xml pola waGroupButton)
+#         + ikon vector gelembung chat ic_nav_promo (ditint nav_item_tint);
+#       - klik keduanya di-dispatch lewat patch smali androidx/lifecycle/c0.smali
 #         (satu-satunya lokasi getItemId() nav_home/nav_config dibandingkan):
-#         id==0 -> MainActivity.onOpenAutoConfig, listener balik false supaya
-#         tab sebelumnya tetap terpilih saat balik dari layar Config Otomatis.
+#         id==0 -> MainActivity.onOpenAutoConfig (Config Gratis),
+#         id==0x7f090335 -> MainActivity.onOpenPromoWa (Promo WA);
+#         listener balik false supaya tab sebelumnya tetap terpilih saat
+#         balik dari layar Config Otomatis / halaman Promo WA.
 python3 - "$WORK/src/res/menu/bottom_nav.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -1107,6 +1135,54 @@ else:
     open(p, "w", encoding="utf-8").write(c)
     print("   bottom_nav: item ke-3 'Config Gratis' ditambahkan (tanpa id)")
 PY
+#   5c) id baru navPromoWa (0x7f090335 = lanjutan id patch) di ids.xml +
+#       public.xml (pola yang sama dengan waGroupButton 0x7f090333 /
+#       marqueeWarningText 0x7f090334) — dipakai item ke-4 menu nav bawah.
+python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
+import sys
+pi, pp = sys.argv[1], sys.argv[2]
+ci = open(pi, encoding="utf-8").read()
+cp = open(pp, encoding="utf-8").read()
+if 'name="navPromoWa"' in ci:
+    print("   ids.xml: navPromoWa sudah ada, skip")
+else:
+    anchor = '<item type="id" name="marqueeWarningText" />'
+    assert anchor in ci, "anchor marqueeWarningText tidak ada di ids.xml"
+    open(pi, "w", encoding="utf-8").write(
+        ci.replace(anchor, anchor + '\n    <item type="id" name="navPromoWa" />', 1))
+if 'name="navPromoWa"' in cp:
+    print("   public.xml: navPromoWa sudah ada, skip")
+else:
+    assert 'id="0x7f090335"' not in cp, "id 0x7f090335 sudah dipakai resource lain!"
+    anchor = '<public type="id" name="marqueeWarningText" id="0x7f090334" />'
+    assert anchor in cp, "anchor marqueeWarningText (public.xml) tidak ada"
+    open(pp, "w", encoding="utf-8").write(
+        cp.replace(anchor, anchor + '\n    <public type="id" name="navPromoWa" id="0x7f090335" />', 1))
+print("   ids.xml + public.xml: navPromoWa = 0x7f090335")
+PY
+python3 - "$WORK/src/res/menu/bottom_nav.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "ic_nav_promo" in c:
+    print("   bottom_nav: item Promo WA sudah ada, skip")
+else:
+    add = ('    <item android:icon="@drawable/ic_nav_promo" '
+           'android:id="@id/navPromoWa" '
+           'android:title="Promo WA" />\n')
+    assert c.count("</menu>") == 1, "</menu> tidak unik di bottom_nav.xml"
+    c = c.replace("</menu>", add + "</menu>")
+    open(p, "w", encoding="utf-8").write(c)
+    print("   bottom_nav: item ke-4 'Promo WA' ditambahkan (id navPromoWa)")
+PY
+cat > "$WORK/src/res/drawable/ic_nav_promo.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector android:height="24.0dip" android:width="24.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <path android:fillColor="@color/ink" android:pathData="M20,2L4,2C2.9,2 2.01,2.9 2.01,4L2,22l4,-4h14c1.1,0 2,-0.9 2,-2L22,4c0,-1.1 -0.9,-2 -2,-2zM20,16L4,16L4,4h16v12z" />
+    <path android:fillColor="@color/ink" android:pathData="M6,8h12v2L6,10zM6,11.5h12v2L6,13.5z" />
+</vector>
+XML
 cat > "$WORK/src/res/drawable/ic_nav_free.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <vector android:height="24.0dip" android:width="24.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
@@ -1118,8 +1194,8 @@ python3 - "$WORK/src/smali/androidx/lifecycle/c0.smali" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-if "onOpenAutoConfig" in c:
-    print("   c0.smali: patch nav Config Gratis sudah ada, skip")
+if "onOpenPromoWa" in c:
+    print("   c0.smali: patch nav Config Gratis + Promo WA sudah ada, skip")
 else:
     old = "\n    :cond_4\n    move p1, v0\n"
     assert c.count(old) == 1, "anchor :cond_4 di c0.smali tidak unik (smali berubah?)"
@@ -1131,10 +1207,17 @@ else:
            "    move p1, v1\n\n"
            "    goto :goto_1\n\n"
            "    :cond_4b\n"
+           "    const v2, 0x7f090335\n\n"
+           "    if-ne p2, v2, :cond_promo_wa\n\n"
+           "    const/4 p2, 0x0\n\n"
+           "    invoke-virtual {p1, p2}, Lcom/oneftunnel/app/MainActivity;->onOpenPromoWa(Landroid/view/View;)V\n\n"
+           "    move p1, v1\n\n"
+           "    goto :goto_1\n\n"
+           "    :cond_promo_wa\n"
            "    move p1, v0\n")
     c = c.replace(old, new, 1)
     open(p, "w", encoding="utf-8").write(c)
-    print("   c0.smali: tab nav tanpa id (Config Gratis) -> onOpenAutoConfig")
+    print("   c0.smali: tab tanpa id (Config Gratis) -> onOpenAutoConfig; tab navPromoWa -> onOpenPromoWa")
 PY
 #   6) verifikasi injeksi Config Otomatis — build gagal kalau ada yang lepas
 if grep -q "btn_auto_config" res/layout/fragment_home.xml; then
@@ -1147,19 +1230,27 @@ grep -q "onOpenAutoConfig" smali/com/oneftunnel/app/MainActivity.smali \
   || { echo "ERROR: metode onOpenAutoConfig tidak ada di MainActivity.smali" >&2; exit 1; }
 grep -q "AutoConfigActivity" AndroidManifest.xml \
   || { echo "ERROR: AutoConfigActivity tidak terdaftar di manifest" >&2; exit 1; }
-#   6b) verifikasi NAV BAWAH 3 TOMBOL (Beranda | Config Gratis | Config)
+#   6b) verifikasi NAV BAWAH 4 TOMBOL (Beranda | Config | Config Gratis | Promo WA)
 NITEMS=$(grep -c "<item" res/menu/bottom_nav.xml || true)
-if [ "$NITEMS" != "3" ]; then
-  echo "ERROR: menu nav bawah harus 3 item (dapat: $NITEMS)" >&2
+if [ "$NITEMS" != "4" ]; then
+  echo "ERROR: menu nav bawah harus 4 item (dapat: $NITEMS)" >&2
   exit 1
 fi
 grep -q "ic_nav_free" res/menu/bottom_nav.xml \
   || { echo "ERROR: item 'Config Gratis' (ic_nav_free) tidak ada di bottom_nav.xml" >&2; exit 1; }
 test -f "$WORK/src/res/drawable/ic_nav_free.xml" \
   || { echo "ERROR: res/drawable/ic_nav_free.xml tidak ada" >&2; exit 1; }
+grep -q "ic_nav_promo" res/menu/bottom_nav.xml \
+  || { echo "ERROR: item 'Promo WA' (ic_nav_promo) tidak ada di bottom_nav.xml" >&2; exit 1; }
+test -f "$WORK/src/res/drawable/ic_nav_promo.xml" \
+  || { echo "ERROR: res/drawable/ic_nav_promo.xml tidak ada" >&2; exit 1; }
+grep -q 'name="navPromoWa" id="0x7f090335"' res/values/public.xml \
+  || { echo "ERROR: id navPromoWa (0x7f090335) tidak ada di public.xml" >&2; exit 1; }
 grep -q "onOpenAutoConfig" smali/androidx/lifecycle/c0.smali \
   || { echo "ERROR: patch klik nav Config Gratis tidak ada di c0.smali" >&2; exit 1; }
-echo "   nav bawah 3 tombol: Beranda | Config Gratis | Config (terpasang)"
+grep -q "onOpenPromoWa" smali/androidx/lifecycle/c0.smali \
+  || { echo "ERROR: patch klik nav Promo WA (0x7f090335) tidak ada di c0.smali" >&2; exit 1; }
+echo "   nav bawah 4 tombol: Beranda | Config | Config Gratis | Promo WA (terpasang)"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
 test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
   || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
@@ -1171,16 +1262,20 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
 done
 echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
 
-echo "==> kartu promosi 'OPEN JASA WA BUSINESS' di Beranda (permintaan pemilik)"
-# Kartu promosi jasa WA Business/AI Agent admin, senada tema neon aplikasi:
-# banner PNG SAJA + dua tombol. Teks promo panjang DISEMBUNYIKAN karena
-# seluruh isi promo (jasa, rate, nomor WA) SUDAH ADA di dalam gambar banner
-# banner_promo_wa.png — tidak perlu ditulis ulang di bawahnya (permintaan
-# pemilik 2026-12-25). Tombol tetap ada supaya nomor bisa disalin/di-chat.
+echo "==> halaman PROMO WA (tombol ke-4 nav bawah) — kartu promosi pindah dari Beranda"
+# Kartu promosi 'OPEN JASA WA BUSINESS' TIDAK lagi dibuat di Beranda
+# (permintaan pemilik 2026-12-25: "bagian ini pindahkan jadi di tombol
+# promosi wa, agar masing2 punya halaman, jadi 4 tombol"). Seluruh kartu
+# (banner + tombol SALIN NO WA + CHAT ADMIN) kini jadi isi HALAMAN SENDIRI
+# PromoWaActivity (classes3.dex, source rebrand/promowa/), dibuka lewat
+# tombol ke-4 bar nav bawah 'Promo WA' (langkah 5c di atas).
+# Isi kartu tidak berubah — sama persis tampilan lama:
+#   - banner_promo_wa.png  (SEMUA info promo sudah ada di gambar banner —
+#     teks promo panjang tetap tidak ditulis ulang)
 #   - SALIN NO WA  -> ClipboardManager (nomor 085888801241 bisa disalin)
 #   - CHAT ADMIN   -> buka https://wa.me/6285888801241
-# Pola klik = android:onClick pada Activity host (MainActivity), sama seperti
-# tombol CONFIG OTOMATIS di atas — tanpa perlu menyentuh listener smali f4/a.
+# Salin nomor & chat kini ditangani PromoWaActivity sendiri (Java), bukan
+# lagi metode smali MainActivity — MainActivity hanya membuka halamannya.
 test -f "$ROOT/rebrand/icons/banner_promo_wa.png" \
   || { echo "ERROR: rebrand/icons/banner_promo_wa.png tidak ada (jalankan scripts/gen_promo_banner.py)" >&2; exit 1; }
 cp "$ROOT/rebrand/icons/banner_promo_wa.png" "$WORK/src/res/drawable-nodpi/banner_promo_wa.png"
@@ -1235,160 +1330,81 @@ cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
     <corners android:radius="23.0dip" />
 </shape>
 XML
-#  2) kartu promosi di fragment_home.xml: tepat di bawah teks berjalan
-#     'DILARANG KERAS' (posisi lama tombol CONFIG OTOMATIS — tombol sudah
-#     pindah ke bar nav bawah; banner image saja — teks promo disembunyikan,
-#     semua info sudah di banner)
+#  2) fragment_home BERSIH dari kartu promosi — kartu sudah pindah utuh ke
+#     halaman PromoWaActivity (tombol ke-4 nav bawah). Kalau ada sisa kartu
+#     (banner/tombol/onClick lama), build GAGAL supaya tidak dobel tampil.
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
-import re, sys
+import sys
 p = sys.argv[1]
-c = open(p).read()
-if "banner_promo_wa" in c:
-    print("   fragment_home: kartu promosi sudah ada, skip")
-else:
-    m = re.search(r'<TextView [^>]*marqueeWarningText[^>]*/>', c)
-    assert m, "teks berjalan marqueeWarningText tidak ditemukan di fragment_home.xml"
-    promo = (
-        '\n\n'
-        '        <!-- kartu promosi jasa WA Business admin (banner + nomor WA bisa disalin) -->\n'
-        '        <LinearLayout android:orientation="vertical" android:id="@+id/promo_wa_card"\n'
-        '            android:background="@drawable/bg_promo_card"\n'
-        '            android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
-        '            android:layout_marginTop="6.0dip" android:layout_marginBottom="12.0dip">\n'
-        '            <ImageView android:layout_width="fill_parent" android:layout_height="150.0dip"\n'
-        '                android:background="@drawable/banner_promo_wa"\n'
-        '                android:contentDescription="Promo Jasa WA Business"\n'
-        '                android:clickable="true" android:focusable="true" android:onClick="onChatWaAdmin" />\n'
-        '            <LinearLayout android:orientation="horizontal"\n'
-        '                android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
-        '                android:layout_marginTop="12.0dip">\n'
-        '                <Button android:id="@+id/btn_copy_wa" android:background="@drawable/bg_btn_wa_green"\n'
-        '                    app:backgroundTint="@null" android:textColor="#ffffffff" android:textStyle="bold"\n'
-        '                    android:textSize="13.0sp" android:layout_width="0.0dip" android:layout_height="46.0dip"\n'
-        '                    android:layout_weight="1.0" android:layout_marginEnd="5.0dip"\n'
-        '                    android:onClick="onCopyWaAdmin" android:text="\U0001F4CB SALIN NO WA" />\n'
-        '                <Button android:id="@+id/btn_chat_wa" android:background="@drawable/bg_btn_wa_outline"\n'
-        '                    app:backgroundTint="@null" android:textColor="#ff8deeff" android:textStyle="bold"\n'
-        '                    android:textSize="13.0sp" android:layout_width="0.0dip" android:layout_height="46.0dip"\n'
-        '                    android:layout_weight="1.0" android:layout_marginStart="5.0dip"\n'
-        '                    android:onClick="onChatWaAdmin" android:text="\U0001F4AC CHAT ADMIN" />\n'
-        '            </LinearLayout>\n'
-        '        </LinearLayout>')
-    c = c.replace(m.group(0), m.group(0) + promo, 1)
-    open(p, "w").write(c)
-    print("   fragment_home: kartu promosi WA Business (banner + 2 tombol) ditambahkan")
+c = open(p, encoding="utf-8").read()
+for token in ("banner_promo_wa", "promo_wa_card", "btn_copy_wa", "btn_chat_wa",
+              "onCopyWaAdmin", "onChatWaAdmin"):
+    assert token not in c, (
+        "kartu promosi (%s) masih ada di fragment_home.xml — harus pindah "
+        "ke halaman PromoWaActivity (tombol nav ke-4)" % token)
+print("   fragment_home: bersih dari kartu promosi (pindah ke halaman Promo WA)")
 PY
-#  3) MainActivity.smali: metode onCopyWaAdmin (salin nomor ke clipboard) +
-#     onChatWaAdmin (buka https://wa.me/6285888801241) — dipanggil android:onClick
+#  3) MainActivity.smali: HANYA metode pembuka halaman onOpenPromoWa
+#     (dipanggil patch c0.smali saat tab navPromoWa ditap). Salin nomor &
+#     chat admin kini ditangani PromoWaActivity sendiri — metode lama
+#     onCopyWaAdmin/onChatWaAdmin TIDAK DIBUAT lagi.
 python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-if "onCopyWaAdmin" in c:
-    print("   MainActivity: metode promosi sudah ada, skip")
+if "onOpenPromoWa" in c:
+    print("   MainActivity: metode pembuka halaman Promo WA sudah ada, skip")
 else:
     meth = (
         "\n\n"
-        ".method public onCopyWaAdmin(Landroid/view/View;)V\n"
-        "    .locals 4\n"
+        ".method public onOpenPromoWa(Landroid/view/View;)V\n"
+        "    .locals 2\n"
         "\n"
-        "    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;\n"
-        "    move-result-object v0\n"
-        "    if-eqz v0, :goto_wa_c_end\n"
+        "    new-instance v0, Landroid/content/Intent;\n"
         "\n"
-        "    const-string v1, \"clipboard\"\n"
-        "    invoke-virtual {v0, v1}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;\n"
-        "    move-result-object v1\n"
-        "    check-cast v1, Landroid/content/ClipboardManager;\n"
-        "    if-eqz v1, :goto_wa_c_end\n"
+        "    const-class v1, Lcom/aptunnel/promo/PromoWaActivity;\n"
         "\n"
-        "    :try_start_wa_c\n"
-        "    const-string v2, \"no_wa_admin\"\n"
-        "    const-string v3, \"085888801241\"\n"
-        "    invoke-static {v2, v3}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;\n"
-        "    move-result-object v2\n"
-        "    invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V\n"
-        "    const-string v1, \"No WA admin disalin: 085888801241\"\n"
-        "    const/4 v2, 0x0\n"
-        "    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
-        "    move-result-object v1\n"
-        "    invoke-virtual {v1}, Landroid/widget/Toast;->show()V\n"
-        "    :try_end_wa_c\n"
-        "    .catch Ljava/lang/Throwable; {:try_start_wa_c .. :try_end_wa_c} :catch_wa_c\n"
-        "    goto/16 :goto_wa_c_end\n"
+        "    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V\n"
         "\n"
-        "    :catch_wa_c\n"
-        "    move-exception v2\n"
-        "    const-string v1, \"Salin manual: 085888801241\"\n"
-        "    const/4 v2, 0x1\n"
-        "    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
-        "    move-result-object v1\n"
-        "    invoke-virtual {v1}, Landroid/widget/Toast;->show()V\n"
+        "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n"
         "\n"
-        "    :goto_wa_c_end\n"
-        "    return-void\n"
-        ".end method\n"
-        "\n"
-        ".method public onChatWaAdmin(Landroid/view/View;)V\n"
-        "    .locals 4\n"
-        "\n"
-        "    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;\n"
-        "    move-result-object v0\n"
-        "    if-eqz v0, :goto_wa_o_end\n"
-        "\n"
-        "    :try_start_wa_o\n"
-        "    new-instance v1, Landroid/content/Intent;\n"
-        "    const-string v2, \"android.intent.action.VIEW\"\n"
-        "    invoke-direct {v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V\n"
-        "    const-string v2, \"https://wa.me/6285888801241\"\n"
-        "    invoke-static {v2}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;\n"
-        "    move-result-object v2\n"
-        "    invoke-virtual {v1, v2}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;\n"
-        "    invoke-virtual {v0, v1}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n"
-        "    :try_end_wa_o\n"
-        "    .catch Ljava/lang/Throwable; {:try_start_wa_o .. :try_end_wa_o} :catch_wa_o\n"
-        "    goto/16 :goto_wa_o_end\n"
-        "\n"
-        "    :catch_wa_o\n"
-        "    move-exception v1\n"
-        "    const-string v2, \"Gagal membuka WhatsApp. Hubungi admin: 085888801241\"\n"
-        "    const/4 v3, 0x1\n"
-        "    invoke-static {v0, v2, v3}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
-        "    move-result-object v2\n"
-        "    invoke-virtual {v2}, Landroid/widget/Toast;->show()V\n"
-        "\n"
-        "    :goto_wa_o_end\n"
         "    return-void\n"
         ".end method\n")
     if not c.endswith("\n"):
         c += "\n"
     open(p, "w", encoding="utf-8").write(c + meth)
-    print("   MainActivity: onCopyWaAdmin (salin nomor) + onChatWaAdmin (wa.me) ditambahkan")
+    print("   MainActivity: metode onOpenPromoWa (buka halaman Promo WA) ditambahkan")
 PY
-#  4) verifikasi kartu promosi — build gagal kalau ada yang lepas
-grep -q "banner_promo_wa" res/layout/fragment_home.xml \
-  || { echo "ERROR: banner promosi tidak ada di fragment_home.xml" >&2; exit 1; }
-grep -q "bg_promo_card" res/layout/fragment_home.xml \
-  || { echo "ERROR: kartu promosi tidak ada di fragment_home.xml" >&2; exit 1; }
-grep -q "onCopyWaAdmin" res/layout/fragment_home.xml \
-  || { echo "ERROR: tombol SALIN NO WA tidak ada di fragment_home.xml" >&2; exit 1; }
-# teks promo panjang sengaja TIDAK ada lagi di layout (info lengkap sudah
-# ada di gambar banner) — pastikan memang sudah hilang:
+#  4) verifikasi halaman promosi — build gagal kalau ada yang lepas
+# fragment_home harus bersih TOTAL dari kartu promosi (sudah pindah halaman):
+for token in banner_promo_wa bg_promo_card promo_wa_card onCopyWaAdmin onChatWaAdmin; do
+  if grep -q "$token" res/layout/fragment_home.xml; then
+    echo "ERROR: sisa kartu promosi ($token) masih ada di fragment_home.xml (harus pindah ke halaman Promo WA)" >&2
+    exit 1
+  fi
+done
+# teks promo panjang juga TIDAK boleh ada di layout (info lengkap sudah di banner):
 if grep -q "OPEN JASA WA BUSINESS&#10;" res/layout/fragment_home.xml; then
   echo "ERROR: teks promo panjang masih ada di fragment_home.xml (harus disembunyikan — sudah ada di banner)" >&2
   exit 1
 fi
-grep -q "onCopyWaAdmin" smali/com/oneftunnel/app/MainActivity.smali \
-  || { echo "ERROR: metode onCopyWaAdmin tidak ada di MainActivity.smali" >&2; exit 1; }
-grep -q "wa.me/6285888801241" smali/com/oneftunnel/app/MainActivity.smali \
-  || { echo "ERROR: metode onChatWaAdmin (wa.me) tidak ada di MainActivity.smali" >&2; exit 1; }
+# MainActivity hanya membuka halaman: onOpenPromoWa ada, metode lama hilang:
+grep -q "onOpenPromoWa" smali/com/oneftunnel/app/MainActivity.smali \
+  || { echo "ERROR: metode onOpenPromoWa tidak ada di MainActivity.smali" >&2; exit 1; }
+if grep -q "onCopyWaAdmin" smali/com/oneftunnel/app/MainActivity.smali \
+   || grep -q "onChatWaAdmin" smali/com/oneftunnel/app/MainActivity.smali; then
+  echo "ERROR: metode lama onCopyWaAdmin/onChatWaAdmin masih ada di MainActivity.smali (kini di PromoWaActivity)" >&2
+  exit 1
+fi
+grep -q "PromoWaActivity" AndroidManifest.xml \
+  || { echo "ERROR: PromoWaActivity tidak terdaftar di manifest" >&2; exit 1; }
 test -f res/drawable/bg_promo_card.xml \
   && test -f res/drawable/bg_btn_wa_green.xml \
   && test -f res/drawable/bg_btn_wa_outline.xml \
   || { echo "ERROR: drawable promosi hilang" >&2; exit 1; }
 test -f res/drawable-nodpi/banner_promo_wa.png \
   || { echo "ERROR: banner_promo_wa.png tidak masuk drawable-nodpi" >&2; exit 1; }
-echo "   kartu promosi WA Business: terpasang (banner saja — teks disembunyikan, sudah ada di banner + salin no + chat)"
+echo "   halaman Promo WA: terpasang (kartu utuh pindah dari Beranda — tombol nav ke-4 + salin no + chat)"
 
 echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 # Akar masalah: default ThemeMode di AppSettings = SYSTEM (ikuti sistem HP),

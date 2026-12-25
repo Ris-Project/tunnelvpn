@@ -22,11 +22,13 @@ jobs:
       - name: Download apktool
         run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
-      - name: Compile Config Otomatis (javac + d8 -> classes3.dex)
+      - name: Compile Config Otomatis + Promo WA (javac + d8 -> classes3.dex)
         run: |
           # Fitur Config Otomatis v2: daftar config dari Bot Telegram admin
           # via Worker Cloudflare (TANPA auto-update — UpdateChecker tidak
           # dikembalikan). compile.sh menolak dex yang memuat UpdateChecker.
+          # v3: + PromoWaActivity — halaman tombol ke-4 nav bawah 'Promo WA'
+          # (kartu promosi WA Business pindah dari Beranda ke halaman sendiri).
           ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
           if [ -z "$ANDROID_JAR" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
@@ -155,6 +157,20 @@ jobs:
             echo "::error::classes3.dex tidak memuat AutoConfigActivity"
             exit 1
           fi
+          # sanity: halaman Promo WA (tombol ke-4 nav bawah) — aktivitas +
+          # link wa.me di dex (kartu promosi pindah dari Beranda ke halaman)
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "PromoWaActivity"; then
+            echo "Aktivitas PromoWaActivity di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat PromoWaActivity (halaman Promo WA)"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "wa.me/6285888801241"; then
+            echo "Link wa.me admin di classes3.dex (PromoWaActivity): OK"
+          else
+            echo "::error::classes3.dex tidak memuat link wa.me admin"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config"; then
             echo "URL Worker admin di classes3.dex: OK"
           else
@@ -182,8 +198,9 @@ jobs:
             fi
           done
           echo "Ikon tema Config Otomatis (10): OK"
-          # sanity: nav bawah 3 tombol (Beranda | Config Gratis | Config) —
-          # item 'Config Gratis' tanpa id + ikon ic_nav_free + patch klik
+          # sanity: nav bawah 4 TOMBOL (Beranda | Config | Config Gratis | Promo WA) —
+          # item 'Config Gratis' tanpa id + ikon ic_nav_free; item 'Promo WA'
+          # id navPromoWa + ikon ic_nav_promo + patch klik onOpenPromoWa
           # (string pool binary XML bisa UTF-8 atau UTF-16 → cek keduanya)
           if unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings | grep -aq "Config Gratis" \
             || unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings -e l | grep -aq "Config Gratis"; then
@@ -192,16 +209,50 @@ jobs:
             echo "::error::Menu nav bawah tidak memuat judul 'Config Gratis'"
             exit 1
           fi
+          if unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings | grep -aq "Promo WA" \
+            || unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings -e l | grep -aq "Promo WA"; then
+            echo "Nav bawah: judul 'Promo WA' ada"
+          else
+            echo "::error::Menu nav bawah tidak memuat judul 'Promo WA' (tombol ke-4)"
+            exit 1
+          fi
           if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/ic_nav_free.xml"; then
             echo "Nav bawah: ikon ic_nav_free ada"
           else
             echo "::error::res/drawable/ic_nav_free.xml tidak ada di APK"
             exit 1
           fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/ic_nav_promo.xml"; then
+            echo "Nav bawah: ikon ic_nav_promo ada"
+          else
+            echo "::error::res/drawable/ic_nav_promo.xml tidak ada di APK"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "onOpenAutoConfig"; then
             echo "Patch klik nav Config Gratis (onOpenAutoConfig): OK"
           else
             echo "::error::Patch klik nav Config Gratis tidak ada di dex"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "onOpenPromoWa"; then
+            echo "Patch klik nav Promo WA (onOpenPromoWa): OK"
+          else
+            echo "::error::Patch klik nav Promo WA tidak ada di dex"
+            exit 1
+          fi
+          # sanity: kartu promosi TIDAK lagi di Beranda (sudah pindah halaman)
+          if unzip -p rebrand/APTunnel.apk res/layout/fragment_home.xml | strings | grep -aq "banner_promo_wa" \
+            || unzip -p rebrand/APTunnel.apk res/layout/fragment_home.xml | strings -e l | grep -aq "banner_promo_wa" \
+            || unzip -p rebrand/APTunnel.apk res/layout/fragment_home.xml | strings | grep -aq "onChatWaAdmin" \
+            || unzip -p rebrand/APTunnel.apk res/layout/fragment_home.xml | strings -e l | grep -aq "onChatWaAdmin"; then
+            echo "::error::Kartu promosi masih ada di fragment_home (harus pindah ke halaman Promo WA)"
+            exit 1
+          fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/banner_promo_wa.png" \
+            && unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/bg_promo_card.xml"; then
+            echo "Aset halaman Promo WA (banner + kartu): OK"
+          else
+            echo "::error::Aset halaman Promo WA hilang (banner_promo_wa.png / bg_promo_card.xml)"
             exit 1
           fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
