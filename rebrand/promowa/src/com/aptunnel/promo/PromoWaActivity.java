@@ -79,7 +79,10 @@ public class PromoWaActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(16));
+        // atas 28dip (sebelumnya 16dip): header diturunkan sedikit lagi,
+        // senada dengan halaman Config Otomatis — permintaan pemilik
+        // 2026-12-25 (konsisten global antar halaman)
+        root.setPadding(dp(16), dp(28), dp(16), dp(16));
 
         // ==== header: logo APTunnel + judul dua warna (putih + hijau WA) ====
         LinearLayout headerRow = new LinearLayout(this);

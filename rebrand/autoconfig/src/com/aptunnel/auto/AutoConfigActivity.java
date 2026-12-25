@@ -167,7 +167,10 @@ public class AutoConfigActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.TRANSPARENT);
-        root.setPadding(dp(16), dp(16), dp(16), dp(16));
+        // atas 28dip (sebelumnya 16dip): header halaman diturunkan sedikit
+        // lagi supaya tidak mepet ikon status bar — permintaan pemilik
+        // 2026-12-25 ("bagian ini turunkan sedikit lagi")
+        root.setPadding(dp(16), dp(28), dp(16), dp(16));
 
         // ==== header modern: logo APTunnel | judul 2 warna | perisai ====
         LinearLayout headerRow = new LinearLayout(this);
