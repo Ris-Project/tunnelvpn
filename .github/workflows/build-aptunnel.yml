@@ -182,6 +182,28 @@ jobs:
             fi
           done
           echo "Ikon tema Config Otomatis (10): OK"
+          # sanity: nav bawah 3 tombol (Beranda | Config Gratis | Config) —
+          # item 'Config Gratis' tanpa id + ikon ic_nav_free + patch klik
+          # (string pool binary XML bisa UTF-8 atau UTF-16 → cek keduanya)
+          if unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings | grep -aq "Config Gratis" \
+            || unzip -p rebrand/APTunnel.apk res/menu/bottom_nav.xml | strings -e l | grep -aq "Config Gratis"; then
+            echo "Nav bawah: judul 'Config Gratis' ada"
+          else
+            echo "::error::Menu nav bawah tidak memuat judul 'Config Gratis'"
+            exit 1
+          fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/ic_nav_free.xml"; then
+            echo "Nav bawah: ikon ic_nav_free ada"
+          else
+            echo "::error::res/drawable/ic_nav_free.xml tidak ada di APK"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "onOpenAutoConfig"; then
+            echo "Patch klik nav Config Gratis (onOpenAutoConfig): OK"
+          else
+            echo "::error::Patch klik nav Config Gratis tidak ada di dex"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
             echo "::error::Masih ada referensi UpdateChecker di dex (sisa fitur lama)"
             exit 1

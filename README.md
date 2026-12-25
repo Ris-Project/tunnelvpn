@@ -185,7 +185,10 @@ artifact and publishes it to the rolling **`latest` GitHub Release**, so the
 newest APK can always be downloaded without logging in.
 
 ## Config Otomatis (v2 — config dari admin via Bot Telegram)
-- APK has a **Config Otomatis** screen (Beranda button + tappable banner):
+- APK has a **Config Otomatis** screen reachable via the 3rd bottom-nav tab
+  **"Config Gratis"** (Beranda | Config Gratis | Config — added 2026-12-25;
+  the old big "CONFIG OTOMATIS" button on Beranda was MOVED to this tab) and
+  the tappable Beranda banner:
   offline-first list bundled as `assets/configs_aptunnel.json` (from
   `configs/configs.json`), auto-refreshed online from the admin's
   **Cloudflare Worker** `.../config`, plus a manual **Perbarui** button.

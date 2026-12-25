@@ -1044,30 +1044,23 @@ else:
 PY
 #   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
 #      teks berjalan 'DILARANG KERAS' (di atas panel profil)
+# CATATAN v5: tombol besar 'CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)' TIDAK
+# DIBUAT lagi di Beranda — pemilik pindahkan ke BAR NAV BAWAH sebagai tab ke-3
+# 'Config Gratis' (langkah 5b). Banner beranda tetap bisa di-tap.
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import re, sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-if "btn_auto_config" in c:
-    print("   fragment_home: tombol Config Otomatis sudah ada, skip")
+if 'android:onClick="onOpenAutoConfig"' in c:
+    print("   fragment_home: banner sudah clickable, skip")
 else:
     m = re.search(r'<ImageView [^>]*banner_aptunnel[^>]*/>', c)
     assert m, "banner beranda tidak ditemukan di fragment_home.xml"
     banner = m.group(0)
-    if 'android:onClick="onOpenAutoConfig"' not in banner:
-        banner2 = banner.replace('/>', ' android:clickable="true" android:focusable="true" android:onClick="onOpenAutoConfig" />', 1)
-        c = c.replace(banner, banner2, 1)
-        print("   fragment_home: banner jadi clickable (buka Config Otomatis)")
-    m2 = re.search(r'<TextView [^>]*marqueeWarningText[^>]*/>', c)
-    assert m2, "teks berjalan marqueeWarningText tidak ditemukan di fragment_home.xml"
-    btn = ('\n        <Button android:id="@+id/btn_auto_config" android:background="@drawable/bg_btn_neon"'
-           ' app:backgroundTint="@null" android:textColor="#ffffffff" android:textStyle="bold"'
-           ' android:layout_width="fill_parent" android:layout_height="48.0dip"'
-           ' android:layout_marginTop="4.0dip" android:layout_marginBottom="12.0dip"'
-           ' android:onClick="onOpenAutoConfig" android:text="CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)" />')
-    c = c.replace(m2.group(0), m2.group(0) + btn, 1)
+    banner2 = banner.replace('/>', ' android:clickable="true" android:focusable="true" android:onClick="onOpenAutoConfig" />', 1)
+    c = c.replace(banner, banner2, 1)
     open(p, "w", encoding="utf-8").write(c)
-    print("   fragment_home: tombol 'Config Otomatis' disisipkan di bawah teks berjalan")
+    print("   fragment_home: banner jadi clickable (buka Config Otomatis)")
 PY
 #   5) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
 python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
@@ -1090,15 +1083,83 @@ else:
     open(p, "w", encoding="utf-8").write(c + meth)
     print("   MainActivity: metode onOpenAutoConfig ditambahkan")
 PY
+#   5b) NAV BAWAH 3 TOMBOL: Beranda | Config Gratis | Config (permintaan
+#       pemilik 2026-12-25 — tombol besar CONFIG OTOMATIS di Beranda pindah
+#       ke bar nav bawah sebagai tombol ke-3).
+#       - menu bottom_nav mendapat item ke-3 TANPA android:id (getItemId()
+#         = 0, unik vs nav_home/nav_config) + judul literal 'Config Gratis'
+#         + ikon vector petir baru ic_nav_free (ditint nav_item_tint);
+#       - klik di-dispatch lewat patch smali androidx/lifecycle/c0.smali
+#         (satu-satunya lokasi getItemId() nav_home/nav_config dibandingkan):
+#         id==0 -> MainActivity.onOpenAutoConfig, listener balik false supaya
+#         tab sebelumnya tetap terpilih saat balik dari layar Config Otomatis.
+python3 - "$WORK/src/res/menu/bottom_nav.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "ic_nav_free" in c:
+    print("   bottom_nav: item Config Gratis sudah ada, skip")
+else:
+    add = ('    <item android:icon="@drawable/ic_nav_free" '
+           'android:title="Config Gratis" />\n')
+    assert c.count("</menu>") == 1, "</menu> tidak unik di bottom_nav.xml"
+    c = c.replace("</menu>", add + "</menu>")
+    open(p, "w", encoding="utf-8").write(c)
+    print("   bottom_nav: item ke-3 'Config Gratis' ditambahkan (tanpa id)")
+PY
+cat > "$WORK/src/res/drawable/ic_nav_free.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector android:height="24.0dip" android:width="24.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <path android:fillColor="@color/ink" android:pathData="M11,21h-1l1,-7L7.5,14c-0.58,0 -0.57,-0.32 -0.38,-0.66 0.19,-0.34 0.05,-0.08 0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12,17.5 11,21 11,21z" />
+</vector>
+XML
+python3 - "$WORK/src/smali/androidx/lifecycle/c0.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "onOpenAutoConfig" in c:
+    print("   c0.smali: patch nav Config Gratis sudah ada, skip")
+else:
+    old = "\n    :cond_4\n    move p1, v0\n"
+    assert c.count(old) == 1, "anchor :cond_4 di c0.smali tidak unik (smali berubah?)"
+    new = ("\n    :cond_4\n"
+           "    const/4 v2, 0x0\n\n"
+           "    if-ne p2, v2, :cond_4b\n\n"
+           "    const/4 p2, 0x0\n\n"
+           "    invoke-virtual {p1, p2}, Lcom/oneftunnel/app/MainActivity;->onOpenAutoConfig(Landroid/view/View;)V\n\n"
+           "    move p1, v1\n\n"
+           "    goto :goto_1\n\n"
+           "    :cond_4b\n"
+           "    move p1, v0\n")
+    c = c.replace(old, new, 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   c0.smali: tab nav tanpa id (Config Gratis) -> onOpenAutoConfig")
+PY
 #   6) verifikasi injeksi Config Otomatis — build gagal kalau ada yang lepas
-grep -q "btn_auto_config" res/layout/fragment_home.xml \
-  || { echo "ERROR: tombol btn_auto_config tidak ada di fragment_home.xml" >&2; exit 1; }
+if grep -q "btn_auto_config" res/layout/fragment_home.xml; then
+  echo "ERROR: tombol besar btn_auto_config masih ada di fragment_home (sudah dipindah ke nav bawah)" >&2
+  exit 1
+fi
 grep -q "onOpenAutoConfig" res/layout/fragment_home.xml \
-  || { echo "ERROR: onClick banner/tombol Config Otomatis tidak ada" >&2; exit 1; }
+  || { echo "ERROR: onClick banner Config Otomatis tidak ada di fragment_home.xml" >&2; exit 1; }
 grep -q "onOpenAutoConfig" smali/com/oneftunnel/app/MainActivity.smali \
   || { echo "ERROR: metode onOpenAutoConfig tidak ada di MainActivity.smali" >&2; exit 1; }
 grep -q "AutoConfigActivity" AndroidManifest.xml \
   || { echo "ERROR: AutoConfigActivity tidak terdaftar di manifest" >&2; exit 1; }
+#   6b) verifikasi NAV BAWAH 3 TOMBOL (Beranda | Config Gratis | Config)
+NITEMS=$(grep -c "<item" res/menu/bottom_nav.xml || true)
+if [ "$NITEMS" != "3" ]; then
+  echo "ERROR: menu nav bawah harus 3 item (dapat: $NITEMS)" >&2
+  exit 1
+fi
+grep -q "ic_nav_free" res/menu/bottom_nav.xml \
+  || { echo "ERROR: item 'Config Gratis' (ic_nav_free) tidak ada di bottom_nav.xml" >&2; exit 1; }
+test -f "$WORK/src/res/drawable/ic_nav_free.xml" \
+  || { echo "ERROR: res/drawable/ic_nav_free.xml tidak ada" >&2; exit 1; }
+grep -q "onOpenAutoConfig" smali/androidx/lifecycle/c0.smali \
+  || { echo "ERROR: patch klik nav Config Gratis tidak ada di c0.smali" >&2; exit 1; }
+echo "   nav bawah 3 tombol: Beranda | Config Gratis | Config (terpasang)"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
 test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
   || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
@@ -1174,8 +1235,10 @@ cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
     <corners android:radius="23.0dip" />
 </shape>
 XML
-#  2) kartu promosi di fragment_home.xml: tepat di bawah tombol CONFIG OTOMATIS
-#     (banner image saja — teks promo disembunyikan, semua info sudah di banner)
+#  2) kartu promosi di fragment_home.xml: tepat di bawah teks berjalan
+#     'DILARANG KERAS' (posisi lama tombol CONFIG OTOMATIS — tombol sudah
+#     pindah ke bar nav bawah; banner image saja — teks promo disembunyikan,
+#     semua info sudah di banner)
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import re, sys
 p = sys.argv[1]
@@ -1183,8 +1246,8 @@ c = open(p).read()
 if "banner_promo_wa" in c:
     print("   fragment_home: kartu promosi sudah ada, skip")
 else:
-    m = re.search(r'<Button [^>]*btn_auto_config[^>]*/>', c)
-    assert m, "tombol btn_auto_config tidak ditemukan di fragment_home.xml"
+    m = re.search(r'<TextView [^>]*marqueeWarningText[^>]*/>', c)
+    assert m, "teks berjalan marqueeWarningText tidak ditemukan di fragment_home.xml"
     promo = (
         '\n\n'
         '        <!-- kartu promosi jasa WA Business admin (banner + nomor WA bisa disalin) -->\n'
