@@ -56,6 +56,14 @@ grep -aq "autoconfig_bg" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat tema autoconfig_bg (source lama?)" >&2
   exit 1
 }
+grep -aq "autoconfig_shield" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat ikon tema (autoconfig_shield) — source lama?" >&2
+  exit 1
+}
+grep -aq "autoconfig_logo" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat badge kartu (autoconfig_logo) — source lama?" >&2
+  exit 1
+}
 if grep -aq "UpdateChecker" "$OUT"; then
   echo "ERROR: dex hasil memuat UpdateChecker — auto-update harus TIDAK ada" >&2
   exit 1

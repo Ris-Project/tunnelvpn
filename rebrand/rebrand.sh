@@ -985,6 +985,16 @@ test -f "$ROOT/rebrand/icons/autoconfig_bg.png" \
   || { echo "ERROR: rebrand/icons/autoconfig_bg.png tidak ada (jalankan scripts/gen_bg.py)" >&2; exit 1; }
 cp "$ROOT/rebrand/icons/autoconfig_bg.png" "$WORK/src/res/drawable-nodpi/autoconfig_bg.png"
 echo "   res/drawable-nodpi/autoconfig_bg.png: $(wc -c < "$WORK/src/res/drawable-nodpi/autoconfig_bg.png") bytes (tema Config Otomatis)"
+#   1c) ikon-ikon tema Config Otomatis (hasil scripts/gen_icons.py): perisai
+#       header, garis diagonal, ikon segarkan, orang, petir, badge logo —
+#       dibaca AutoConfigActivity via getIdentifier (aman kalau tidak ada)
+for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
+           autoconfig_person autoconfig_bolt autoconfig_logo; do
+  test -f "$ROOT/rebrand/icons/$png.png" \
+    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_icons.py)" >&2; exit 1; }
+  cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
+done
+echo "   ikon tema Config Otomatis: 6 PNG terpasang (shield/stripes/refresh/person/bolt/logo)"
 #   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
 #      CI meng-compile otomatis setiap build; build lokal pakai
 #      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
@@ -1090,6 +1100,11 @@ grep -q "AutoConfigActivity" AndroidManifest.xml \
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
 test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
   || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
+for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
+           autoconfig_person autoconfig_bolt autoconfig_logo; do
+  test -f "$WORK/src/res/drawable-nodpi/$png.png" \
+    || { echo "ERROR: $png.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
+done
 echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
 
 echo "==> set versionCode (monoton naik antar build yang dipublish)"

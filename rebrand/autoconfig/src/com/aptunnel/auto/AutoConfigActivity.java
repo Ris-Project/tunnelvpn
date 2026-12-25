@@ -10,7 +10,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -101,7 +105,8 @@ public class AutoConfigActivity extends Activity {
     private static final int C_ACCENT = 0xFF2E6BFF;
     private static final int C_ACCENT_HI = 0xFF3E7BFF;
     private static final int C_ACCENT_LO = 0xFF1F4FD0;
-    private static final int C_BADGE = 0xFF1F7A3D;
+    private static final int C_BADGE = 0xFF2E6FFF;   // pill BARU biru (foto pemilik)
+    private static final int C_CYAN = 0xFF35CFF5;    // aksen cyan (judul/tanggal/petir, foto pemilik)
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -143,38 +148,85 @@ public class AutoConfigActivity extends Activity {
             }
         } catch (Throwable ignore) { /* tanpa gambar latar pun layar tetap jalan */ }
 
+        // dekorasi garis diagonal di pojok kanan atas (foto pemilik)
+        try {
+            int srid = getResources().getIdentifier("autoconfig_stripes", "drawable", getPackageName());
+            if (srid != 0) {
+                ImageView stripes = new ImageView(this);
+                stripes.setImageResource(srid);
+                FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                        dp(140), dp(56), Gravity.TOP | Gravity.END);
+                slp.topMargin = dp(14);
+                slp.rightMargin = dp(8);
+                rootF.addView(stripes, slp);
+            }
+        } catch (Throwable ignore) { }
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.TRANSPARENT);
         root.setPadding(dp(16), dp(16), dp(16), dp(16));
 
+        // ==== header foto pemilik: ikon perisai | garis pembatas | judul 2 warna ====
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView shieldIcon = iconView("autoconfig_shield", dp(46), dp(46));
+        if (shieldIcon != null) {
+            headerRow.addView(shieldIcon, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        }
+
+        View vdiv = new View(this);
+        GradientDrawable divBg = new GradientDrawable();
+        divBg.setColor(C_ACCENT_HI);
+        vdiv.setBackground(divBg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(2), dp(46));
+        dlp.leftMargin = dp(12);
+        dlp.rightMargin = dp(12);
+        headerRow.addView(vdiv, dlp);
+
+        LinearLayout headCol = new LinearLayout(this);
+        headCol.setOrientation(LinearLayout.VERTICAL);
+
         TextView title = new TextView(this);
-        title.setText("Config Otomatis");
-        title.setTextColor(C_TEXT);
+        SpannableString tt = new SpannableString("Config Otomatis");
+        tt.setSpan(new ForegroundColorSpan(C_TEXT), 0, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tt.setSpan(new ForegroundColorSpan(C_CYAN), 7, 15, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title.setText(tt);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         // glow neon di belakang judul, seperti gaya layar utama
         title.setShadowLayer(18f, 0f, 0f, C_ACCENT);
-        root.addView(title);
+        headCol.addView(title);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Daftar config resmi dari Admin APTunnel. Config bawaan langsung tampil tanpa internet. Tap \u201cPerbarui\u201d untuk cek config terbaru dari admin.");
         subtitle.setTextColor(C_DIM);
         subtitle.setTextSize(13f);
         subtitle.setPadding(0, dp(4), 0, dp(12));
-        root.addView(subtitle);
+        headCol.addView(subtitle);
+
+        headerRow.addView(headCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(headerRow);
 
         refreshButton = new Button(this);
         refreshButton.setText("Perbarui (cek config baru)");
         refreshButton.setTextColor(Color.WHITE);
         refreshButton.setTextSize(14f);
         refreshButton.setAllCaps(false);
-        // gradien neon biru (bukan warna rata)
+        // gradien neon biru kiri->kanan + ikon segarkan (foto pemilik)
         GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{C_ACCENT_HI, C_ACCENT_LO});
-        bg.setCornerRadius(dp(14));
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_ACCENT, 0xFF4C9AFF});
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), 0x669FC6FF);
         refreshButton.setBackground(bg);
+        refreshButton.setMinimumHeight(dp(50));
+        refreshButton.setCompoundDrawablePadding(dp(8));
+        int rrid = rid("autoconfig_refresh");
+        if (rrid != 0) refreshButton.setCompoundDrawablesWithIntrinsicBounds(rrid, 0, 0, 0);
         refreshButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -187,9 +239,30 @@ public class AutoConfigActivity extends Activity {
         updatedView = new TextView(this);
         updatedView.setTextColor(C_DIM);
         updatedView.setTextSize(12f);
-        updatedView.setPadding(0, dp(8), 0, 0);
-        updatedView.setGravity(Gravity.CENTER);
-        root.addView(updatedView);
+        updatedView.setGravity(Gravity.CENTER_VERTICAL);
+
+        // bar info "Sumber: ... | Diperbarui admin: ..." dalam pill rounded
+        // + ikon orang, tanggal cyan (foto pemilik)
+        LinearLayout infoPill = new LinearLayout(this);
+        infoPill.setOrientation(LinearLayout.HORIZONTAL);
+        infoPill.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable ipBg = new GradientDrawable();
+        ipBg.setColor(0xE60C1730);
+        ipBg.setCornerRadius(dp(20));
+        ipBg.setStroke(dp(1), C_PANEL_STROKE);
+        infoPill.setBackground(ipBg);
+        infoPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        ImageView person = iconView("autoconfig_person", dp(15), dp(15));
+        if (person != null) {
+            infoPill.addView(person, new LinearLayout.LayoutParams(dp(15), dp(15)));
+            updatedView.setPadding(dp(8), 0, 0, 0);
+        }
+        infoPill.addView(updatedView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.topMargin = dp(10);
+        root.addView(infoPill, ilp);
 
         progress = new ProgressBar(this);
         root.addView(progress, new LinearLayout.LayoutParams(
@@ -208,10 +281,24 @@ public class AutoConfigActivity extends Activity {
         statusView = new TextView(this);
         statusView.setTextColor(C_DIM);
         statusView.setTextSize(12f);
-        statusView.setPadding(0, dp(8), 0, 0);
         statusView.setGravity(Gravity.CENTER);
-        root.addView(statusView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // bar total di bawah dalam pill rounded (foto pemilik)
+        LinearLayout footPill = new LinearLayout(this);
+        footPill.setOrientation(LinearLayout.HORIZONTAL);
+        footPill.setGravity(Gravity.CENTER);
+        GradientDrawable fpBg = new GradientDrawable();
+        fpBg.setColor(0xE60C1730);
+        fpBg.setCornerRadius(dp(14));
+        fpBg.setStroke(dp(1), 0x3D3E7BFF);
+        footPill.setBackground(fpBg);
+        footPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        footPill.addView(statusView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.topMargin = dp(6);
+        root.addView(footPill, flp);
 
         // ==== isi layar di atas latar ====
         rootF.addView(root, new FrameLayout.LayoutParams(
@@ -232,6 +319,39 @@ public class AutoConfigActivity extends Activity {
     private int dp(int v) {
         float s = getResources().getDisplayMetrics().density;
         return Math.round(v * s);
+    }
+
+    /** ID resource drawable berdasarkan nama (aset tema dipasang rebrand.sh);
+     *  0 kalau tidak ada — layar tetap jalan tanpa ikon. */
+    private int rid(String name) {
+        try {
+            return getResources().getIdentifier(name, "drawable", getPackageName());
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private ImageView iconView(String name, int w, int h) {
+        int r = rid(name);
+        if (r == 0) return null;
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(r);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        return iv;
+    }
+
+    /** Teks bar info: tanggal "Diperbarui admin" cyan + bold seperti foto pemilik. */
+    private CharSequence updatedText(String sourceLabel, String updated) {
+        String base = "Sumber: " + sourceLabel
+                + (TextUtils.isEmpty(updated) ? "" : "  |  Diperbarui admin: " + updated);
+        if (TextUtils.isEmpty(updated)) return base;
+        SpannableString ss = new SpannableString(base);
+        int s = base.length() - updated.length();
+        ss.setSpan(new ForegroundColorSpan(C_CYAN), s, base.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ss.setSpan(new StyleSpan(Typeface.BOLD), s, base.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return ss;
     }
 
     // ---------- daftar bawaan / cache (tanpa internet) ----------
@@ -563,8 +683,7 @@ public class AutoConfigActivity extends Activity {
         SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
         Set<String> seen = p.getStringSet("seen", new HashSet<String>());
 
-        updatedView.setText("Sumber: " + sourceLabel
-                + (TextUtils.isEmpty(updated) ? "" : "  |  Diperbarui admin: " + updated));
+        updatedView.setText(updatedText(sourceLabel, updated));
 
         statusView.setTextColor(C_DIM);
         statusView.setText("");
@@ -603,7 +722,7 @@ public class AutoConfigActivity extends Activity {
                 } catch (Throwable t) { /* lanjut ke config berikutnya */ }
             }
             if (fresh > 0) {
-                statusView.setTextColor(0xFF7BD88F);
+                statusView.setTextColor(0xFFE8F1FF);
                 statusView.setText("Total: " + items.size() + " config ("
                         + fresh + " baru). Tap untuk memasang (butuh internet).");
             } else {
@@ -643,10 +762,18 @@ public class AutoConfigActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
 
+        // badge logo bulat A + orbit di kiri kartu (foto pemilik)
+        ImageView logo = iconView("autoconfig_logo", dp(40), dp(40));
+        if (logo != null) {
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(40), dp(40));
+            llp.rightMargin = dp(10);
+            head.addView(logo, llp);
+        }
+
         TextView name = new TextView(this);
         name.setText(it.name);
         name.setTextColor(C_TEXT);
-        name.setTextSize(15f);
+        name.setTextSize(16f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         // nama config admin (mis. "Confix XL", "ILFix", "Jabar") bisa panjang:
         // beri 2 baris sebelum dipotong
@@ -659,12 +786,13 @@ public class AutoConfigActivity extends Activity {
             TextView badge = new TextView(this);
             badge.setText("BARU");
             badge.setTextColor(Color.WHITE);
-            badge.setTextSize(10f);
+            badge.setTextSize(11f);
             badge.setTypeface(Typeface.DEFAULT_BOLD);
-            badge.setPadding(dp(8), dp(2), dp(8), dp(3));
+            badge.setPadding(dp(9), dp(2), dp(9), dp(3));
             GradientDrawable b = new GradientDrawable();
             b.setColor(C_BADGE);
-            b.setCornerRadius(dp(8));
+            b.setCornerRadius(dp(9));
+            b.setStroke(dp(1), 0x55BFD9FF);
             badge.setBackground(b);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -698,12 +826,18 @@ public class AutoConfigActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
+        boolean noLink = TextUtils.isEmpty(it.link);
         TextView open = new TextView(this);
-        open.setText(TextUtils.isEmpty(it.link)
+        open.setText(noLink
                 ? "Link config kosong — hubungi admin"
                 : "Tap untuk memasang config ini");
-        open.setTextColor(TextUtils.isEmpty(it.link) ? C_DIM : 0xFF8FB3FF);
+        open.setTextColor(noLink ? C_DIM : C_CYAN);
         open.setTextSize(12f);
+        int boltRid = noLink ? 0 : rid("autoconfig_bolt");
+        if (boltRid != 0) {
+            open.setCompoundDrawablesWithIntrinsicBounds(boltRid, 0, 0, 0);
+            open.setCompoundDrawablePadding(dp(6));
+        }
         open.setPadding(0, dp(6), 0, 0);
         row.addView(open, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
