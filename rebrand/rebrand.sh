@@ -213,6 +213,126 @@ else:
     print("   fragment_home: ImageView banner disisipkan di atas panel profil")
 PY
 
+echo "==> tombol 'Gabung Grup WA SniffConfig' di bawah 'Gabung Channel' (permintaan pemilik)"
+# 1) id baru waGroupButton (0x7f090333 = max id type=id + 1) di ids.xml + public.xml
+python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
+import sys
+ids_p, pub_p = sys.argv[1], sys.argv[2]
+c = open(ids_p).read()
+if 'name="waGroupButton"' in c:
+    print("   ids.xml: waGroupButton sudah ada, skip")
+else:
+    anchor = '<item type="id" name="telegramChannelButton" />'
+    assert anchor in c, "anchor telegramChannelButton tidak ada di ids.xml"
+    open(ids_p, "w").write(c.replace(
+        anchor,
+        anchor + '\n    <item type="id" name="waGroupButton" />', 1))
+p = open(pub_p).read()
+if 'name="waGroupButton"' in p:
+    print("   public.xml: waGroupButton sudah ada, skip")
+else:
+    assert 'id="0x7f090333"' not in p, "id 0x7f090333 sudah dipakai resource lain!"
+    anchor = '<public type="id" name="telegramChannelButton" id="0x7f090294" />'
+    assert anchor in p, "anchor telegramChannelButton tidak ada di public.xml"
+    open(pub_p, "w").write(p.replace(
+        anchor,
+        anchor + '\n    <public type="id" name="waGroupButton" id="0x7f090333" />', 1))
+print("   ids.xml + public.xml: waGroupButton = 0x7f090333")
+PY
+# 2) tombol baru di fragment_home.xml, tepat di bawah tombol Gabung Channel
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "waGroupButton" in c:
+    print("   fragment_home: tombol grup WA sudah ada, skip")
+else:
+    m = re.search(
+        r'<com\.google\.android\.material\.button\.MaterialButton [^>]*'
+        r'android:id="@id/telegramChannelButton"[^>]*>',
+        c)
+    assert m, "elemen tombol Gabung Channel tidak ditemukan di fragment_home.xml"
+    btn = ('\n                <com.google.android.material.button.MaterialButton android:textSize="13.0sp"'
+           ' android:id="@id/waGroupButton"'
+           ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
+           ' android:layout_marginTop="8.0dip"'
+           ' android:text="Gabung Grup WA SniffConfig" app:icon="@drawable/ic_link_action"'
+           ' app:iconSize="18.0dip" style="@style/Widget.OneFTunnel.Button.Secondary" />')
+    c = c.replace(m.group(0), m.group(0) + btn, 1)
+    open(p, "w").write(c)
+    print("   fragment_home: tombol 'Gabung Grup WA SniffConfig' ditambahkan")
+PY
+# 3) f4/a.smali: selector 0x6 -> URL grup WA; selector 0x5 (channel) tetap URL channel
+#    (blok default packed-switch memegang kasus channel; selector lain >=5 juga
+#    jatuh ke sini, jadi dibedakan lewat if-ne)
+python3 - "$WORK/src/smali/f4/a.smali" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3" in c:
+    print("   f4/a: URL grup WA sudah ada, skip")
+else:
+    pat = (r'sget-object v0, Lf4/j;->E0:Ll5/p;\s*\n\s*'
+           r'const-string v0, "https://whatsapp\.com/channel/0029Vb96X3y3gvWdvI5MmU3d"\s*\n\s*'
+           r'invoke-virtual \{v5, v0\}, Lf4/j;->P\(Ljava/lang/String;\)V')
+    new = ('    const/4 v6, 0x6\n\n'
+           '    if-ne v0, v6, :cond_apt_chnl\n\n'
+           '    const-string v0, "https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3?s=cl&p=a&iam=2"\n\n'
+           '    goto :goto_apt_open\n\n'
+           '    :cond_apt_chnl\n'
+           '    sget-object v0, Lf4/j;->E0:Ll5/p;\n\n'
+           '    const-string v0, "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"\n\n'
+           '    :goto_apt_open\n'
+           '    invoke-virtual {v5, v0}, Lf4/j;->P(Ljava/lang/String;)V')
+    c2, n = re.subn(pat, lambda _: new, c, count=1)
+    assert n == 1, "blok default f4/a (URL channel) tidak unik"
+    open(p, "w").write(c2)
+    print("   f4/a: selector 0x6 -> grup WA SniffConfig (0x5 tetap channel)")
+PY
+# 4) f4/j.smali: pasang listener tombol baru (findViewById root binding + selector 0x6)
+python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "0x7f090333" in c:
+    print("   f4/j: listener grup WA sudah dipasang, skip")
+else:
+    pat = (r'iget-object v0, v0, Lv3/f;->x:Lcom/google/android/material/button/MaterialButton;\s*\n\s*'
+           r'new-instance v2, Lf4/a;\s*\n\s*'
+           r'const/4 v3, 0x5\s*\n\s*'
+           r'invoke-direct \{v2, v1, v3\}, Lf4/a;-><init>\(Lf4/j;I\)V\s*\n\s*'
+           r'invoke-virtual \{v0, v2\}, Landroid/view/View;->setOnClickListener\(Landroid/view/View\$OnClickListener;\)V')
+    m = re.search(pat, c)
+    assert m, "blok attach tombol channel (field x) tidak ditemukan di f4/j.smali"
+    add = ('\n\n'
+           '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
+           '    move-result-object v0\n\n'
+           '    iget-object v0, v0, Lv3/f;->a:Landroidx/core/widget/NestedScrollView;\n\n'
+           '    const v3, 0x7f090333\n\n'
+           '    invoke-static {v0, v3}, Lh/a;->t(Landroid/view/View;I)Landroid/view/View;\n\n'
+           '    move-result-object v0\n\n'
+           '    check-cast v0, Lcom/google/android/material/button/MaterialButton;\n\n'
+           '    new-instance v2, Lf4/a;\n\n'
+           '    const/4 v3, 0x6\n\n'
+           '    invoke-direct {v2, v1, v3}, Lf4/a;-><init>(Lf4/j;I)V\n\n'
+           '    invoke-virtual {v0, v2}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V')
+    c = c.replace(m.group(0), m.group(0) + add, 1)
+    open(p, "w").write(c)
+    print("   f4/j: tombol grup WA (0x7f090333) -> listener selector 0x6")
+PY
+# verifikasi tombol grup WA: id, layout, listener smali, URL — build gagal kalau tidak lengkap
+grep -q 'name="waGroupButton" id="0x7f090333"' res/values/public.xml \
+  || { echo "ERROR: id waGroupButton tidak ada di public.xml" >&2; exit 1; }
+grep -q "waGroupButton" res/values/ids.xml \
+  || { echo "ERROR: item waGroupButton tidak ada di ids.xml" >&2; exit 1; }
+grep -q "Gabung Grup WA SniffConfig" res/layout/fragment_home.xml \
+  || { echo "ERROR: tombol 'Gabung Grup WA SniffConfig' tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3" smali/f4/a.smali \
+  || { echo "ERROR: URL grup WA tidak ada di smali/f4/a.smali" >&2; exit 1; }
+grep -q "0x7f090333" smali/f4/j.smali \
+  || { echo "ERROR: listener tombol grup WA (0x7f090333) tidak dipasang di f4/j.smali" >&2; exit 1; }
+echo "   tombol grup WA SniffConfig: terpasang"
+
 echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 # builder nama file ekspor (smali) + pesan gagal impor (values/values-in);
 # impor sendiri berbasis MIME (octet-stream) jadi file lama tetap bisa diimpor

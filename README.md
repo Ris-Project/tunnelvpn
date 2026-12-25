@@ -42,6 +42,13 @@ Two builds live in this repo:
      lines, app-info label) becomes the official WhatsApp channel
      "CHANNEL WA APPTUNNEL" (https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d)
      — `rebrand.sh` fails the build if any of these stop applying;
+   - a "Gabung Grup WA SniffConfig" button is added right below the existing
+     "Gabung Channel" button on Beranda (owner's request): new id
+     `waGroupButton` (`0x7f090333`, ids.xml + public.xml), a new MaterialButton
+     in `fragment_home.xml`, and the home click listener `f4/a` gains selector
+     `0x6` opening https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3 via the
+     fragment's `P(url)` helper (same graceful error handling as the channel
+     button; selector `0x5` keeps opening the channel);
   - the Beranda page gets a branded banner above the profile panel — the
     neon sci-fi frame version ("A" ring logo + shield, globe, italic
     "APTunnel", "Fast • Secure • Reliable" tagline), cropped from the
