@@ -1321,6 +1321,64 @@ test -f res/drawable-nodpi/banner_promo_wa.png \
   || { echo "ERROR: banner_promo_wa.png tidak masuk drawable-nodpi" >&2; exit 1; }
 echo "   kartu promosi WA Business: terpasang (banner + salin no + chat)"
 
+echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
+# Akar masalah: default ThemeMode di AppSettings = SYSTEM (ikuti sistem HP),
+# dan mapping SYSTEM -> MODE_NIGHT_FOLLOW_SYSTEM (-1). Di HP yang mode
+# sistemnya TERANG, aplikasi pun terbuka TERANG saat pertama kali diinstal.
+# Patch dua titik:
+#  1) AppSettings.smali — kedua konstruktor default (mask): SYSTEM -> DARK.
+#     Menutup: run pertama (belum ada data), key JSON hilang, dan reset
+#     settings — semua kini default ke GELAP.
+#  2) p3/w.smali method c(ThemeMode) — mapping SYSTEM: -1 (ikut sistem)
+#     -> 2 (MODE_NIGHT_YES), supaya theme=SYSTEM yang tersimpan di JSON
+#     versi lama pun langsung tampil gelap. Pilihan eksplisit user
+#     (LIGHT/DARK via tombol toggle) tetap dihormati.
+python3 - "$WORK/src" <<'PY'
+import glob, os, re, sys
+root = sys.argv[1]
+SYS = "Lcom/oneftunnel/app/data/model/ThemeMode;->SYSTEM:Lcom/oneftunnel/app/data/model/ThemeMode;"
+DARK = "Lcom/oneftunnel/app/data/model/ThemeMode;->DARK:Lcom/oneftunnel/app/data/model/ThemeMode;"
+
+#  1) default ThemeMode SYSTEM -> DARK (konstruktor mask p2 + v24, dan
+#     perbandingan default di encoder serializer v2)
+hits = sorted(glob.glob(os.path.join(root, "smali*",
+             "com/oneftunnel/app/data/model/AppSettings.smali")))
+assert len(hits) == 1, f"AppSettings.smali tidak unik: {hits}"
+p = hits[0]
+c = open(p, encoding="utf-8").read()
+for reg in ("p2", "v24", "v2"):
+    old = f"    sget-object {reg}, {SYS}"
+    assert c.count(old) == 1, f"default SYSTEM ({reg}) tidak unik di AppSettings"
+    c = c.replace(old, f"    sget-object {reg}, {DARK}", 1)
+open(p, "w", encoding="utf-8").write(c)
+print("   AppSettings: default theme SYSTEM -> DARK (2 konstruktor + encoder)")
+
+#  2) p3/w.c(ThemeMode): SYSTEM -> MODE_NIGHT_YES (2), bukan follow system (-1)
+hits = sorted(glob.glob(os.path.join(root, "smali*", "p3", "w.smali")))
+assert len(hits) == 1, f"p3/w.smali tidak unik: {hits}"
+p = hits[0]
+c = open(p, encoding="utf-8").read()
+m = re.search(r"\.method public static c\(Lcom/oneftunnel/app/data/model/ThemeMode;\)V.*?\.end method",
+              c, re.S)
+assert m, "method c(ThemeMode) tidak ditemukan di p3/w.smali"
+b = m.group(0)
+old = ":cond_2\n    move p0, v0\n\n    :goto_0"
+new = ":cond_2\n    move p0, v1\n\n    :goto_0"
+assert b.count(old) == 1, "blok mapping SYSTEM tidak unik di method c"
+c = c[:m.start()] + b.replace(old, new, 1) + c[m.end():]
+open(p, "w", encoding="utf-8").write(c)
+print("   p3/w: ThemeMode SYSTEM -> MODE_NIGHT_YES (gelap, bukan ikut sistem)")
+PY
+# verifikasi mode gelap default — build gagal kalau patch tidak lengkap
+if grep -rq "ThemeMode;->SYSTEM" smali*/com/oneftunnel/app/data/model/AppSettings.smali 2>/dev/null; then
+  echo "ERROR: masih ada default SYSTEM di AppSettings (patch dark mode kurang)" >&2; exit 1
+fi
+cnt=$(grep -h "ThemeMode;->DARK" smali*/com/oneftunnel/app/data/model/AppSettings.smali 2>/dev/null | wc -l)
+[ "$cnt" -ge 3 ] || { echo "ERROR: default DARK AppSettings tidak lengkap ($cnt/3)" >&2; exit 1; }
+grep -q "move p0, v1" smali*/p3/w.smali \
+  || { echo "ERROR: mapping SYSTEM->MODE_NIGHT_YES tidak ada di p3/w" >&2; exit 1; }
+echo "   mode gelap default saat pertama kali buka: terpasang"
+
 echo "==> set versionCode (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release

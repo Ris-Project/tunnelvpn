@@ -108,13 +108,26 @@ Two builds live in this repo:
     `ic_neon_bars`), and outlined buttons/chips restyled with cyan strokes.
     CI sanity-checks that all six new theme resources plus the banner
     (1225×477) ship inside the APK;
-   - **removed for good (owner's request)**: the "Config Otomatis" screen
-     (`AutoConfigActivity`, `configs/`, `classes3.dex`) and the in-app
-     auto-updater (`UpdateChecker`, `release-info` branch,
-     `REQUEST_INSTALL_PACKAGES`) are deleted from the repo, the build script
-     and CI — the APK now ships only `classes.dex` + `classes2.dex`, no
-     Config Otomatis button, no update checker, no install-packages
-     permission. CI sanity-checks that none of these ever reappear;
+   - **dark mode on first launch (owner's request)**: the app now opens in
+     DARK mode out of the box — no more light look on phones whose system
+     mode is light. The `AppSettings` default `ThemeMode` used to be
+     `SYSTEM` (`MODE_NIGHT_FOLLOW_SYSTEM`), so on a light-mode phone the
+     app opened in light mode. `rebrand.sh` now (1) flips the three
+     `SYSTEM` defaults in `AppSettings.smali` (both mask constructors plus
+     the serializer encoder comparison) to `DARK` — covering the very
+     first run (no stored settings yet), missing JSON keys, and settings
+     reset — and (2) remaps `ThemeMode.SYSTEM` to `MODE_NIGHT_YES` in the
+     theme applier (`p3/w.c`) so settings saved by older builds with
+     `theme=SYSTEM` also open dark. Explicit user picks (LIGHT/DARK via
+     the header toggle button) keep working exactly as before. CI fails
+     the build if either patch stops applying;
+   - **removed for good (owner's request)**: the in-app auto-updater
+     (`UpdateChecker`, `release-info` branch,
+     `REQUEST_INSTALL_PACKAGES`) is deleted from the build — no update
+     checker, no install-packages permission (the APK ships
+     `classes.dex` + `classes2.dex` + the Config Otomatis `classes3.dex`,
+     see the section below). CI sanity-checks that UpdateChecker never
+     reappears;
    - `versionCode` is unique and monotonically increasing per build (CI:
      `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
      so every new release installs cleanly over the previous one — never a
