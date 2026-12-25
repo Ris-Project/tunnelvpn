@@ -333,6 +333,116 @@ grep -q "0x7f090333" smali/f4/j.smali \
   || { echo "ERROR: listener tombol grup WA (0x7f090333) tidak dipasang di f4/j.smali" >&2; exit 1; }
 echo "   tombol grup WA SniffConfig: terpasang"
 
+echo "==> teks berjalan pelangi 'DILARANG KERAS' di bawah banner (permintaan pemilik)"
+# 1) id baru marqueeWarningText (0x7f090334) di ids.xml + public.xml
+python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
+import sys
+ids_p, pub_p = sys.argv[1], sys.argv[2]
+c = open(ids_p).read()
+if 'name="marqueeWarningText"' in c:
+    print("   ids.xml: marqueeWarningText sudah ada, skip")
+else:
+    anchor = '<item type="id" name="waGroupButton" />'
+    assert anchor in c, "anchor waGroupButton tidak ada di ids.xml"
+    open(ids_p, "w").write(c.replace(
+        anchor,
+        anchor + '\n    <item type="id" name="marqueeWarningText" />', 1))
+p = open(pub_p).read()
+if 'name="marqueeWarningText"' in p:
+    print("   public.xml: marqueeWarningText sudah ada, skip")
+else:
+    assert 'id="0x7f090334"' not in p, "id 0x7f090334 sudah dipakai resource lain!"
+    anchor = '<public type="id" name="waGroupButton" id="0x7f090333" />'
+    assert anchor in p, "anchor waGroupButton tidak ada di public.xml"
+    open(pub_p, "w").write(p.replace(
+        anchor,
+        anchor + '\n    <public type="id" name="marqueeWarningText" id="0x7f090334" />', 1))
+print("   ids.xml + public.xml: marqueeWarningText = 0x7f090334")
+PY
+# 2) TextView berjalan di fragment_home.xml, tepat di bawah banner / di atas panel profil
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "marqueeWarningText" in c:
+    print("   fragment_home: teks berjalan sudah ada, skip")
+else:
+    m = re.search(r'<ImageView [^>]*banner_aptunnel[^>]*/>', c)
+    assert m, "banner tidak ditemukan di fragment_home.xml"
+    tv = ('\n        <TextView android:textSize="13.0sp" android:textStyle="bold"'
+          ' android:id="@id/marqueeWarningText"'
+          ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
+          ' android:layout_marginBottom="10.0dip"'
+          ' android:singleLine="true" android:ellipsize="marquee"'
+          ' android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true"'
+          ' android:gravity="center"'
+          ' android:text="DILARANG KERAS: Menjual / memperdagangkan config dan akun tanpa izin pemilik. Gunakan dengan bijak, resiko ditanggung sendiri!" />')
+    c = c.replace(m.group(0), m.group(0) + tv, 1)
+    open(p, "w").write(c)
+    print("   fragment_home: TextView berjalan ditambahkan di bawah banner")
+PY
+# 3) f4/j.smali: isi teks pelangi (Html.fromHtml) + setSelected(true) agar marquee benar jalan
+python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "0x7f090334" in c:
+    print("   f4/j: teks pelangi sudah dipasang, skip")
+else:
+    pat = (r'const v3, 0x7f090333\s*\n\s*'
+           r'invoke-static \{v0, v3\}, Lh/a;->t\(Landroid/view/View;I\)Landroid/view/View;\s*\n\s*'
+           r'move-result-object v0\s*\n\s*'
+           r'check-cast v0, Lcom/google/android/material/button/MaterialButton;\s*\n\s*'
+           r'new-instance v2, Lf4/a;\s*\n\s*'
+           r'const/4 v3, 0x6\s*\n\s*'
+           r'invoke-direct \{v2, v1, v3\}, Lf4/a;-><init>\(Lf4/j;I\)V\s*\n\s*'
+           r'invoke-virtual \{v0, v2\}, Landroid/view/View;->setOnClickListener\(Landroid/view/View\$OnClickListener;\)V')
+    m = re.search(pat, c)
+    assert m, "blok tombol grup WA tidak ditemukan di f4/j.smali"
+    html = ("<font color='#ff3355'>DILARANG KERAS:</font> "
+            "<font color='#ff9900'>Menjual / memperdagangkan</font> "
+            "<font color='#ffee00'>config</font> "
+            "<font color='#33ff66'>dan akun</font> "
+            "<font color='#00ddff'>tanpa izin pemilik.</font> "
+            "<font color='#6699ff'>Gunakan dengan bijak,</font> "
+            "<font color='#cc66ff'>resiko ditanggung sendiri!</font>")
+    add = ('\n\n'
+           '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
+           '    move-result-object v0\n\n'
+           '    iget-object v0, v0, Lv3/f;->a:Landroidx/core/widget/NestedScrollView;\n\n'
+           '    const v3, 0x7f090334\n\n'
+           '    invoke-static {v0, v3}, Lh/a;->t(Landroid/view/View;I)Landroid/view/View;\n\n'
+           '    move-result-object v0\n\n'
+           '    check-cast v0, Landroid/widget/TextView;\n\n'
+           f'    const-string v3, "{html}"\n\n'
+           '    invoke-static {v3}, Landroid/text/Html;->fromHtml(Ljava/lang/String;)Landroid/text/Spanned;\n\n'
+           '    move-result-object v3\n\n'
+           '    invoke-virtual {v0, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V\n\n'
+           '    sget-object v3, Landroid/text/TextUtils$TruncateAt;->MARQUEE:Landroid/text/TextUtils$TruncateAt;\n\n'
+           '    invoke-virtual {v0, v3}, Landroid/widget/TextView;->setEllipsize(Landroid/text/TextUtils$TruncateAt;)V\n\n'
+           '    const/4 v3, 0x1\n\n'
+           '    invoke-virtual {v0, v3}, Landroid/widget/TextView;->setSelected(Z)V')
+    c = c.replace(m.group(0), m.group(0) + add, 1)
+    open(p, "w").write(c)
+    print("   f4/j: teks pelangi berjalan (Html.fromHtml + setSelected)")
+PY
+# verifikasi teks berjalan pelangi
+grep -q 'name="marqueeWarningText" id="0x7f090334"' res/values/public.xml \
+  || { echo "ERROR: id marqueeWarningText tidak ada di public.xml" >&2; exit 1; }
+grep -q "marqueeWarningText" res/values/ids.xml \
+  || { echo "ERROR: item marqueeWarningText tidak ada di ids.xml" >&2; exit 1; }
+grep -q "marqueeWarningText" res/layout/fragment_home.xml \
+  || { echo "ERROR: TextView berjalan tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "0x7f090334" smali/f4/j.smali \
+  || { echo "ERROR: hook teks berjalan (0x7f090334) tidak dipasang di f4/j.smali" >&2; exit 1; }
+grep -q "Html;->fromHtml" smali/f4/j.smali \
+  || { echo "ERROR: Html.fromHtml tidak ada di f4/j.smali" >&2; exit 1; }
+grep -q "setEllipsize(Landroid/text/TextUtils\$TruncateAt;)V" smali/f4/j.smali \
+  || { echo "ERROR: setEllipsize(MARQUEE) tidak ada di f4/j.smali" >&2; exit 1; }
+grep -q "setSelected(Z)V" smali/f4/j.smali \
+  || { echo "ERROR: setSelected tidak ada di f4/j.smali" >&2; exit 1; }
+echo "   teks pelangi berjalan 'DILARANG KERAS': terpasang"
+
 echo "==> ganti ekstensi file config: .1ftnl -> .aptnl"
 # builder nama file ekspor (smali) + pesan gagal impor (values/values-in);
 # impor sendiri berbasis MIME (octet-stream) jadi file lama tetap bisa diimpor

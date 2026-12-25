@@ -49,6 +49,15 @@ Two builds live in this repo:
      `0x6` opening https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3 via the
      fragment's `P(url)` helper (same graceful error handling as the channel
      button; selector `0x5` keeps opening the channel);
+   - a scrolling rainbow warning line ("DILARANG KERAS: Menjual /
+     memperdagangkan config dan akun tanpa izin pemilik…") sits between the
+     banner and the profile panel on Beranda (owner's request): a marquee
+     TextView (new id `marqueeWarningText`, `0x7f090334`) is inserted below
+     the banner in `fragment_home.xml`, and the home fragment hook
+     (`f4/j`) sets the rainbow HTML via `Html.fromHtml` (7 font colors),
+     forces `setEllipsize(MARQUEE)` at runtime (aapt drops the XML
+     `ellipsize` attribute during build) and `setSelected(true)` so the
+     text actually scrolls forever;
   - the Beranda page gets a branded banner above the profile panel — the
     neon sci-fi frame version ("A" ring logo + shield, globe, italic
     "APTunnel", "Fast • Secure • Reliable" tagline), cropped from the
