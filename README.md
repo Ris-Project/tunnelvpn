@@ -1,5 +1,27 @@
 # APTunnel — rebrand & reconstruction of 1FTunnel v0.7.26
 
+## 🚀 OPEN JASA WA BUSINESS
+
+![Promo Jasa WA Business](rebrand/icons/banner_promo_wa.png)
+
+🔍 Nyari Siaran Bisnis
+⚡ MetaOne Max Kredit 5.000
+🤖 AI AGENT
+
+| 💰 Rate Jasa | 🛠️ Kerjain Sendiri |
+| :---: | :---: |
+| **Rp500.000** | **Rp650.000** |
+
+📩 Minat?
+✅ Langsung hubungi admin
+💬 Via WhatsApp! **[085888801241](https://wa.me/6285888801241)** — tap untuk chat langsung
+
+Nomor juga bisa disalin langsung di dalam aplikasi APTunnel: kartu promo di
+**Beranda** → tombol **📋 SALIN NO WA** (tombol **💬 CHAT ADMIN** membuka chat
+WhatsApp admin).
+
+---
+
 Two builds live in this repo:
 
 1. **APTunnel (rebranded original APK)** — `rebrand/` + workflow

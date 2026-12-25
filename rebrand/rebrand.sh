@@ -1107,6 +1107,220 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
 done
 echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
 
+echo "==> kartu promosi 'OPEN JASA WA BUSINESS' di Beranda (permintaan pemilik)"
+# Kartu promosi jasa WA Business/AI Agent admin, senada tema neon aplikasi:
+# banner PNG + teks promo lengkap (dengan emoji) + dua tombol:
+#   - SALIN NO WA  -> ClipboardManager (nomor 085888801241 bisa disalin)
+#   - CHAT ADMIN   -> buka https://wa.me/6285888801241
+# Pola klik = android:onClick pada Activity host (MainActivity), sama seperti
+# tombol CONFIG OTOMATIS di atas — tanpa perlu menyentuh listener smali f4/a.
+test -f "$ROOT/rebrand/icons/banner_promo_wa.png" \
+  || { echo "ERROR: rebrand/icons/banner_promo_wa.png tidak ada (jalankan scripts/gen_promo_banner.py)" >&2; exit 1; }
+cp "$ROOT/rebrand/icons/banner_promo_wa.png" "$WORK/src/res/drawable-nodpi/banner_promo_wa.png"
+#  1) drawable kartu + tombol promosi (hijau WA + outline biru, senada tema)
+cat > "$WORK/src/res/drawable/bg_promo_card.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="22.0dip" />
+            <solid android:color="#1422d97a" />
+            <stroke android:width="5.0dip" android:color="#2637d97a" />
+        </shape>
+    </item>
+    <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="18.0dip" />
+            <gradient android:angle="270.0" android:startColor="#ff0d1a2e" android:endColor="#ff0b1f14" />
+            <stroke android:width="1.5dip" android:color="#ff37d97a" />
+            <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_btn_wa_green.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="23.0dip" />
+            <solid android:color="#3319d75e" />
+            <stroke android:width="4.0dip" android:color="#2647ff9d" />
+        </shape>
+    </item>
+    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="21.0dip" />
+            <gradient android:angle="0.0" android:endColor="#ff0f9e46" android:startColor="#ff19d75e" />
+            <stroke android:width="1.0dip" android:color="#ff5cff9d" />
+        </shape>
+    </item>
+</layer-list>
+XML
+cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#ff0c1730" />
+    <stroke android:width="1.5dip" android:color="#ff3e7bff" />
+    <corners android:radius="23.0dip" />
+</shape>
+XML
+#  2) kartu promosi di fragment_home.xml: tepat di bawah tombol CONFIG OTOMATIS
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p).read()
+if "banner_promo_wa" in c:
+    print("   fragment_home: kartu promosi sudah ada, skip")
+else:
+    m = re.search(r'<Button [^>]*btn_auto_config[^>]*/>', c)
+    assert m, "tombol btn_auto_config tidak ditemukan di fragment_home.xml"
+    promo = (
+        '\n\n'
+        '        <!-- kartu promosi jasa WA Business admin (banner + nomor WA bisa disalin) -->\n'
+        '        <LinearLayout android:orientation="vertical" android:id="@+id/promo_wa_card"\n'
+        '            android:background="@drawable/bg_promo_card"\n'
+        '            android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
+        '            android:layout_marginTop="6.0dip" android:layout_marginBottom="12.0dip">\n'
+        '            <ImageView android:layout_width="fill_parent" android:layout_height="150.0dip"\n'
+        '                android:background="@drawable/banner_promo_wa"\n'
+        '                android:contentDescription="Promo Jasa WA Business"\n'
+        '                android:clickable="true" android:focusable="true" android:onClick="onChatWaAdmin" />\n'
+        '            <TextView android:textSize="13.0sp" android:textColor="#ffd9e7ff"\n'
+        '                android:gravity="center" android:lineSpacingExtra="6.0dip"\n'
+        '                android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
+        '                android:layout_marginTop="12.0dip"\n'
+        '                android:text="\U0001F680 OPEN JASA WA BUSINESS&#10;\U0001F50D Nyari Siaran Bisnis&#10;\u26A1 MetaOne Max Kredit 5.000&#10;\U0001F916 AI AGENT&#10;\U0001F4B0 Rate Jasa: Rp500.000&#10;\U0001F6E0\uFE0F Kerjain Sendiri: Rp650.000&#10;\U0001F4E9 Minat?&#10;\u2705 Langsung hubungi admin&#10;\U0001F4AC Via WhatsApp! 085888801241" />\n'
+        '            <LinearLayout android:orientation="horizontal"\n'
+        '                android:layout_width="fill_parent" android:layout_height="wrap_content"\n'
+        '                android:layout_marginTop="12.0dip">\n'
+        '                <Button android:id="@+id/btn_copy_wa" android:background="@drawable/bg_btn_wa_green"\n'
+        '                    app:backgroundTint="@null" android:textColor="#ffffffff" android:textStyle="bold"\n'
+        '                    android:textSize="13.0sp" android:layout_width="0.0dip" android:layout_height="46.0dip"\n'
+        '                    android:layout_weight="1.0" android:layout_marginEnd="5.0dip"\n'
+        '                    android:onClick="onCopyWaAdmin" android:text="\U0001F4CB SALIN NO WA" />\n'
+        '                <Button android:id="@+id/btn_chat_wa" android:background="@drawable/bg_btn_wa_outline"\n'
+        '                    app:backgroundTint="@null" android:textColor="#ff8deeff" android:textStyle="bold"\n'
+        '                    android:textSize="13.0sp" android:layout_width="0.0dip" android:layout_height="46.0dip"\n'
+        '                    android:layout_weight="1.0" android:layout_marginStart="5.0dip"\n'
+        '                    android:onClick="onChatWaAdmin" android:text="\U0001F4AC CHAT ADMIN" />\n'
+        '            </LinearLayout>\n'
+        '        </LinearLayout>')
+    c = c.replace(m.group(0), m.group(0) + promo, 1)
+    open(p, "w").write(c)
+    print("   fragment_home: kartu promosi WA Business (banner + 2 tombol) ditambahkan")
+PY
+#  3) MainActivity.smali: metode onCopyWaAdmin (salin nomor ke clipboard) +
+#     onChatWaAdmin (buka https://wa.me/6285888801241) — dipanggil android:onClick
+python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "onCopyWaAdmin" in c:
+    print("   MainActivity: metode promosi sudah ada, skip")
+else:
+    meth = (
+        "\n\n"
+        ".method public onCopyWaAdmin(Landroid/view/View;)V\n"
+        "    .locals 4\n"
+        "\n"
+        "    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;\n"
+        "    move-result-object v0\n"
+        "    if-eqz v0, :goto_wa_c_end\n"
+        "\n"
+        "    const-string v1, \"clipboard\"\n"
+        "    invoke-virtual {v0, v1}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;\n"
+        "    move-result-object v1\n"
+        "    check-cast v1, Landroid/content/ClipboardManager;\n"
+        "    if-eqz v1, :goto_wa_c_end\n"
+        "\n"
+        "    :try_start_wa_c\n"
+        "    const-string v2, \"no_wa_admin\"\n"
+        "    const-string v3, \"085888801241\"\n"
+        "    invoke-static {v2, v3}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;\n"
+        "    move-result-object v2\n"
+        "    invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V\n"
+        "    const-string v1, \"No WA admin disalin: 085888801241\"\n"
+        "    const/4 v2, 0x0\n"
+        "    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
+        "    move-result-object v1\n"
+        "    invoke-virtual {v1}, Landroid/widget/Toast;->show()V\n"
+        "    :try_end_wa_c\n"
+        "    .catch Ljava/lang/Throwable; {:try_start_wa_c .. :try_end_wa_c} :catch_wa_c\n"
+        "    goto/16 :goto_wa_c_end\n"
+        "\n"
+        "    :catch_wa_c\n"
+        "    move-exception v2\n"
+        "    const-string v1, \"Salin manual: 085888801241\"\n"
+        "    const/4 v2, 0x1\n"
+        "    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
+        "    move-result-object v1\n"
+        "    invoke-virtual {v1}, Landroid/widget/Toast;->show()V\n"
+        "\n"
+        "    :goto_wa_c_end\n"
+        "    return-void\n"
+        ".end method\n"
+        "\n"
+        ".method public onChatWaAdmin(Landroid/view/View;)V\n"
+        "    .locals 4\n"
+        "\n"
+        "    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;\n"
+        "    move-result-object v0\n"
+        "    if-eqz v0, :goto_wa_o_end\n"
+        "\n"
+        "    :try_start_wa_o\n"
+        "    new-instance v1, Landroid/content/Intent;\n"
+        "    const-string v2, \"android.intent.action.VIEW\"\n"
+        "    invoke-direct {v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V\n"
+        "    const-string v2, \"https://wa.me/6285888801241\"\n"
+        "    invoke-static {v2}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;\n"
+        "    move-result-object v2\n"
+        "    invoke-virtual {v1, v2}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;\n"
+        "    invoke-virtual {v0, v1}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n"
+        "    :try_end_wa_o\n"
+        "    .catch Ljava/lang/Throwable; {:try_start_wa_o .. :try_end_wa_o} :catch_wa_o\n"
+        "    goto/16 :goto_wa_o_end\n"
+        "\n"
+        "    :catch_wa_o\n"
+        "    move-exception v1\n"
+        "    const-string v2, \"Gagal membuka WhatsApp. Hubungi admin: 085888801241\"\n"
+        "    const/4 v3, 0x1\n"
+        "    invoke-static {v0, v2, v3}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;\n"
+        "    move-result-object v2\n"
+        "    invoke-virtual {v2}, Landroid/widget/Toast;->show()V\n"
+        "\n"
+        "    :goto_wa_o_end\n"
+        "    return-void\n"
+        ".end method\n")
+    if not c.endswith("\n"):
+        c += "\n"
+    open(p, "w", encoding="utf-8").write(c + meth)
+    print("   MainActivity: onCopyWaAdmin (salin nomor) + onChatWaAdmin (wa.me) ditambahkan")
+PY
+#  4) verifikasi kartu promosi — build gagal kalau ada yang lepas
+grep -q "banner_promo_wa" res/layout/fragment_home.xml \
+  || { echo "ERROR: banner promosi tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "bg_promo_card" res/layout/fragment_home.xml \
+  || { echo "ERROR: kartu promosi tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "onCopyWaAdmin" res/layout/fragment_home.xml \
+  || { echo "ERROR: tombol SALIN NO WA tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "085888801241" res/layout/fragment_home.xml \
+  || { echo "ERROR: nomor WA admin tidak ada di fragment_home.xml" >&2; exit 1; }
+grep -q "onCopyWaAdmin" smali/com/oneftunnel/app/MainActivity.smali \
+  || { echo "ERROR: metode onCopyWaAdmin tidak ada di MainActivity.smali" >&2; exit 1; }
+grep -q "wa.me/6285888801241" smali/com/oneftunnel/app/MainActivity.smali \
+  || { echo "ERROR: metode onChatWaAdmin (wa.me) tidak ada di MainActivity.smali" >&2; exit 1; }
+test -f res/drawable/bg_promo_card.xml \
+  && test -f res/drawable/bg_btn_wa_green.xml \
+  && test -f res/drawable/bg_btn_wa_outline.xml \
+  || { echo "ERROR: drawable promosi hilang" >&2; exit 1; }
+test -f res/drawable-nodpi/banner_promo_wa.png \
+  || { echo "ERROR: banner_promo_wa.png tidak masuk drawable-nodpi" >&2; exit 1; }
+echo "   kartu promosi WA Business: terpasang (banner + salin no + chat)"
+
 echo "==> set versionCode (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release
