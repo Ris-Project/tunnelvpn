@@ -1204,10 +1204,14 @@ echo "==> greeting TAHUN BARU + petasan bersuara (permintaan pemilik 2026-12-28)
 # Saklar ON/OFF dikelola admin lewat Bot Telegram (/petasan_on, /petasan_off,
 # /petasan) -> endpoint Worker /greeting -> dibaca NewYearGreeting saat buka.
 test -f "$ROOT/rebrand/assets/petasan.ogg" \
-  || { echo "ERROR: rebrand/assets/petasan.ogg tidak ada (jalankan scripts/gen_petasan_sound.py)" >&2; exit 1; }
+  || { echo "ERROR: rebrand/assets/petasan.ogg tidak ada (jalankan scripts/gen_fireworks_sound.py)" >&2; exit 1; }
+test -f "$ROOT/rebrand/assets/lagu.ogg" \
+  || { echo "ERROR: rebrand/assets/lagu.ogg tidak ada (jalankan scripts/gen_lagu_tahunbaru.py)" >&2; exit 1; }
 mkdir -p "$WORK/src/assets"
 cp "$ROOT/rebrand/assets/petasan.ogg" "$WORK/src/assets/petasan.ogg"
-echo "   assets/petasan.ogg: $(wc -c < "$WORK/src/assets/petasan.ogg") bytes (suara petasan)"
+cp "$ROOT/rebrand/assets/lagu.ogg" "$WORK/src/assets/lagu.ogg"
+echo "   assets/petasan.ogg: $(wc -c < "$WORK/src/assets/petasan.ogg") bytes (suara kembang api)"
+echo "   assets/lagu.ogg: $(wc -c < "$WORK/src/assets/lagu.ogg") bytes (lagu tahun baru 1 menit)"
 if ! grep -aq "NewYearGreeting" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat NewYearGreeting — compile ulang." >&2
   exit 1

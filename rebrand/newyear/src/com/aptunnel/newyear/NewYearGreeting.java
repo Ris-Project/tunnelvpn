@@ -44,11 +44,11 @@ import java.util.Random;
  *    Admin mengatur lewat Bot Telegram: /petasan_on, /petasan_off,
  *    /petasan (lihat status). Hasil terakhir di-cache (kalau offline,
  *    pakai nilai cache; default ON kalau belum pernah cek).
- *  - Kalau ON: overlay penuh di atas Beranda — kembang api & petasan
- *    dianimasikan (digambar kode, tanpa resource), teks "Selamat Menuju
- *    Tahun Baru <tahun>!", dan SUARA PETASAN (assets/petasan.ogg, hasil
- *    sintesis scripts/gen_petasan_sound.py).
- *  - Auto tutup ~8 detik, atau ketuk untuk menutup.
+ *  - Kalau ON: overlay penuh di atas Beranda — kembang api dianimasikan
+ *    (digambar kode), teks "Selamat Menuju Tahun Baru <tahun>!", LAGU
+ *    TAHUN BARU 1 MENIT (assets/lagu.ogg, gen_lagu_tahunbaru.py) + SUARA
+ *    KEMBANG API (assets/petasan.ogg, gen_fireworks_sound.py).
+ *  - Auto tutup 60 detik (selesai lagu), atau KETUK untuk LEWATI.
  */
 public final class NewYearGreeting {
 
@@ -56,12 +56,13 @@ public final class NewYearGreeting {
     private static final String GREETING_URL =
             "https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/greeting?t=";
     private static final String PREFS = "aptunnel_newyear";
-    private static final long SHOW_MS = 8000L;   // durasi overlay
+    private static final long SHOW_MS = 60000L;  // durasi overlay = lagu 1 menit
     private static final long START_DELAY_MS = 2200L; // tunggu Beranda siap
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean sShownThisProcess = false; // sekali per buka app
-    private static MediaPlayer sPlayer;
+    private static MediaPlayer sPlayerSong;
+    private static MediaPlayer sPlayerFx;
 
     private NewYearGreeting() { }
 
@@ -209,7 +210,7 @@ public final class NewYearGreeting {
             col.addView(t3, t3lp);
 
             TextView hint = new TextView(act);
-            hint.setText("Ketuk untuk menutup");
+            hint.setText("Ketuk untuk lewati \u25B6");
             hint.setTextColor(0xFF93C9A4);
             hint.setTextSize(11f);
             hint.setGravity(Gravity.CENTER);
@@ -233,8 +234,8 @@ public final class NewYearGreeting {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // suara petasan (assets/petasan.ogg)
-            playSound(act);
+            // lagu tahun baru 1 menit + suara kembang api (assets/)
+            playAudio(act);
 
             // auto tutup
             MAIN.postDelayed(new Runnable() {
@@ -246,26 +247,27 @@ public final class NewYearGreeting {
         } catch (Throwable ignore) { /* greeting opsional — jangan crash */ }
     }
 
-    private static void playSound(final Activity act) {
+    private static void playAudio(final Activity act) {
+        sPlayerSong = openPlayer(act, "lagu.ogg", 1.0f);     // lagu 1 menit
+        sPlayerFx = openPlayer(act, "petasan.ogg", 0.6f);    // kembang api
+    }
+
+    private static MediaPlayer openPlayer(final Activity act, String asset,
+            float vol) {
         try {
-            MediaPlayer old = sPlayer;
-            if (old != null) {
-                try { old.release(); } catch (Throwable ignore) { }
-                sPlayer = null;
-            }
             android.content.res.AssetFileDescriptor afd = act.getAssets()
-                    .openFd("petasan.ogg");
+                    .openFd(asset);
             MediaPlayer mp = new MediaPlayer();
             mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(),
                     afd.getLength());
             afd.close();
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            mp.setVolume(1.0f, 1.0f);
+            mp.setVolume(vol, vol);
             mp.prepare();
             mp.start();
-            sPlayer = mp;
-        } catch (Throwable ignore) {
-            // tanpa suara pun greeting tetap tampil
+            return mp;
+        } catch (Throwable t) {
+            return null; // tanpa suara pun greeting tetap tampil
         }
     }
 
@@ -277,9 +279,11 @@ public final class NewYearGreeting {
                     ViewGroup p = (ViewGroup) overlay.getParent();
                     if (p != null) p.removeView(overlay);
                 } catch (Throwable ignore) { }
-                MediaPlayer mp = sPlayer;
-                sPlayer = null;
-                if (mp != null) {
+                MediaPlayer[] all = { sPlayerSong, sPlayerFx };
+                sPlayerSong = null;
+                sPlayerFx = null;
+                for (MediaPlayer mp : all) {
+                    if (mp == null) continue;
                     try {
                         mp.stop();
                         mp.release();
