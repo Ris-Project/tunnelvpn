@@ -333,6 +333,37 @@ grep -q "0x7f090333" smali/f4/j.smali \
   || { echo "ERROR: listener tombol grup WA (0x7f090333) tidak dipasang di f4/j.smali" >&2; exit 1; }
 echo "   tombol grup WA SniffConfig: terpasang"
 
+echo "==> sembunyikan tombol 'Gabung Channel' di Beranda (permintaan pemilik 2026-12-28)"
+# Tombol telegramChannelButton ('Gabung Channel' / 'Join Channel') pada panel
+# profil Beranda disembunyikan TOTAL: ukuran 0dip + visibility gone — view
+# tetap ADA di layout supaya view binding & listener smali (f4/j selector 0x5)
+# tidak NPE, dan 0dip membuat AdaptiveButtonRow tidak menyisakan celah kosong
+# (helper onMeasure-nya mengukur semua anak tanpa menyaring GONE).
+# Tombol 'Coba Lagi' (reconnectButton) TETAP tampil.
+python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
+import re, sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+m = re.search(r'<com\.google\.android\.material\.button\.MaterialButton [^>]*android:id="@id/telegramChannelButton"[^>]*/>', c)
+assert m, "tombol telegramChannelButton tidak ditemukan di fragment_home.xml"
+tag = m.group(0)
+if 'android:visibility="gone"' in tag:
+    print("   fragment_home: tombol Gabung Channel sudah disembunyikan, skip")
+else:
+    new_tag = tag.replace(
+        'android:layout_width="fill_parent" android:layout_height="wrap_content"',
+        'android:layout_width="0.0dip" android:layout_height="0.0dip" '
+        'android:visibility="gone"', 1)
+    assert new_tag != tag, "atribut ukuran tombol Gabung Channel tidak cocok"
+    c = c[:m.start()] + new_tag + c[m.end():]
+    open(p, "w", encoding="utf-8").write(c)
+    print("   fragment_home: tombol 'Gabung Channel' disembunyikan (0dip + gone)")
+PY
+grep 'android:id="@id/telegramChannelButton"' "$WORK/src/res/layout/fragment_home.xml" | \
+  grep -q 'android:visibility="gone"' \
+  || { echo "ERROR: tombol Gabung Channel tidak tersembunyi di fragment_home.xml" >&2; exit 1; }
+echo "   tombol 'Gabung Channel' Beranda: tersembunyi"
+
 echo "==> teks berjalan pelangi 'DILARANG KERAS' di bawah banner (permintaan pemilik)"
 # 1) id baru marqueeWarningText (0x7f090334) di ids.xml + public.xml
 python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
