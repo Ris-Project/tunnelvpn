@@ -130,3 +130,29 @@ HP, dan daftar bawaan ikut tertanam di APK saat build
 - `GET /config` terbuka (datanya memang untuk semua pengguna). Kalau ingin
   dibatasi, set secret `FETCH_KEY` lalu APK perlu diminta memuat `?key=`.
 - Sebaiknya BOT_TOKEN disimpan sebagai Secret (lihat bagian A), bukan vars.
+
+## F. Saklar Petasan / Greeting Tahun Baru (via Bot)
+
+Greeting "Selamat Menuju Tahun Baru" + animasi petasan **bersuara** tampil di
+Beranda APK **setiap kali aplikasi dibuka** (build yang sudah mendukung fitur
+ini). ON/OFF diatur admin lewat Bot Telegram:
+
+| Perintah Bot   | Efek                                                        |
+|----------------|-------------------------------------------------------------|
+| `/petasan_on`  | greeting + petasan **NYALA** (default)                       |
+| `/petasan_off` | greeting + petasan **MATI** (tidak tampil lagi di Beranda)   |
+| `/petasan`     | lihat status sekarang                                        |
+
+Secara teknis: perintah bot menyimpan flag di KV (`greeting`), endpoint
+`GET /greeting` menyajikannya (`{"petasan": true|false, "updated": "..."}`),
+dan APK membacanya setiap aplikasi dibuka. Kalau HP pengguna offline, APK
+memakai status terakhir yang pernah terlihat (default NYALA).
+
+Setelah mengubah `src/worker.js`, deploy ulang worker supaya perintah &
+endpoint baru aktif:
+
+```bash
+npx wrangler deploy
+```
+
+Tidak perlu `/setup` ulang — webhook lama tetap mengarah ke worker yang sama.

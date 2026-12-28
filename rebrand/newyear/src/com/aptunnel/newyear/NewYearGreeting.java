@@ -1,0 +1,475 @@
+package com.aptunnel.newyear;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Calendar;
+import java.util.Random;
+
+/**
+ * Greeting "SELAMAT MENUJU TAHUN BARU" + PETASAN BERSUARA di Beranda
+ * (permintaan pemilik 2026-12-28: "add selamat menuju tahun baru
+ * bergonceng petasan bersuara di beranda setiap kali di buka dan bisa di
+ * on off kan lewat bot").
+ *
+ * CARA KERJA:
+ *  - Dipanggil dari MainActivity.onCreate (patch smali) setiap aplikasi
+ *    DIBUKA — sekali per proses (rotasi layar tidak mengulang).
+ *  - Cek saklar lewat Bot: GET Worker admin
+ *      https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/greeting
+ *    -> {"petasan": true|false, "updated": "..."}.
+ *    Admin mengatur lewat Bot Telegram: /petasan_on, /petasan_off,
+ *    /petasan (lihat status). Hasil terakhir di-cache (kalau offline,
+ *    pakai nilai cache; default ON kalau belum pernah cek).
+ *  - Kalau ON: overlay penuh di atas Beranda — kembang api & petasan
+ *    dianimasikan (digambar kode, tanpa resource), teks "Selamat Menuju
+ *    Tahun Baru <tahun>!", dan SUARA PETASAN (assets/petasan.ogg, hasil
+ *    sintesis scripts/gen_petasan_sound.py).
+ *  - Auto tutup ~8 detik, atau ketuk untuk menutup.
+ */
+public final class NewYearGreeting {
+
+    // endpoint saklar (dikelola Bot Telegram admin)
+    private static final String GREETING_URL =
+            "https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/greeting?t=";
+    private static final String PREFS = "aptunnel_newyear";
+    private static final long SHOW_MS = 8000L;   // durasi overlay
+    private static final long START_DELAY_MS = 2200L; // tunggu Beranda siap
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static boolean sShownThisProcess = false; // sekali per buka app
+    private static MediaPlayer sPlayer;
+
+    private NewYearGreeting() { }
+
+    /** Dipanggil dari MainActivity.onCreate (patch smali). */
+    public static void onAppStart(final Activity act) {
+        if (act == null || sShownThisProcess) return;
+        MAIN.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (act.isFinishing() || sShownThisProcess) return;
+                checkThenShow(act);
+            }
+        }, START_DELAY_MS);
+    }
+
+    // ------------------------------------------------------- saklar bot
+
+    private static boolean enabledFlag(Context ctx) {
+        // nilai cache; default ON kalau belum pernah berhasil cek
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            return p.getBoolean("petasan", true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private static void checkThenShow(final Activity act) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean enabled = enabledFlag(act);
+                try {
+                    String body = httpGet(GREETING_URL + System.currentTimeMillis());
+                    JSONObject o = new JSONObject(body);
+                    enabled = o.optBoolean("petasan", enabled);
+                    try {
+                        act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                                .edit().putBoolean("petasan", enabled).apply();
+                    } catch (Throwable ignore) { }
+                } catch (Throwable ignore) {
+                    // offline / worker mati -> pakai nilai cache (default ON)
+                }
+                final boolean fEnabled = enabled;
+                if (!fEnabled) return;
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!act.isFinishing() && !sShownThisProcess) {
+                            show(act);
+                        }
+                    }
+                });
+            }
+        }, "aptunnel-greeting").start();
+    }
+
+    private static String httpGet(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(4000);
+        c.setReadTimeout(5000);
+        c.setRequestProperty("Cache-Control", "no-cache");
+        c.setRequestProperty("User-Agent", "APTunnel-Greeting");
+        int code = c.getResponseCode();
+        if (code != 200) throw new Exception("HTTP " + code);
+        BufferedReader r = new BufferedReader(
+                new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        try {
+            String line;
+            while ((line = r.readLine()) != null) b.append(line).append('\n');
+        } finally {
+            try { r.close(); } catch (Throwable ignore) { }
+        }
+        return b.toString();
+    }
+
+    // ============================================================ overlay
+
+    /** Tahun target: Desember -> tahun depan; Januari..Nov -> tahun ini. */
+    private static int targetYear() {
+        Calendar c = Calendar.getInstance();
+        int y = c.get(Calendar.YEAR);
+        return (c.get(Calendar.MONTH) == Calendar.DECEMBER) ? y + 1 : y;
+    }
+
+    private static void show(final Activity act) {
+        try {
+            ViewGroup content = (ViewGroup) act.getWindow()
+                    .getDecorView().findViewById(android.R.id.content);
+            if (content == null) return;
+            sShownThisProcess = true;
+
+            final FrameLayout overlay = new FrameLayout(act);
+            overlay.setBackgroundColor(0x66000000);
+            overlay.setClickable(true);
+            overlay.setFocusable(true);
+
+            // kembang api + petasan (digambar kode)
+            final FireworksView fireworks = new FireworksView(act);
+            overlay.addView(fireworks, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // kolom teks ucapan di tengah
+            LinearLayout col = new LinearLayout(act);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER);
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+
+            TextView t1 = new TextView(act);
+            t1.setText("\uD83C\uDF86 Selamat Menuju \uD83C\uDF86");
+            t1.setTextColor(Color.WHITE);
+            t1.setTextSize(24f);
+            t1.setTypeface(Typeface.DEFAULT_BOLD);
+            t1.setShadowLayer(20f, 0f, 0f, 0xFF2FE262);
+            t1.setGravity(Gravity.CENTER);
+            col.addView(t1);
+
+            TextView t2 = new TextView(act);
+            t2.setText("Tahun Baru " + targetYear() + "!");
+            t2.setTextColor(0xFFFFD34D);
+            t2.setTextSize(34f);
+            t2.setTypeface(Typeface.DEFAULT_BOLD);
+            t2.setShadowLayer(24f, 0f, 0f, 0xFFFFD34D);
+            t2.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams t2lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            t2lp.topMargin = dp(act, 6);
+            col.addView(t2, t2lp);
+
+            TextView t3 = new TextView(act);
+            t3.setText("APTunnel \u2022 Fast \u2022 Secure \u2022 Reliable");
+            t3.setTextColor(0xFF9DFFAB);
+            t3.setTextSize(13f);
+            t3.setTypeface(Typeface.DEFAULT_BOLD);
+            t3.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams t3lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            t3lp.topMargin = dp(act, 10);
+            col.addView(t3, t3lp);
+
+            TextView hint = new TextView(act);
+            hint.setText("Ketuk untuk menutup");
+            hint.setTextColor(0xFF93C9A4);
+            hint.setTextSize(11f);
+            hint.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            hlp.topMargin = dp(act, 22);
+            col.addView(hint, hlp);
+
+            overlay.addView(col, clp);
+
+            // ketuk di mana saja -> tutup
+            overlay.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dismiss(act, overlay);
+                }
+            });
+
+            content.addView(overlay, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // suara petasan (assets/petasan.ogg)
+            playSound(act);
+
+            // auto tutup
+            MAIN.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    dismiss(act, overlay);
+                }
+            }, SHOW_MS);
+        } catch (Throwable ignore) { /* greeting opsional — jangan crash */ }
+    }
+
+    private static void playSound(final Activity act) {
+        try {
+            MediaPlayer old = sPlayer;
+            if (old != null) {
+                try { old.release(); } catch (Throwable ignore) { }
+                sPlayer = null;
+            }
+            android.content.res.AssetFileDescriptor afd = act.getAssets()
+                    .openFd("petasan.ogg");
+            MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(),
+                    afd.getLength());
+            afd.close();
+            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setVolume(1.0f, 1.0f);
+            mp.prepare();
+            mp.start();
+            sPlayer = mp;
+        } catch (Throwable ignore) {
+            // tanpa suara pun greeting tetap tampil
+        }
+    }
+
+    private static void dismiss(final Activity act, final View overlay) {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ViewGroup p = (ViewGroup) overlay.getParent();
+                    if (p != null) p.removeView(overlay);
+                } catch (Throwable ignore) { }
+                MediaPlayer mp = sPlayer;
+                sPlayer = null;
+                if (mp != null) {
+                    try {
+                        mp.stop();
+                        mp.release();
+                    } catch (Throwable ignore) { }
+                }
+            }
+        });
+    }
+
+    private static int dp(Context c, int d) {
+        return Math.round(d * c.getResources().getDisplayMetrics().density);
+    }
+
+    // ===================================================== kembang api
+
+    /** View animasi: burst kembang api acak + jejak petasan jatuh.
+     *  Loop render via postInvalidateDelayed (~30 fps), berhenti otomatis
+     *  saat view dilepas dari jendela (onDetachedFromWindow). */
+    private static final class FireworksView extends View {
+
+        private static final int[] COLORS = {
+                0xFF39FF14, 0xFFFFD34D, 0xFFFF5252,
+                0xFF40FFC4, 0xFFFFFFFF, 0xFF2FE262,
+        };
+
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Random mRnd = new Random();
+        private final Handler mHandler = new Handler(Looper.getMainLooper());
+
+        private final java.util.ArrayList<Burst> mBursts =
+                new java.util.ArrayList<Burst>();
+        private final java.util.ArrayList<Streak> mStreaks =
+                new java.util.ArrayList<Streak>();
+
+        private long mLastFrame;
+        private long mEndAt;
+        private boolean mStopped;
+
+        private static final class Particle {
+            float vx, vy;
+            int color;
+            float size;
+        }
+
+        private static final class Burst {
+            float x, y;
+            java.util.ArrayList<Particle> parts =
+                    new java.util.ArrayList<Particle>();
+            float age;
+        }
+
+        private static final class Streak {
+            float x, y, vy;
+            int color;
+            float age;
+        }
+
+        FireworksView(Context c) {
+            super(c);
+            long now = android.os.SystemClock.uptimeMillis();
+            mLastFrame = now;
+            mEndAt = now + SHOW_MS;
+            spawnBurst(now);
+        }
+
+        private void spawnBurst(long now) {
+            Burst b = new Burst();
+            b.x = (float) (getWidth() * (0.15 + mRnd.nextDouble() * 0.7));
+            b.y = (float) (getHeight() * (0.08 + mRnd.nextDouble() * 0.35));
+            int n = 26 + mRnd.nextInt(14);
+            float speed = Math.max(getWidth(), getHeight()) * 0.0016f
+                    * (0.8f + mRnd.nextFloat() * 0.6f);
+            int color = COLORS[mRnd.nextInt(COLORS.length)];
+            for (int i = 0; i < n; i++) {
+                Particle p = new Particle();
+                double ang = (Math.PI * 2 * i) / n + mRnd.nextDouble() * 0.2;
+                float sp = speed * (0.55f + mRnd.nextFloat() * 0.75f);
+                p.vx = (float) Math.cos(ang) * sp;
+                p.vy = (float) Math.sin(ang) * sp;
+                p.color = (mRnd.nextInt(4) == 0) ? Color.WHITE : color;
+                p.size = 2.5f + mRnd.nextFloat() * 2.5f;
+                b.parts.add(p);
+            }
+            mBursts.add(b);
+        }
+
+        private void spawnStreak() {
+            Streak s = new Streak();
+            s.x = (float) (getWidth() * (0.05 + mRnd.nextDouble() * 0.9));
+            s.y = -dp(getContext(), 10);
+            s.vy = dp(getContext(), 260) + mRnd.nextInt(dp(getContext(), 160));
+            s.color = COLORS[mRnd.nextInt(COLORS.length)];
+            s.age = 0;
+            mStreaks.add(s);
+        }
+
+        private final Runnable mFrame = new Runnable() {
+            @Override
+            public void run() {
+                if (mStopped) return;
+                long now = android.os.SystemClock.uptimeMillis();
+                float dt = Math.min(0.05f, (now - mLastFrame) / 1000f);
+                mLastFrame = now;
+                // burst baru tiap ~0.45s
+                if (now < mEndAt && mBursts.size() < 6 && mRnd.nextInt(12) == 0) {
+                    spawnBurst(now);
+                }
+                if (now < mEndAt && mStreaks.size() < 5 && mRnd.nextInt(6) == 0) {
+                    spawnStreak();
+                }
+                // umur
+                for (int i = mBursts.size() - 1; i >= 0; i--) {
+                    Burst b = mBursts.get(i);
+                    b.age += dt;
+                    if (b.age > 1.6f) mBursts.remove(i);
+                }
+                for (int i = mStreaks.size() - 1; i >= 0; i--) {
+                    Streak s = mStreaks.get(i);
+                    s.age += dt;
+                    s.y += s.vy * dt;
+                    if (s.age > 1.1f || s.y > getHeight() + dp(getContext(), 20)) {
+                        mStreaks.remove(i);
+                    }
+                }
+                invalidate();
+                mHandler.postDelayed(this, 33);
+            }
+        };
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            mStopped = false;
+            mLastFrame = android.os.SystemClock.uptimeMillis();
+            mHandler.post(mFrame);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            mStopped = true;
+            mHandler.removeCallbacks(mFrame);
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float g = dp(getContext(), 420); // gravitasi px/s^2
+            // burst
+            for (int bi = 0; bi < mBursts.size(); bi++) {
+                Burst b = mBursts.get(bi);
+                float life = 1.6f;
+                for (int pi = 0; pi < b.parts.size(); pi++) {
+                    Particle p = b.parts.get(pi);
+                    float t = b.age;
+                    float px = b.x + p.vx * t;
+                    float py = b.y + p.vy * t + 0.5f * g * t * t;
+                    float a = 1f - (t / life);
+                    if (a <= 0) continue;
+                    mPaint.setColor(p.color);
+                    mPaint.setAlpha((int) (a * 255));
+                    canvas.drawCircle(px, py, p.size * (0.6f + a), mPaint);
+                }
+                // kilat pusat burst di awal
+                if (b.age < 0.18f) {
+                    mPaint.setColor(Color.WHITE);
+                    mPaint.setAlpha((int) (255 * (1f - b.age / 0.18f)));
+                    canvas.drawCircle(b.x, b.y, dp(getContext(), 10) * (1f - b.age / 0.18f), mPaint);
+                }
+            }
+            // petasan jatuh: garis funiculate + percik
+            for (int si = 0; si < mStreaks.size(); si++) {
+                Streak s = mStreaks.get(si);
+                float a = 1f - (s.age / 1.1f);
+                mPaint.setColor(s.color);
+                mPaint.setAlpha((int) (a * 220));
+                mPaint.setStrokeWidth(dp(getContext(), 2));
+                float len = dp(getContext(), 14);
+                canvas.drawLine(s.x, s.y - len, s.x, s.y, mPaint);
+                // percik kecil di ekor
+                mPaint.setAlpha((int) (a * 140));
+                for (int k = 1; k <= 3; k++) {
+                    float yy = s.y - len - k * dp(getContext(), 8);
+                    if (yy > 0) {
+                        canvas.drawCircle(s.x + (mRnd.nextFloat() - 0.5f) * dp(getContext(), 6),
+                                yy, 1.6f, mPaint);
+                    }
+                }
+            }
+            mPaint.setAlpha(255);
+        }
+    }
+}

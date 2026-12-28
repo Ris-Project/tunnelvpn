@@ -42,7 +42,8 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
       "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
-      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java"
+      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java" \
+      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -102,6 +103,19 @@ grep -aq "AppUpdater" "$OUT" || {
 }
 grep -aq "release-info/update/version.json" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL version.json (sumber update)" >&2
+  exit 1
+}
+# NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
+grep -aq "NewYearGreeting" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2
+  exit 1
+}
+grep -aq "workers.dev/greeting" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat URL saklar /greeting (bot)" >&2
+  exit 1
+}
+grep -aq "petasan.ogg" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat nama aset suara petasan.ogg" >&2
   exit 1
 }
 if grep -aq "UpdateChecker" "$OUT"; then

@@ -1178,10 +1178,12 @@ else:
     new = (old + "\n"
            "    move-object/from16 v0, p0\n\n"
            "    invoke-static {v0}, "
-           "Lcom/aptunnel/update/AppUpdater;->onAppStart(Landroid/app/Activity;)V\n")
+           "Lcom/aptunnel/update/AppUpdater;->onAppStart(Landroid/app/Activity;)V\n\n"
+           "    invoke-static {v0}, "
+           "Lcom/aptunnel/newyear/NewYearGreeting;->onAppStart(Landroid/app/Activity;)V\n")
     c = c.replace(old, new, 1)
     open(p, "w", encoding="utf-8").write(c)
-    print("   MainActivity: AppUpdater.onAppStart dipasang di onCreate")
+    print("   MainActivity: AppUpdater.onAppStart + NewYearGreeting.onAppStart dipasang di onCreate")
 PY
 # verifikasi fitur update aplikasi
 grep -q "REQUEST_INSTALL_PACKAGES" "$WORK/src/AndroidManifest.xml" \
@@ -1192,7 +1194,29 @@ grep -q "com.oneftunnel.app.apupdate" "$WORK/src/AndroidManifest.xml" \
   || { echo "ERROR: authority apupdate tidak ada di manifest" >&2; exit 1; }
 grep -q "AppUpdater;->onAppStart" "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" \
   || { echo "ERROR: hook AppUpdater.onAppStart tidak ada di MainActivity.smali" >&2; exit 1; }
+grep -q "NewYearGreeting;->onAppStart" "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" \
+  || { echo "ERROR: hook NewYearGreeting.onAppStart tidak ada di MainActivity.smali" >&2; exit 1; }
 echo "   fitur update aplikasi: terpasang (permission + provider APK + hook onCreate)"
+
+echo "==> greeting TAHUN BARU + petasan bersuara (permintaan pemilik 2026-12-28)"
+# Overlay "Selamat Menuju Tahun Baru <tahun>!" + animasi kembang api/petasan
+# + SUARA PETASAN (assets/petasan.ogg) tampil setiap aplikasi DIBUKA.
+# Saklar ON/OFF dikelola admin lewat Bot Telegram (/petasan_on, /petasan_off,
+# /petasan) -> endpoint Worker /greeting -> dibaca NewYearGreeting saat buka.
+test -f "$ROOT/rebrand/assets/petasan.ogg" \
+  || { echo "ERROR: rebrand/assets/petasan.ogg tidak ada (jalankan scripts/gen_petasan_sound.py)" >&2; exit 1; }
+mkdir -p "$WORK/src/assets"
+cp "$ROOT/rebrand/assets/petasan.ogg" "$WORK/src/assets/petasan.ogg"
+echo "   assets/petasan.ogg: $(wc -c < "$WORK/src/assets/petasan.ogg") bytes (suara petasan)"
+if ! grep -aq "NewYearGreeting" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat NewYearGreeting — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "workers.dev/greeting" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL saklar /greeting — compile ulang." >&2
+  exit 1
+fi
+echo "   greeting tahun baru + petasan: terpasang (setiap buka app, saklar lewat bot)"
 #   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
 #      teks berjalan 'DILARANG KERAS' (di atas panel profil)
 # CATATAN v5: tombol besar 'CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)' TIDAK

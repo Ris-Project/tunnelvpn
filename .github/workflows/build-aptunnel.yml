@@ -300,6 +300,25 @@ jobs:
             echo "::error::classes3.dex tidak memuat URL version.json"
             exit 1
           fi
+          # sanity: GREETING TAHUN BARU + PETASAN (saklar lewat Bot)
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "NewYearGreeting"; then
+            echo "NewYearGreeting (greeting + petasan) di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat NewYearGreeting"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "workers.dev/greeting"; then
+            echo "URL saklar /greeting (bot) di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat URL /greeting"
+            exit 1
+          fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "assets/petasan.ogg"; then
+            echo "Suara petasan (assets/petasan.ogg): OK"
+          else
+            echo "::error::assets/petasan.ogg tidak ada di APK"
+            exit 1
+          fi
           # sanity: banner 'Config ini berisi Password' + Join Channel WA (foto pemilik)
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Config ini berisi Password"; then
             echo "Banner 'Config ini berisi Password' di classes3.dex: OK"
