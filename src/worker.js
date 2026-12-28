@@ -91,6 +91,28 @@ async function replyMarkup(env, chatId, htmlText, markup) {
   });
 }
 
+// PERBAIKAN OTOMATIS webhook (permintaan pemilik 2026-12-29: 'gak berpungsi
+// tombol berikutnya'): webhook yang dipasang LAMA masih allowed_updates
+// ["message"], jadi tekanan tombol ⬅️➡️ (callback_query) tidak pernah sampai
+// ke Worker. Saat /lihat dikirim, webhook dicek & dinaikkan otomatis —
+// tidak perlu /setup manual lagi. Tanpa drop_pending_updates (pesan aman).
+async function ensureWebhookUpdates(env, request) {
+  try {
+    const info = await tg(env, "getWebhookInfo");
+    const au = info.ok && Array.isArray(info.result.allowed_updates)
+      ? info.result.allowed_updates
+      : null;
+    if (au && !au.includes("callback_query")) {
+      const origin = new URL(request.url).origin;
+      await tg(env, "setWebhook", {
+        url: `${origin}/telegram`,
+        allowed_updates: ["message", "callback_query"],
+        ...(env.WEBHOOK_SECRET ? { secret_token: env.WEBHOOK_SECRET } : {}),
+      });
+    }
+  } catch (e) { /* cek gagal -> /setup manual tetap tersedia */ }
+}
+
 // ---------- penyimpanan (KV) ----------
 
 function emptyList() {
@@ -414,14 +436,17 @@ async function handleAdminCommand(env, request, chatId, msg) {
       const list = await getList(env);
       const wh = await tg(env, "getWebhookInfo");
       const url = wh.ok ? (wh.result.url || "(belum diset)") : "(gagal cek)";
+      const au = wh.ok && Array.isArray(wh.result.allowed_updates) ? wh.result.allowed_updates.join(", ") : "(semua)";
       const pending = wh.ok ? (wh.result.pending_update_count ?? 0) : "?";
       const lastErr = wh.ok && wh.result.last_error_message ? `\nError terakhir: ${esc(wh.result.last_error_message)}` : "";
+      const auWarn = wh.ok && !String(au).includes("callback_query") ? "\n⚠️ Tombol /lihat MATI — kirim /setup!" : "";
       await reply(env, chatId,
-        `Webhook: <code>${esc(url)}</code>\nPending: ${pending}${lastErr}\nConfig tersimpan: <b>${list.configs.length}</b>\nTerakhir diperbarui: ${esc(list.updated || "-")}`);
+        `Webhook: <code>${esc(url)}</code>\nUpdates: ${esc(au)}${auWarn}\nPending: ${pending}${lastErr}\nConfig tersimpan: <b>${list.configs.length}</b>\nTerakhir diperbarui: ${esc(list.updated || "-")}`);
       return;
     }
 
     case "/lihat": {
+      await ensureWebhookUpdates(env, request); // webhook lama -> tombol ⬅️➡️ langsung hidup
       const list = await getList(env);
       if (!list.configs.length) { await reply(env, chatId, "Daftar config <b>KOSONG</b>."); return; }
       const r = renderConfigPage(list, 0);
@@ -554,7 +579,7 @@ async function handleCallback(env, cb) {
   const list = await getList(env);
   if (!list.configs.length) { await reply(env, chatId, "Daftar config <b>KOSONG</b> — kirim /lihat lagi."); return; }
   const r = renderConfigPage(list, parseInt(m[1], 10));
-  await tg(env, "editMessageText", {
+  const edited = await tg(env, "editMessageText", {
     chat_id: chatId,
     message_id: msg.message_id,
     text: r.text,
@@ -562,6 +587,10 @@ async function handleCallback(env, cb) {
     disable_web_page_preview: true,
     ...(r.markup ? { reply_markup: r.markup } : {}),
   });
+  // pesan /lihat terlalu lama (>48 jam) atau sudah terhapus -> kirim ulang halamannya
+  if (!edited.ok && /not found|can't be edited|MESSAGE_ID_INVALID/i.test(edited.description || "")) {
+    await replyMarkup(env, chatId, r.text, r.markup);
+  }
 }
 
 // ---------- router ----------
