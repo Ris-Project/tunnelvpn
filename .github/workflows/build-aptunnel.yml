@@ -386,12 +386,14 @@ jobs:
           gh release upload latest update/version.json --clobber
           echo "version.json v$VN ($VC) diupload ke Release latest."
           # commit + push ke branch release-info (sumber utama AppUpdater)
-          git config user.name "APTunnel CI"
-          git config user.email "actions@github.com"
           git clone --depth 1 --branch release-info \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release-info-wc
-          cp update/version.json release-info-wc/update/version.json
           cd release-info-wc
+          # identitas commit harus diset DI DALAM clone (config lokal checkout
+          # tidak berlaku untuk folder clone ini)
+          git config user.name "APTunnel CI"
+          git config user.email "actions@github.com"
+          cp "${GITHUB_WORKSPACE}/update/version.json" update/version.json
           git add update/version.json
           if git diff --cached --quiet; then
             echo "version.json tidak berubah (versionCode sama) — skip commit."
