@@ -43,8 +43,7 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java" \
-      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java" \
-      "$HERE/../newyear/src/com/aptunnel/newyear/Announcer.java"
+      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -111,12 +110,18 @@ grep -aq "NewYearGreeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2
   exit 1
 }
-grep -aq "aptunnel_announce" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat Announcer (notifikasi pengumuman admin)" >&2
+# Fitur pengumuman admin (/announce) DIHAPUS TOTAL atas permintaan
+# pemilik 2026-12-29 — dex TIDAK BOLEH lagi memuat sisa-sisanya.
+grep -aq "aptunnel_announce" "$OUT" && {
+  echo "ERROR: dex masih memuat sisa Announcer (aptunnel_announce) — fitur /announce harus sudah dihapus" >&2
   exit 1
 }
-grep -aq "aptunnel_pengumuman2" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat channel suara aptunnel_pengumuman2 (nada notif)" >&2
+grep -aq "aptunnel_pengumuman2" "$OUT" && {
+  echo "ERROR: dex masih memuat sisa channel aptunnel_pengumuman2 — fitur /announce harus sudah dihapus" >&2
+  exit 1
+}
+grep -aq "Announcer" "$OUT" && {
+  echo "ERROR: dex masih memuat kelas Announcer — fitur /announce harus sudah dihapus" >&2
   exit 1
 }
 grep -aq "workers.dev/greeting" "$OUT" || {

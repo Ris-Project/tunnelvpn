@@ -1152,7 +1152,8 @@ else:
     c = c.replace("<application", perm + "<application", 1)
     changed = True
     print("   manifest: permission REQUEST_INSTALL_PACKAGES terpasang")
-# 1b) permission notifikasi (Android 13+) untuk pengumuman admin (/announce)
+# 1b) permission notifikasi (Android 13+) — izin runtime wajib di
+#     Android 13+ (mis. ikon notif koneksi di status bar)
 if "POST_NOTIFICATIONS" in c:
     print("   manifest: POST_NOTIFICATIONS sudah ada, skip")
 else:

@@ -71,8 +71,6 @@ public final class NewYearGreeting {
     /** Dipanggil dari MainActivity.onCreate (patch smali). */
     public static void onAppStart(final Activity act) {
         if (act == null) return;
-        // notifikasi pengumuman admin (broadcast lewat Bot /announce)
-        try { Announcer.check(act); } catch (Throwable ignore) { }
         if (sShownThisProcess) return;
         MAIN.postDelayed(new Runnable() {
             @Override

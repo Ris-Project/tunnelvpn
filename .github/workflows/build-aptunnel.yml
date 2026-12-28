@@ -307,24 +307,20 @@ jobs:
             echo "::error::classes3.dex tidak memuat NewYearGreeting"
             exit 1
           fi
-          # sanity: NADA NOTIF PENGUMUMAN (permintaan pemilik 2026-12-28
-          # "pake nada juga") — channel suara aptunnel_pengumuman2 di dex.
-          # Poll BACKGROUND (AnnouncePoll + BOOT_COMPLETED) DIHAPUS atas
-          # permintaan pemilik 2026-12-28 — cek pengumuman hanya saat app
-          # dibuka, tidak boleh ada receiver/boot di manifest.
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "aptunnel_pengumuman2"; then
-            echo "Channel suara aptunnel_pengumuman2 di classes3.dex: OK"
-          else
-            echo "::error::classes3.dex tidak memuat channel suara aptunnel_pengumuman2"
-            exit 1
-          fi
+          # sanity: FITUR PENGUMUMAN (/announce) DIHAPUS TOTAL (permintaan
+          # pemilik 2026-12-29) — APK TIDAK BOLEH lagi memuat sisa-sisanya:
+          # kelas Announcer, channel aptunnel_pengumuman*, poll background
+          # AnnouncePoll, maupun receiver/permission boot di manifest.
           if unzip -l rebrand/APTunnel.apk | grep -q "classes3.dex"; then
-            if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AnnouncePoll" \
+            if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Announcer" \
+              || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "aptunnel_announce" \
+              || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "aptunnel_pengumuman" \
+              || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AnnouncePoll" \
               || unzip -p rebrand/APTunnel.apk AndroidManifest.xml | strings -e l | grep -aq "RECEIVE_BOOT_COMPLETED"; then
-              echo "::error::AnnouncePoll/RECEIVE_BOOT_COMPLETED masih ada di APK (fitur poll background harus sudah dihapus)"
+              echo "::error::Sisa fitur /announce masih ada di APK (Announcer/aptunnel_pengumuman/AnnouncePoll/BOOT_COMPLETED harus sudah dihapus total)"
               exit 1
             fi
-            echo "Poll background bersih (tanpa AnnouncePoll/BOOT_COMPLETED): OK"
+            echo "Fitur /announce bersih total (tanpa Announcer/channel/poll/boot): OK"
           fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "workers.dev/greeting"; then
             echo "URL saklar /greeting (bot) di classes3.dex: OK"
