@@ -336,7 +336,7 @@ public final class NewYearGreeting {
         }
 
         private static final class Streak {
-            float x, y, vy;
+            float x, y, vx, vy;   // roket NAIK: vy negatif
             int color;
             float age;
         }
@@ -346,13 +346,12 @@ public final class NewYearGreeting {
             long now = android.os.SystemClock.uptimeMillis();
             mLastFrame = now;
             mEndAt = now + SHOW_MS;
-            spawnBurst(now);
         }
 
-        private void spawnBurst(long now) {
+        private void spawnBurstAt(float bx, float by) {
             Burst b = new Burst();
-            b.x = (float) (getWidth() * (0.15 + mRnd.nextDouble() * 0.7));
-            b.y = (float) (getHeight() * (0.08 + mRnd.nextDouble() * 0.35));
+            b.x = bx;
+            b.y = by;
             int n = 26 + mRnd.nextInt(14);
             float speed = Math.max(getWidth(), getHeight()) * 0.0016f
                     * (0.8f + mRnd.nextFloat() * 0.6f);
@@ -370,11 +369,13 @@ public final class NewYearGreeting {
             mBursts.add(b);
         }
 
+        /** Roket kembang api: melesat NAIK dari bawah, lalu meledak di puncak. */
         private void spawnStreak() {
             Streak s = new Streak();
-            s.x = (float) (getWidth() * (0.05 + mRnd.nextDouble() * 0.9));
-            s.y = -dp(getContext(), 10);
-            s.vy = dp(getContext(), 260) + mRnd.nextInt(dp(getContext(), 160));
+            s.x = (float) (getWidth() * (0.08 + mRnd.nextDouble() * 0.84));
+            s.y = getHeight() + dp(getContext(), 8);
+            s.vx = (mRnd.nextFloat() - 0.5f) * dp(getContext(), 60);
+            s.vy = -(dp(getContext(), 620) + mRnd.nextInt(dp(getContext(), 220)));
             s.color = COLORS[mRnd.nextInt(COLORS.length)];
             s.age = 0;
             mStreaks.add(s);
@@ -387,11 +388,8 @@ public final class NewYearGreeting {
                 long now = android.os.SystemClock.uptimeMillis();
                 float dt = Math.min(0.05f, (now - mLastFrame) / 1000f);
                 mLastFrame = now;
-                // burst baru tiap ~0.45s
-                if (now < mEndAt && mBursts.size() < 6 && mRnd.nextInt(12) == 0) {
-                    spawnBurst(now);
-                }
-                if (now < mEndAt && mStreaks.size() < 5 && mRnd.nextInt(6) == 0) {
+                // roket baru tiap ~0.3s (melesat NAIK dari bawah)
+                if (now < mEndAt && mStreaks.size() < 7 && mRnd.nextInt(8) == 0) {
                     spawnStreak();
                 }
                 // umur
@@ -400,11 +398,17 @@ public final class NewYearGreeting {
                     b.age += dt;
                     if (b.age > 1.6f) mBursts.remove(i);
                 }
+                float g2 = dp(getContext(), 500); // gravitasi utk roket naik
                 for (int i = mStreaks.size() - 1; i >= 0; i--) {
                     Streak s = mStreaks.get(i);
                     s.age += dt;
+                    s.x += s.vx * dt;
                     s.y += s.vy * dt;
-                    if (s.age > 1.1f || s.y > getHeight() + dp(getContext(), 20)) {
+                    s.vy += g2 * dt;           // melambat saat naik
+                    // puncak: kecepatan hampir habis -> MELEDAK
+                    if (s.vy > -dp(getContext(), 70) || s.y < dp(getContext(), 40)
+                            || s.age > 2.2f) {
+                        spawnBurstAt(s.x, s.y);
                         mStreaks.remove(i);
                     }
                 }
@@ -454,24 +458,28 @@ public final class NewYearGreeting {
                     canvas.drawCircle(b.x, b.y, dp(getContext(), 10) * (1f - b.age / 0.18f), mPaint);
                 }
             }
-            // petasan jatuh: garis funiculate + percik
+            // roket naik: jejak di bawah roket + percik
             for (int si = 0; si < mStreaks.size(); si++) {
                 Streak s = mStreaks.get(si);
-                float a = 1f - (s.age / 1.1f);
+                float a = 1f - (s.age / 2.2f);
                 mPaint.setColor(s.color);
-                mPaint.setAlpha((int) (a * 220));
-                mPaint.setStrokeWidth(dp(getContext(), 2));
-                float len = dp(getContext(), 14);
-                canvas.drawLine(s.x, s.y - len, s.x, s.y, mPaint);
-                // percik kecil di ekor
-                mPaint.setAlpha((int) (a * 140));
-                for (int k = 1; k <= 3; k++) {
-                    float yy = s.y - len - k * dp(getContext(), 8);
-                    if (yy > 0) {
-                        canvas.drawCircle(s.x + (mRnd.nextFloat() - 0.5f) * dp(getContext(), 6),
-                                yy, 1.6f, mPaint);
+                mPaint.setAlpha((int) (a * 230));
+                mPaint.setStrokeWidth(dp(getContext(), 3));
+                float len = dp(getContext(), 20);
+                canvas.drawLine(s.x, s.y + len, s.x, s.y, mPaint);
+                // percik kecil di ekor (di bawah roket)
+                mPaint.setAlpha((int) (a * 150));
+                for (int k = 1; k <= 4; k++) {
+                    float yy = s.y + len + k * dp(getContext(), 9);
+                    if (yy < getHeight()) {
+                        canvas.drawCircle(s.x + (mRnd.nextFloat() - 0.5f) * dp(getContext(), 7),
+                                yy, 1.8f, mPaint);
                     }
                 }
+                // kepala roket menyala
+                mPaint.setAlpha((int) (a * 255));
+                mPaint.setColor(Color.WHITE);
+                canvas.drawCircle(s.x, s.y, dp(getContext(), 3), mPaint);
             }
             mPaint.setAlpha(255);
         }
