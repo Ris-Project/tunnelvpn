@@ -111,16 +111,25 @@ async function getGreeting(env) {
     const raw = await env.CONFIG_KV.get(GREET_KEY);
     if (raw) {
       const o = JSON.parse(raw);
-      if (o && typeof o.petasan === "boolean") return o;
+      if (o && typeof o.petasan === "boolean") {
+        if (typeof o.banner !== "boolean") o.banner = true;
+        return o;
+      }
     }
   } catch (e) { /* KV rusak -> pakai default */ }
-  // default: petasan ON (greeting tampil setiap app dibuka)
-  return { petasan: true, updated: null };
+  // default: petasan & banner ON
+  return { petasan: true, banner: true, updated: null };
 }
 
-async function putGreeting(env, petasan) {
+// field yang tidak diubah (null) dipertahankan dari nilai lama
+async function putGreeting(env, petasan, banner) {
   const t = nowJakarta();
-  const o = { petasan: !!petasan, updated: `${t.date} ${t.time}` };
+  const old = await getGreeting(env);
+  const o = {
+    petasan: petasan === null ? old.petasan : !!petasan,
+    banner: banner === null ? old.banner : !!banner,
+    updated: `${t.date} ${t.time}`,
+  };
   await env.CONFIG_KV.put(GREET_KEY, JSON.stringify(o));
   return o;
 }
@@ -264,6 +273,8 @@ const HELP = [
   "&#8226; <code>/hapus</code> -&gt; kosongkan daftar.",
   "&#8226; <code>/petasan_on</code> / <code>/petasan_off</code> -&gt; NYALAKAN/MATIKAN greeting Tahun Baru + petasan di Beranda APK.",
   "&#8226; <code>/petasan</code> -&gt; lihat status petasan.",
+  "&#8226; <code>/banner_on</code> / <code>/banner_off</code> -&gt; NYALAKAN/MATIKAN banner Tahun Baru di Beranda (OFF = banner kembali semula).",
+  "&#8226; <code>/banner</code> -&gt; lihat status banner Tahun Baru.",
   "&#8226; <code>/status</code> -&gt; cek webhook &amp; jumlah config.",
   "&#8226; <code>/setup</code> -&gt; pasang webhook otomatis (sekali saja setelah deploy).",
 ].join("\n");
@@ -295,14 +306,14 @@ async function handleAdminCommand(env, request, chatId, msg) {
     }
 
     case "/petasan_on": {
-      const o = await putGreeting(env, true);
+      const o = await putGreeting(env, true, null);
       await reply(env, chatId,
         `\uD83C\uDF86 Petasan &amp; greeting <b>Tahun Baru</b>: <b>NYALA</b>.\nGreeting tampil di Beranda setiap aplikasi dibuka.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
       return;
     }
 
     case "/petasan_off": {
-      const o = await putGreeting(env, false);
+      const o = await putGreeting(env, false, null);
       await reply(env, chatId,
         `\uD83D\uDD07 Petasan &amp; greeting <b>Tahun Baru</b>: <b>MATI</b>.\nGreeting tidak akan tampil lagi di Beranda.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
       return;
@@ -312,6 +323,27 @@ async function handleAdminCommand(env, request, chatId, msg) {
       const o = await getGreeting(env);
       await reply(env, chatId,
         `Status petasan/greeting Tahun Baru: <b>${o.petasan ? "NYALA \uD83C\uDF86" : "MATI \uD83D\uDD07"}</b>${o.updated ? `\nTerakhir diubah: ${esc(o.updated)}` : ""}\n\nGanti dengan /petasan_on atau /petasan_off`);
+      return;
+    }
+
+    case "/banner_on": {
+      const o = await putGreeting(env, null, true);
+      await reply(env, chatId,
+        `\uD83C\uDF86 Banner <b>Tahun Baru</b> di Beranda: <b>NYALA</b>.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
+      return;
+    }
+
+    case "/banner_off": {
+      const o = await putGreeting(env, null, false);
+      await reply(env, chatId,
+        `\uD83D\uDD07 Banner <b>Tahun Baru</b> di Beranda: <b>MATI</b>.\nBanner Beranda kembali ke semula.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
+      return;
+    }
+
+    case "/banner": {
+      const o = await getGreeting(env);
+      await reply(env, chatId,
+        `Status banner Tahun Baru: <b>${o.banner ? "NYALA \uD83C\uDF86" : "MATI \uD83D\uDD07"}</b>${o.updated ? `\nTerakhir diubah: ${esc(o.updated)}` : ""}\n\nGanti dengan /banner_on atau /banner_off`);
       return;
     }
 

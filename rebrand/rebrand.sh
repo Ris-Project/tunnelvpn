@@ -196,6 +196,11 @@ done
 
 echo "==> pasang banner beranda APTunnel (logo + tagline, seperti desain pemilik)"
 cp "$ROOT/rebrand/icons/banner_aptunnel.png" "$WORK/src/res/drawable-nodpi/banner_aptunnel.png"
+# Banner TAHUN BARU (permintaan pemilik 2026-12-28): digambar kode saat
+# saklar /banner_on lewat Bot; OFF -> banner Beranda kembali semula.
+test -f "$ROOT/rebrand/assets/banner_tahunbaru.png" \
+  || { echo "ERROR: rebrand/assets/banner_tahunbaru.png tidak ada (jalankan scripts/gen_banner_tahunbaru.py)" >&2; exit 1; }
+cp "$ROOT/rebrand/assets/banner_tahunbaru.png" "$WORK/src/res/drawable-nodpi/banner_tahunbaru.png"
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import sys
 p = sys.argv[1]

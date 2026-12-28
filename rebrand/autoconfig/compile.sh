@@ -114,6 +114,14 @@ grep -aq "workers.dev/greeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL saklar /greeting (bot)" >&2
   exit 1
 }
+grep -aq "banner_tahunbaru" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat banner tahun baru (saklar /banner, source lama?)" >&2
+  exit 1
+}
+grep -aq "lagu.ogg" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat nama aset lagu.ogg" >&2
+  exit 1
+}
 grep -aq "petasan.ogg" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset suara petasan.ogg" >&2
   exit 1

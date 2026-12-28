@@ -80,11 +80,11 @@ public final class NewYearGreeting {
 
     // ------------------------------------------------------- saklar bot
 
-    private static boolean enabledFlag(Context ctx) {
+    private static boolean enabledFlag(Context ctx, String key) {
         // nilai cache; default ON kalau belum pernah berhasil cek
         try {
             SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            return p.getBoolean("petasan", true);
+            return p.getBoolean(key, true);
         } catch (Throwable t) {
             return true;
         }
@@ -94,30 +94,80 @@ public final class NewYearGreeting {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                boolean enabled = enabledFlag(act);
+                boolean greet = enabledFlag(act, "petasan");
+                boolean banner = enabledFlag(act, "banner");
                 try {
                     String body = httpGet(GREETING_URL + System.currentTimeMillis());
                     JSONObject o = new JSONObject(body);
-                    enabled = o.optBoolean("petasan", enabled);
+                    greet = o.optBoolean("petasan", greet);
+                    banner = o.optBoolean("banner", banner);
                     try {
                         act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                                .edit().putBoolean("petasan", enabled).apply();
+                                .edit().putBoolean("petasan", greet)
+                                .putBoolean("banner", banner).apply();
                     } catch (Throwable ignore) { }
                 } catch (Throwable ignore) {
                     // offline / worker mati -> pakai nilai cache (default ON)
                 }
-                final boolean fEnabled = enabled;
-                if (!fEnabled) return;
+                final boolean fGreet = greet;
+                final boolean fBanner = banner;
+                if (!fGreet && !fBanner) return;
                 MAIN.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (!act.isFinishing() && !sShownThisProcess) {
+                        if (act.isFinishing()) return;
+                        if (fBanner) swapBanner(act);
+                        if (fGreet && !sShownThisProcess) {
                             show(act);
                         }
                     }
                 });
             }
         }, "aptunnel-greeting").start();
+    }
+
+    // ================================================== banner tahun baru
+    // Saat saklar banner ON: ImageView banner Beranda (MATCH_PARENT x 140dip,
+    // pasangan rebrand 'banner_aptunnel') diganti gambar 'banner_tahunbaru'.
+    // Saat OFF: tidak disentuh -> banner kembali ke semula.
+
+    private static void swapBanner(final Activity act) {
+        try {
+            int newId = act.getResources().getIdentifier(
+                    "banner_tahunbaru", "drawable", act.getPackageName());
+            if (newId == 0) return; // build lama tanpa gambar banner
+            ViewGroup content = (ViewGroup) act.getWindow().getDecorView()
+                    .findViewById(android.R.id.content);
+            if (content == null) return;
+            java.util.ArrayList<android.widget.ImageView> imgs =
+                    new java.util.ArrayList<android.widget.ImageView>();
+            collectImageViews(content, imgs);
+            int target = Math.round(dp(act, 140));
+            int tol = dp(act, 3);
+            for (int i = 0; i < imgs.size(); i++) {
+                android.widget.ImageView iv = imgs.get(i);
+                ViewGroup.LayoutParams lp = iv.getLayoutParams();
+                if (iv.getBackground() != null && lp != null
+                        && lp.width == ViewGroup.LayoutParams.MATCH_PARENT
+                        && Math.abs(lp.height - target) <= tol) {
+                    iv.setBackgroundResource(newId);
+                    return;
+                }
+            }
+        } catch (Throwable ignore) { /* banner opsional */ }
+    }
+
+    private static void collectImageViews(View v,
+            java.util.ArrayList<android.widget.ImageView> out) {
+        if (v instanceof android.widget.ImageView) {
+            out.add((android.widget.ImageView) v);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                collectImageViews(g.getChildAt(i), out);
+            }
+        }
     }
 
     private static String httpGet(String url) throws Exception {
