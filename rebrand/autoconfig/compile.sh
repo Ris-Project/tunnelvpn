@@ -44,7 +44,8 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java" \
       "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java" \
-      "$HERE/../newyear/src/com/aptunnel/newyear/Announcer.java"
+      "$HERE/../newyear/src/com/aptunnel/newyear/Announcer.java" \
+      "$HERE/../newyear/src/com/aptunnel/newyear/AnnouncePoll.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -113,6 +114,16 @@ grep -aq "NewYearGreeting" "$OUT" || {
 }
 grep -aq "aptunnel_announce" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat Announcer (notifikasi pengumuman admin)" >&2
+  exit 1
+}
+# AnnouncePoll: notifikasi pengumuman walau app tidak dibuka + nada
+# (permintaan pemilik 2026-12-28) — poll AlarmManager + BOOT_COMPLETED
+grep -aq "AnnouncePoll" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat AnnouncePoll (notif walau app tidak dibuka)" >&2
+  exit 1
+}
+grep -aq "aptunnel_pengumuman2" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat channel suara aptunnel_pengumuman2 (nada notif)" >&2
   exit 1
 }
 grep -aq "workers.dev/greeting" "$OUT" || {

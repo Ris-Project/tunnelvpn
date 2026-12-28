@@ -1236,6 +1236,63 @@ if ! grep -aq "workers.dev/greeting" "$AUTOCONFIG_DEX"; then
   exit 1
 fi
 echo "   greeting tahun baru + petasan: terpasang (setiap buka app, saklar lewat bot)"
+
+echo "==> pengumuman BACKGROUND + nada (permintaan pemilik 2026-12-28)"
+# "pake nada juga dan walau pun tidak buka aplikasi bc tetep terkirim di
+#  notif" — AnnouncePoll: alarm tahan-Doze tiap 10 menit cek /announce dan
+#  tampilkan notifikasi DENGAN NADA walau aplikasi tidak sedang dibuka,
+#  plus receiver BOOT_COMPLETED agar rantai alarm hidup lagi setelah HP
+#  restart. Kelas di classes3.dex (rebrand/autoconfig/compile.sh).
+if ! grep -aq "AnnouncePoll" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat AnnouncePoll (notif walau app tidak dibuka) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "aptunnel_pengumuman2" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat channel suara aptunnel_pengumuman2 — compile ulang." >&2
+  exit 1
+fi
+python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+changed = False
+# 1) permission terima broadcast BOOT_COMPLETED (hidupkan lagi rantai alarm
+#    setelah HP restart)
+if "RECEIVE_BOOT_COMPLETED" in c:
+    print("   manifest: RECEIVE_BOOT_COMPLETED sudah ada, skip")
+else:
+    perm = ('    <uses-permission '
+            'android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n')
+    assert c.count("<application") == 1, "<application> tidak unik di manifest"
+    c = c.replace("<application", perm + "<application", 1)
+    changed = True
+    print("   manifest: permission RECEIVE_BOOT_COMPLETED terpasang")
+# 2) receiver AnnouncePoll (poll background + boot). exported=false:
+#    broadcast sistem terlindungi tetap sampai, pihak ketiga tidak bisa.
+if "com.aptunnel.newyear.AnnouncePoll" in c:
+    print("   manifest: receiver AnnouncePoll sudah terdaftar, skip")
+else:
+    rcv = ('        <receiver android:exported="false" '
+           'android:name="com.aptunnel.newyear.AnnouncePoll" >\n'
+           '            <intent-filter>\n'
+           '                <action '
+           'android:name="android.intent.action.BOOT_COMPLETED" />\n'
+           '            </intent-filter>\n'
+           '        </receiver>\n')
+    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
+    c = c.replace("</application>", rcv + "</application>", 1)
+    changed = True
+    print("   manifest: receiver AnnouncePoll terdaftar (poll alarm + BOOT_COMPLETED)")
+if changed:
+    open(p, "w", encoding="utf-8").write(c)
+PY
+# verifikasi fitur pengumuman background
+grep -q "RECEIVE_BOOT_COMPLETED" "$WORK/src/AndroidManifest.xml" \
+  || { echo "ERROR: permission RECEIVE_BOOT_COMPLETED tidak ada di manifest" >&2; exit 1; }
+grep -q "com.aptunnel.newyear.AnnouncePoll" "$WORK/src/AndroidManifest.xml" \
+  || { echo "ERROR: receiver AnnouncePoll tidak ada di manifest" >&2; exit 1; }
+echo "   pengumuman background + nada: terpasang (poll alarm 10 mnt + boot + notif suara)"
+
 #   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
 #      teks berjalan 'DILARANG KERAS' (di atas panel profil)
 # CATATAN v5: tombol besar 'CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)' TIDAK

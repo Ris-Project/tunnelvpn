@@ -307,6 +307,34 @@ jobs:
             echo "::error::classes3.dex tidak memuat NewYearGreeting"
             exit 1
           fi
+          # sanity: PENGUMUMAN BACKGROUND + NADA (permintaan pemilik
+          # 2026-12-28 "pake nada juga dan walau pun tidak buka aplikasi
+          # bc tetep terkirim di notif") — AnnouncePoll di dex + receiver
+          # BOOT_COMPLETED di manifest + channel suara aptunnel_pengumuman2
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AnnouncePoll"; then
+            echo "AnnouncePoll (notif walau app tidak dibuka) di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat AnnouncePoll"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "aptunnel_pengumuman2"; then
+            echo "Channel suara aptunnel_pengumuman2 di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat channel suara aptunnel_pengumuman2"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | strings -e l | grep -aq "RECEIVE_BOOT_COMPLETED"; then
+            echo "Permission RECEIVE_BOOT_COMPLETED di manifest: OK"
+          else
+            echo "::error::Permission RECEIVE_BOOT_COMPLETED tidak ada di manifest"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk AndroidManifest.xml | strings -e l | grep -aq "com.aptunnel.newyear.AnnouncePoll"; then
+            echo "Receiver AnnouncePoll di manifest: OK"
+          else
+            echo "::error::Receiver AnnouncePoll tidak ada di manifest"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "workers.dev/greeting"; then
             echo "URL saklar /greeting (bot) di classes3.dex: OK"
           else
