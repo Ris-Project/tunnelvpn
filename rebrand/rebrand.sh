@@ -404,10 +404,11 @@ else:
           ' android:id="@id/marqueeWarningText"'
           ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
           ' android:layout_marginBottom="10.0dip"'
+          ' android:background="@drawable/bg_title_pill"'
           ' android:singleLine="true" android:ellipsize="marquee"'
           ' android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true"'
           ' android:gravity="center"'
-          ' android:text="DILARANG KERAS: Menjual / memperdagangkan config dan akun tanpa izin pemilik. Gunakan dengan bijak, resiko ditanggung sendiri!" />')
+          ' android:text="\U0001F4E2 Gunakan dengan bijak, resiko ditanggung sendiri! \u203A" />')
     c = c.replace(m.group(0), m.group(0) + tv, 1)
     open(p, "w").write(c)
     print("   fragment_home: TextView berjalan ditambahkan di bawah banner")
@@ -430,13 +431,8 @@ else:
            r'invoke-virtual \{v0, v2\}, Landroid/view/View;->setOnClickListener\(Landroid/view/View\$OnClickListener;\)V')
     m = re.search(pat, c)
     assert m, "blok tombol grup WA tidak ditemukan di f4/j.smali"
-    html = ("<font color='#ff3355'>DILARANG KERAS:</font> "
-            "<font color='#ff9900'>Menjual / memperdagangkan</font> "
-            "<font color='#ffee00'>config</font> "
-            "<font color='#33ff66'>dan akun</font> "
-            "<font color='#00ddff'>tanpa izin pemilik.</font> "
-            "<font color='#6699ff'>Gunakan dengan bijak,</font> "
-            "<font color='#cc66ff'>resiko ditanggung sendiri!</font>")
+    html = ("\U0001F4E2  Gunakan dengan bijak, "
+            "<font color='#33ccff'>resiko ditanggung sendiri!</font>  \u203A")
     add = ('\n\n'
            '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
            '    move-result-object v0\n\n'
@@ -557,15 +553,15 @@ python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
 PAL = {
-    "surface": "#ff090e1c",
-    "panel": "#ff0c1830",
-    "panel_soft": "#ff12234a",
-    "teal": "#ff3e7bff",
-    "teal_dark": "#ff8deeff",
-    "teal_soft": "#ff142852",
-    "ink": "#ffeef6ff",
-    "muted": "#ff8fa6cc",
-    "line": "#ff2e5ba6",
+    "surface": "#ff070b08",
+    "panel": "#ff0c1a10",
+    "panel_soft": "#ff122b18",
+    "teal": "#ff2fe262",
+    "teal_dark": "#ff9dffab",
+    "teal_soft": "#ff14301c",
+    "ink": "#ffeefcff",
+    "muted": "#ff8fb49e",
+    "line": "#ff2e7a4e",
     "status_background": "#ff17c964",
     "status_line": "#ff54ff9c",
     "red": "#ffff6b61",
@@ -610,15 +606,15 @@ cat > "$WORK/src/res/drawable/bg_panel.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="20.0dip" />
-            <solid android:color="#143e7bff" />
-            <stroke android:width="5.0dip" android:color="#265d96ff" />
+            <solid android:color="#142fe262" />
+            <stroke android:width="5.0dip" android:color="#265de87f" />
         </shape>
     </item>
     <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
         <shape android:shape="rectangle">
             <corners android:radius="16.0dip" />
-            <gradient android:angle="270.0" android:endColor="#ff070d1c" android:startColor="#ff0e1c3a" />
-            <stroke android:width="1.5dip" android:color="#ff4c86ff" />
+            <gradient android:angle="270.0" android:endColor="#ff071309" android:startColor="#ff0e2a1c" />
+            <stroke android:width="1.5dip" android:color="#ff4ce87f" />
             <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
         </shape>
     </item>
@@ -628,8 +624,8 @@ cat > "$WORK/src/res/drawable/bg_input.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1730" />
-    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
+    <solid android:color="#ff0c1a10" />
+    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
     <corners android:radius="10.0dip" />
     <padding android:bottom="8.0dip" android:left="12.0dip" android:right="12.0dip" android:top="8.0dip" />
 </shape>
@@ -658,8 +654,8 @@ cat > "$WORK/src/res/drawable/bg_action_menu.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1730" />
-    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
+    <solid android:color="#ff0c1a10" />
+    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
     <corners android:radius="18.0dip" />
 </shape>
 XML
@@ -670,15 +666,15 @@ cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="27.0dip" />
-            <solid android:color="#263e7bff" />
-            <stroke android:width="5.0dip" android:color="#335d96ff" />
+            <solid android:color="#262fe262" />
+            <stroke android:width="5.0dip" android:color="#335de87f" />
         </shape>
     </item>
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
             <corners android:radius="25.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff1e6fff" android:startColor="#ff2bd9e8" />
-            <stroke android:width="1.5dip" android:color="#ffa9ddff" />
+            <gradient android:angle="0.0" android:endColor="#ff1ec455" android:startColor="#ff3dff66" />
+            <stroke android:width="1.5dip" android:color="#ffa9ffbd" />
         </shape>
     </item>
 </layer-list>
@@ -690,15 +686,15 @@ cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="30.0dip" />
-            <solid android:color="#263e7bff" />
-            <stroke android:width="5.0dip" android:color="#2e5d96ff" />
+            <solid android:color="#262fe262" />
+            <stroke android:width="5.0dip" android:color="#2e5de87f" />
         </shape>
     </item>
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
             <corners android:radius="27.0dip" />
-            <solid android:color="#ff0c1730" />
-            <stroke android:width="1.5dip" android:color="#ff4c86ff" />
+            <solid android:color="#ff0c1a10" />
+            <stroke android:width="1.5dip" android:color="#ff4ce87f" />
         </shape>
     </item>
 </layer-list>
@@ -707,8 +703,8 @@ cat > "$WORK/src/res/drawable/bg_title_pill.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1730" />
-    <stroke android:width="1.0dip" android:color="#ff2e5ba6" />
+    <solid android:color="#ff0c1a10" />
+    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
     <corners android:radius="16.0dip" />
     <padding android:bottom="8.0dip" android:left="16.0dip" android:right="16.0dip" android:top="8.0dip" />
 </shape>
@@ -720,15 +716,15 @@ cat > "$WORK/src/res/drawable/bg_btn_neon.xml" <<'XML'
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="16.0dip" />
-            <solid android:color="#1a3e7bff" />
-            <stroke android:width="4.0dip" android:color="#265d96ff" />
+            <solid android:color="#1a2fe262" />
+            <stroke android:width="4.0dip" android:color="#265de87f" />
         </shape>
     </item>
     <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
         <shape android:shape="rectangle">
             <corners android:radius="14.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff54a0ff" android:startColor="#ff2e6fff" />
-            <stroke android:width="1.0dip" android:color="#ff9fc6ff" />
+            <gradient android:angle="0.0" android:endColor="#ff54e87f" android:startColor="#ff2ee05c" />
+            <stroke android:width="1.0dip" android:color="#ff9fffbd" />
         </shape>
     </item>
 </layer-list>
@@ -737,8 +733,8 @@ cat > "$WORK/src/res/drawable/bg_search_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1730" />
-    <stroke android:width="1.5dip" android:color="#ff3e7bff" />
+    <solid android:color="#ff0c1a10" />
+    <stroke android:width="1.5dip" android:color="#ff2fe262" />
     <corners android:radius="24.0dip" />
     <padding android:bottom="10.0dip" android:left="14.0dip" android:right="12.0dip" android:top="10.0dip" />
 </shape>
@@ -748,7 +744,7 @@ cat > "$WORK/src/res/drawable/ic_neon_search.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18.0dip" android:height="18.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff8deeff"
+    <path android:fillColor="#ff9dffab"
         android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" />
 </vector>
 XML
@@ -757,7 +753,7 @@ cat > "$WORK/src/res/drawable/ic_neon_person.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff35e0f5"
+    <path android:fillColor="#ff2fe262"
         android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
 </vector>
 XML
@@ -766,7 +762,7 @@ cat > "$WORK/src/res/drawable/ic_neon_bars.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff35e0f5"
+    <path android:fillColor="#ff2fe262"
         android:pathData="M4,13h4v7h-4z M10,7h4v13h-4z M16,1h4v19h-4z" />
 </vector>
 XML
@@ -775,9 +771,18 @@ cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="#ff35e0f5" android:state_checked="true" />
-    <item android:color="#ff8296b8" />
+    <item android:color="#ff2fe262" android:state_checked="true" />
+    <item android:color="#ff8fae9c" />
 </selector>
+XML
+cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20.0dip" android:height="20.0dip"
+    android:viewportWidth="24.0" android:viewportHeight="24.0">
+    <path android:fillColor="#ff2fe262"
+        android:pathData="M11,21h-1l1,-7L7.5,14c-0.58,0 -0.57,-0.32 -0.38,-0.66 0.19,-0.34 0.05,-0.08 0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12,17.5 11,21 11,21z" />
+</vector>
 XML
 #  3b) latar gambar tema navy (bg_app utk seluruh aplikasi, bg_config khusus
 #      halaman Config dgn beam neon + watermark logo + peta dunia) — hasil
@@ -793,7 +798,7 @@ for f in bg_action_menu_item.xml bg_dropdown_option.xml; do
   p="$WORK/src/res/drawable/$f"
   assert_cnt=$(grep -c '#ffffffff' "$p" || true)
   if [ "$assert_cnt" -ge 1 ]; then
-    sed -i 's|#ffffffff|#ff0a161c|g' "$p"
+    sed -i 's|#ffffffff|#ff0a140e|g' "$p"
     echo "   $f: solid putih -> navy gelap ($assert_cnt tempat)"
   fi
 done
@@ -847,6 +852,7 @@ old_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" andro
              'android:includeFontPadding="false" android:layout_weight="1.0" android:layout_marginStart="8.0dip" />')
 new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold|italic" android:textColor="#ffffffff" '
              'android:ellipsize="end" android:gravity="center_vertical" android:background="@drawable/bg_title_pill" '
+             'android:drawableStart="@drawable/ic_title_bolt" android:drawablePadding="8.0dip" '
              'android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="@string/app_name" '
              'android:maxLines="1" android:includeFontPadding="false" android:layout_weight="1.0" '
              'android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip" />')
@@ -867,7 +873,7 @@ c = open(p, encoding="utf-8").read()
 old_prof = ('<TextView android:textSize="14.0sp" android:textColor="@color/muted" '
             'android:layout_width="fill_parent" android:layout_height="wrap_content" '
             'android:text="@string/home_profile_label" />')
-new_prof = ('<TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="#ffffffff" '
+new_prof = ('<TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="@color/teal" '
             'android:drawableStart="@drawable/ic_neon_person" android:drawablePadding="8.0dip" '
             'android:layout_width="fill_parent" android:layout_height="wrap_content" '
             'android:text="@string/home_profile_label" />')
@@ -1449,8 +1455,8 @@ cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1730" />
-    <stroke android:width="1.5dip" android:color="#ff3e7bff" />
+    <solid android:color="#ff0c1a10" />
+    <stroke android:width="1.5dip" android:color="#ff2fe262" />
     <corners android:radius="23.0dip" />
 </shape>
 XML

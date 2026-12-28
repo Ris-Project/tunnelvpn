@@ -85,9 +85,9 @@ public final class AppUpdater {
     private static final int C_DIM = 0xFF93A6C9;
     private static final int C_GREEN = 0xFF19D75E;
     private static final int C_GREEN_DK = 0xFF0F9E46;
-    private static final int C_CYAN = 0xFF35CFF5;
+    private static final int C_CYAN = 0xFF35E05C;
     private static final int C_YELLOW = 0xFFFFE14D;
-    private static final int C_LINE = 0xFF3E7BFF;
+    private static final int C_LINE = 0xFF2FE262;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
