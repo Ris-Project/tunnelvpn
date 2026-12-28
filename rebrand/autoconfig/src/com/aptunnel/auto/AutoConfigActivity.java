@@ -420,6 +420,16 @@ public class AutoConfigActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // ==== SEMBUNYIKAN HEADER (permintaan pemilik 2026-12-28): logo +
+        // judul "Config Otomatis" + perisai + deskripsi + tombol Perbarui
+        // tidak ditampilkan — layar langsung dibuka dengan banner/password +
+        // daftar config. Mengambil config baru tetap OTOMATIS saat layar
+        // dibuka (autoRefreshMaybe), jadi tanpa tombol Perbarui pun daftar
+        // tetap segarkan sendiri saat online.
+        headerRow.setVisibility(View.GONE);
+        subtitle.setVisibility(View.GONE);
+        refreshCard.setVisibility(View.GONE);
+
         // ==== isi layar di atas latar ====
         rootF.addView(root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
