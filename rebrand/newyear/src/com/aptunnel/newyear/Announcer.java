@@ -106,14 +106,42 @@ public final class Announcer {
     private static void askNotifPermission(Activity act) {
         try {
             if (Build.VERSION.SDK_INT < 33) return; // TIRAMISU
-            if (act.checkSelfPermission(
-                    "android.permission.POST_NOTIFICATIONS")
+            String perm = "android.permission.POST_NOTIFICATIONS";
+            if (act.checkSelfPermission(perm)
                     == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 return;
             }
-            act.requestPermissions(
-                    new String[]{"android.permission.POST_NOTIFICATIONS"},
-                    4242);
+            android.content.SharedPreferences p = null;
+            boolean asked = false;
+            try {
+                p = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                asked = p.getBoolean("notif_asked", false);
+                p.edit().putBoolean("notif_asked", true).apply();
+            } catch (Throwable ignore) { }
+            // dialog sistem masih bisa muncul? (belum pernah diminta, atau
+            // baru ditolak sekali — bukan "jangan tanya lagi")
+            if (!asked || act.shouldShowRequestPermissionRationale(perm)) {
+                act.requestPermissions(new String[]{perm}, 4242);
+                return;
+            }
+            // DITOLAK PERMANEN: dialog tak akan muncul lagi — tanpa bantuan,
+            // notifikasi (termasuk IKON NOTIF KONEKSI di status bar) tidak
+            // akan pernah kembali. Buka setelan notifikasi aplikasi SEKALI
+            // SAJA supaya tinggal diaktifkan; setelah itu tidak diganggu lagi.
+            try {
+                if (p != null && p.getBoolean("notif_setelan_dibuka", false)) {
+                    return;
+                }
+                if (p != null) {
+                    p.edit().putBoolean("notif_setelan_dibuka", true).apply();
+                }
+                android.content.Intent in = new android.content.Intent(
+                        android.provider.Settings
+                                .ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,
+                                act.getPackageName());
+                act.startActivity(in);
+            } catch (Throwable ignore) { }
         } catch (Throwable ignore) { }
     }
 
