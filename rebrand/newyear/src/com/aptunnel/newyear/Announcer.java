@@ -26,26 +26,25 @@ import java.nio.charset.StandardCharsets;
  * PENGUMUMAN ADMIN -> NOTIFIKASI ANDROID di semua pengguna
  * (permintaan pemilik 2026-12-28: "add notifikasi di atas seperti notif
  * pada umumnya karena admin bisa mengirim pengumuman ke semua pengguna";
- * lanjutan 2026-12-28: "pake nada juga dan walau pun tidak buka aplikasi
- * bc tetep terkirim di notif").
+ * "pake nada juga").
  *
  * CARA KERJA:
  *  - Admin kirim lewat Bot Telegram: /announce <pesan> (hapus: /announce_off).
- *  - Worker admin menyimpan pesan di KV; APK membaca dari DUA tempat:
- *      1) saat aplikasi DIBUKA (dipanggil dari NewYearGreeting.onAppStart,
- *         hook MainActivity.onCreate oleh rebrand.sh), dan
- *      2) BACKGROUND tiap 10 menit via AnnouncePoll (AlarmManager tahan
- *         Doze + BOOT_COMPLETED) — jadi pengumuman TETAP SAMPAI sebagai
- *         notifikasi walau aplikasi tidak sedang dibuka.
+ *  - Worker admin menyimpan pesan di KV; APK membaca SAAT APLIKASI DIBUKA
+ *    (dipanggil dari NewYearGreeting.onAppStart, hook MainActivity.onCreate
+ *    oleh rebrand.sh):
  *      GET https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/announce
  *    -> {"body": "teks"|null, "updated": "YYYY-MM-DD HH:mm"|null}
  *  - Kalau ada pengumuman yang belum pernah ditampilkan (beda timestamp
  *    dengan yang terakhir), tampilkan NOTIFIKASI ANDROID ASLI di status
  *    bar / heads-up DENGAN NADA (suara notifikasi default + getar + lampu;
- *    channel baru aptunnel_pengumuman2 supaya setting suara berlaku —
- *    setting channel tidak bisa diubah setelah dibuat). Ketuk notifikasi
- *    -> membuka aplikasi. Dedup satu prefs ("aptunnel_announce"/"last")
- *    untuk keduanya, jadi tidak dobel.
+ *    channel aptunnel_pengumuman2 supaya setting suara berlaku). Ketuk
+ *    notifikasi -> membuka aplikasi.
+ *  - CATATAN: fitur poll BACKGROUND (AnnouncePoll + BOOT_COMPLETED) sudah
+ *    DIHAPUS atas permintaan pemilik 2026-12-28 ("hapus lagi bc nyh dan
+ *    pungsinya seperti sebelumnya") — kembali perilaku semula: cek hanya
+ *    saat aplikasi dibuka. (Alarm sisa dari build lama jatuh sendiri:
+ *    sekali jalan tanpa receiver, tidak menjadwal ulang, tanpa efek.)
  *  - Android 13+: izin runtime POST_NOTIFICATIONS diminta saat app dibuka.
  */
 public final class Announcer {
@@ -67,31 +66,37 @@ public final class Announcer {
     public static void check(final Activity act) {
         if (act == null) return;
         askNotifPermission(act); // Android 13+: izin notifikasi
-        try {
-            AnnouncePoll.ensureScheduled(
-                    act.getApplicationContext()); // rantai alarm background
-        } catch (Throwable ignore) { }
         new Thread(new Runnable() {
             @Override
             public void run() {
-                String[] ann = null;
+                String json = null;
                 try {
-                    ann = fetchAnnouncement();
+                    json = httpGet(ANNOUNCE_URL + System.currentTimeMillis());
                 } catch (Throwable ignore) {
                     return; // offline / worker mati -> tidak apa-apa
                 }
-                if (ann == null) return;
-                final String fBody = ann[0];
-                final String fUpdated = (ann[1] == null) ? ann[0] : ann[1];
-                // dedup: jangan tampilkan ulang pengumuman yang sama
-                if (fUpdated.equals(lastShown(act))) return;
-                markShown(act, fUpdated);
-                MAIN.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        postNotification(act.getApplicationContext(), fBody);
-                    }
-                });
+                try {
+                    JSONObject o = new JSONObject(json);
+                    String body = o.optString("body", null);
+                    String updated = o.optString("updated", null);
+                    if (body == null || body.trim().length() == 0) return;
+                    final String fBody = body.trim();
+                    final String fUpdated =
+                            (updated == null) ? fBody : updated;
+                    // dedup: jangan tampilkan ulang pengumuman yang sama
+                    try {
+                        SharedPreferences p = act.getSharedPreferences(
+                                PREFS, Context.MODE_PRIVATE);
+                        if (fUpdated.equals(p.getString("last", null))) return;
+                        p.edit().putString("last", fUpdated).apply();
+                    } catch (Throwable t) { /* tetap tampil */ }
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            notifyUser(act, fBody);
+                        }
+                    });
+                } catch (Throwable ignore) { }
             }
         }, "aptunnel-announce").start();
     }
@@ -112,42 +117,7 @@ public final class Announcer {
         } catch (Throwable ignore) { }
     }
 
-    // ---------------------------------- ambil + tampilkan pengumuman
-
-    /**
-     * Ambil pengumuman aktif dari Worker.
-     * @return null kalau tidak ada pengumuman; else {body, updated|null}
-     */
-    static String[] fetchAnnouncement() throws Exception {
-        String json = httpGet(ANNOUNCE_URL + System.currentTimeMillis());
-        JSONObject o = new JSONObject(json);
-        String body = o.optString("body", null);
-        if (body == null || body.trim().length() == 0) return null;
-        return new String[] { body.trim(), o.optString("updated", null) };
-    }
-
-    static String lastShown(Context ctx) {
-        try {
-            SharedPreferences p = ctx.getSharedPreferences(
-                    PREFS, Context.MODE_PRIVATE);
-            return p.getString("last", null);
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    static void markShown(Context ctx, String updated) {
-        try {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putString("last", updated).apply();
-        } catch (Throwable ignore) { }
-    }
-
-    /**
-     * Tampilkan notifikasi DENGAN NADA (dipakai saat app dibuka MAUPUN
-     * dari AnnouncePoll di background).
-     */
-    static void postNotification(Context ctx, String body) {
+    private static void notifyUser(Context ctx, String body) {
         try {
             NotificationManager nm = (NotificationManager)
                     ctx.getSystemService(Context.NOTIFICATION_SERVICE);
