@@ -26,6 +26,7 @@
 
 const KV_KEY = "configs";
 const GREET_KEY = "greeting";   // saklar greeting tahun baru (petasan)
+const ANNOUNCE_KEY = "announce"; // pengumuman admin -> notifikasi pengguna
 const DEFAULT_ADMIN_ID = "7545471466";
 
 // ---------- util ----------
@@ -131,6 +132,26 @@ async function putGreeting(env, petasan, banner) {
     updated: `${t.date} ${t.time}`,
   };
   await env.CONFIG_KV.put(GREET_KEY, JSON.stringify(o));
+  return o;
+}
+
+// ---------- pengumuman admin (broadcast ke semua pengguna) ----------
+
+async function getAnnounce(env) {
+  try {
+    const raw = await env.CONFIG_KV.get(ANNOUNCE_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && typeof o.body === "string") return o;
+    }
+  } catch (e) { /* KV rusak -> pakai default */ }
+  return { body: null, updated: null };
+}
+
+async function putAnnounce(env, body) {
+  const t = nowJakarta();
+  const o = { body: body, updated: body ? `${t.date} ${t.time}` : null };
+  await env.CONFIG_KV.put(ANNOUNCE_KEY, JSON.stringify(o));
   return o;
 }
 
@@ -275,6 +296,9 @@ const HELP = [
   "&#8226; <code>/petasan</code> -&gt; lihat status petasan.",
   "&#8226; <code>/banner_on</code> / <code>/banner_off</code> -&gt; NYALAKAN/MATIKAN banner Tahun Baru di Beranda (OFF = banner kembali semula).",
   "&#8226; <code>/banner</code> -&gt; lihat status banner Tahun Baru.",
+  "&#8226; <code>/announce &lt;pesan&gt;</code> -&gt; BROADCAST: kirim pengumuman ke SEMUA pengguna (tampil sebagai notifikasi di atas/status bar APK).",
+  "&#8226; <code>/announce_off</code> -&gt; hapus pengumuman yang aktif.",
+  "&#8226; <code>/announce</code> -&gt; lihat pengumuman yang sedang aktif.",
   "&#8226; <code>/status</code> -&gt; cek webhook &amp; jumlah config.",
   "&#8226; <code>/setup</code> -&gt; pasang webhook otomatis (sekali saja setelah deploy).",
 ].join("\n");
@@ -344,6 +368,26 @@ async function handleAdminCommand(env, request, chatId, msg) {
       const o = await getGreeting(env);
       await reply(env, chatId,
         `Status banner Tahun Baru: <b>${o.banner ? "NYALA \uD83C\uDF86" : "MATI \uD83D\uDD07"}</b>${o.updated ? `\nTerakhir diubah: ${esc(o.updated)}` : ""}\n\nGanti dengan /banner_on atau /banner_off`);
+      return;
+    }
+
+    case "/announce": {
+      if (!args) {
+        const o = await getAnnounce(env);
+        await reply(env, chatId, o.body
+          ? `Pengumuman aktif (sejak ${esc(o.updated)}):\n\n${esc(o.body)}\n\nHapus dengan /announce_off`
+          : "Tidak ada pengumuman aktif.\n\nKirim pengumuman ke semua pengguna:\n<code>/announce Pengumuman maintenance malam ini jam 8</code>");
+        return;
+      }
+      const o = await putAnnounce(env, args.slice(0, 500));
+      await reply(env, chatId,
+        `\uD83D\uDCE3 Pengumuman TERKIRIM ke semua pengguna (tampil sebagai notifikasi di APK):\n\n${esc(o.body)}\n\n(sejak: ${esc(o.updated)}; hapus dengan /announce_off)`);
+      return;
+    }
+
+    case "/announce_off": {
+      await putAnnounce(env, null);
+      await reply(env, chatId, "\uD83D\uDDD1 Pengumuman dihapus. Pengguna baru tidak akan melihat notifikasi lagi.");
       return;
     }
 
@@ -515,6 +559,16 @@ export default {
       }
       const g = await getGreeting(env);
       return jsonResp(g);
+    }
+
+    // ---- endpoint APK: pengumuman admin (notifikasi semua pengguna) ----
+    // dibaca Announcer setiap aplikasi dibuka:
+    //   {"body": "teks pengumuman"|null, "updated": "YYYY-MM-DD HH:mm"|null}
+    if (path === "/announce" && request.method === "GET") {
+      if (env.FETCH_KEY && url.searchParams.get("key") !== env.FETCH_KEY) {
+        return jsonResp({ error: "key tidak valid" }, 403);
+      }
+      return jsonResp(await getAnnounce(env));
     }
 
     // ---- setWebhook otomatis ----

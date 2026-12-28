@@ -1152,6 +1152,16 @@ else:
     c = c.replace("<application", perm + "<application", 1)
     changed = True
     print("   manifest: permission REQUEST_INSTALL_PACKAGES terpasang")
+# 1b) permission notifikasi (Android 13+) untuk pengumuman admin (/announce)
+if "POST_NOTIFICATIONS" in c:
+    print("   manifest: POST_NOTIFICATIONS sudah ada, skip")
+else:
+    perm2 = ('    <uses-permission '
+             'android:name="android.permission.POST_NOTIFICATIONS"/>\n')
+    assert c.count("<application") == 1, "<application> tidak unik di manifest"
+    c = c.replace("<application", perm2 + "<application", 1)
+    changed = True
+    print("   manifest: permission POST_NOTIFICATIONS terpasang")
 # 2) provider APK update di dalam <application>
 if "UpdateFileProvider" in c:
     print("   manifest: UpdateFileProvider sudah ada, skip")

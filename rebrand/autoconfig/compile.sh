@@ -43,7 +43,8 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java" \
-      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java"
+      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java" \
+      "$HERE/../newyear/src/com/aptunnel/newyear/Announcer.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -108,6 +109,10 @@ grep -aq "release-info/update/version.json" "$OUT" || {
 # NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
 grep -aq "NewYearGreeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2
+  exit 1
+}
+grep -aq "aptunnel_announce" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat Announcer (notifikasi pengumuman admin)" >&2
   exit 1
 }
 grep -aq "workers.dev/greeting" "$OUT" || {
