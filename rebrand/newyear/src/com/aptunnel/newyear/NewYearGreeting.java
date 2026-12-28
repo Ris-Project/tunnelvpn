@@ -63,6 +63,8 @@ public final class NewYearGreeting {
     private static boolean sShownThisProcess = false; // sekali per buka app
     private static MediaPlayer sPlayerSong;
     private static MediaPlayer sPlayerFx;
+    private static boolean sBannerOn = false; // banner tahun baru menempel
+    private static final long BANNER_RECHECK_MS = 2500L;
 
     private NewYearGreeting() { }
 
@@ -116,7 +118,14 @@ public final class NewYearGreeting {
                     @Override
                     public void run() {
                         if (act.isFinishing()) return;
-                        if (fBanner) swapBanner(act);
+                        if (fBanner) {
+                            sBannerOn = true;
+                            swapBanner(act);
+                            // banner TETAP: dipasang ulang tiap 2.5 dtk,
+                            // jadi tetap tampil walau pindah halaman /
+                            // kembali ke Beranda / keluar-masuk aplikasi
+                            MAIN.postDelayed(sBannerKeep, BANNER_RECHECK_MS);
+                        }
                         if (fGreet && !sShownThisProcess) {
                             show(act);
                         }
@@ -128,29 +137,46 @@ public final class NewYearGreeting {
 
     // ================================================== banner tahun baru
     // Saat saklar banner ON: ImageView banner Beranda (MATCH_PARENT x 140dip,
-    // pasangan rebrand 'banner_aptunnel') diganti gambar 'banner_tahunbaru'.
-    // Saat OFF: tidak disentuh -> banner kembali ke semula.
+    // pasangan rebrand 'banner_aptunnel') diganti gambar 'banner_tahunbaru'
+    // dan DIPASANG ULANG otomatis tiap 2.5 dtk selama proses hidup, jadi
+    // banner TETAP TAHUN BARU walau pindah halaman, kembali ke Beranda,
+    // atau keluar-masuk aplikasi. Saat OFF: tidak disentuh -> semula.
+
+    private static final Runnable sBannerKeep = new Runnable() {
+        @Override
+        public void run() {
+            if (!sBannerOn) return;
+            swapBanner(null); // null: pakai activity tersimpan
+            MAIN.postDelayed(sBannerKeep, BANNER_RECHECK_MS);
+        }
+    };
+    private static Activity sBannerAct;
 
     private static void swapBanner(final Activity act) {
         try {
-            int newId = act.getResources().getIdentifier(
-                    "banner_tahunbaru", "drawable", act.getPackageName());
+            final Activity a = (act != null) ? act : sBannerAct;
+            if (a == null || a.isFinishing()) return;
+            if (sBannerAct == null) sBannerAct = a;
+            int newId = a.getResources().getIdentifier(
+                    "banner_tahunbaru", "drawable", a.getPackageName());
             if (newId == 0) return; // build lama tanpa gambar banner
-            ViewGroup content = (ViewGroup) act.getWindow().getDecorView()
+            ViewGroup content = (ViewGroup) a.getWindow().getDecorView()
                     .findViewById(android.R.id.content);
             if (content == null) return;
             java.util.ArrayList<android.widget.ImageView> imgs =
                     new java.util.ArrayList<android.widget.ImageView>();
             collectImageViews(content, imgs);
-            int target = Math.round(dp(act, 140));
-            int tol = dp(act, 3);
+            int target = Math.round(dp(a, 140));
+            int tol = dp(a, 3);
             for (int i = 0; i < imgs.size(); i++) {
                 android.widget.ImageView iv = imgs.get(i);
                 ViewGroup.LayoutParams lp = iv.getLayoutParams();
                 if (iv.getBackground() != null && lp != null
                         && lp.width == ViewGroup.LayoutParams.MATCH_PARENT
-                        && Math.abs(lp.height - target) <= tol) {
+                        && Math.abs(lp.height - target) <= tol
+                        && !"aptunnel_banner_ny".equals(iv.getTag())) {
                     iv.setBackgroundResource(newId);
+                    iv.setTag("aptunnel_banner_ny");
                     return;
                 }
             }
