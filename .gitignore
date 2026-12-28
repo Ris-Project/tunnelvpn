@@ -23,3 +23,5 @@ rebrand/APTunnel.apk
 rebrand/aptunnel.keystore
 apktool.jar
 rebrand/autoconfig-classes3.dex
+# dex hasil compile lokal (default compile.sh tanpa argumen)
+rebrand/autoconfig/classes3.dex

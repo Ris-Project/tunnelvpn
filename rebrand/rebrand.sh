@@ -969,7 +969,10 @@ echo "==> fitur Config Otomatis APTunnel v2 (sumber: Bot Telegram via Worker adm
 # SUMBER LIVE: Worker Cloudflare admin
 #   https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config
 #   (backend Bot Telegram; admin mengirim config lewat bot, lihat
-#   docs/PANDUAN-WORKER.md). Tidak ada auto-update aplikasi.
+#   docs/PANDUAN-WORKER.md).
+# UPDATE APLIKASI (v4): com.aptunnel.update.AppUpdater — cek version.json di
+#   branch release-info (ditulis CI setiap build), banner/dialog update,
+#   unduh APK di dalam aplikasi, lalu dialog pemasangan (Pasang).
 #
 # OFFLINE-FIRST: daftar config di-BUNDEL ke assets APK saat build
 # (configs/configs.json -> assets/configs_aptunnel.json), jadi daftar
@@ -989,14 +992,18 @@ echo "   res/drawable-nodpi/autoconfig_bg.png: $(wc -c < "$WORK/src/res/drawable
 #       perisai header, garis diagonal, ikon segarkan, orang, petir, badge logo,
 #       bar-chart, kalender, perisai centang, pesawat footer — dibaca
 #       AutoConfigActivity via getIdentifier (aman kalau tidak ada)
+#       v4: + autoconfig_wa / autoconfig_lockwarn / autoconfig_spark —
+#         ikon banner "Config ini berisi Password" (foto pemilik 2026-12-28,
+#         hasil scripts/gen_autoconfig_assets2.py)
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
            autoconfig_person autoconfig_bolt autoconfig_logo \
-           autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane; do
+           autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane \
+           autoconfig_wa autoconfig_lockwarn autoconfig_spark; do
   test -f "$ROOT/rebrand/icons/$png.png" \
-    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_autoconfig_assets.py)" >&2; exit 1; }
+    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_autoconfig_assets.py / _assets2.py)" >&2; exit 1; }
   cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
 done
-echo "   ikon tema Config Otomatis: 10 PNG terpasang (shield/stripes/refresh/person/bolt/logo/bars/calendar/shieldcheck/plane)"
+echo "   ikon tema Config Otomatis: 13 PNG terpasang (shield/stripes/refresh/person/bolt/logo/bars/calendar/shieldcheck/plane/wa/lockwarn/spark)"
 #   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
 #      CI meng-compile otomatis setiap build; build lokal pakai
 #      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
@@ -1007,8 +1014,8 @@ if [ -z "${AUTOCONFIG_DEX:-}" ]; then
   exit 1
 fi
 AUTOCONFIG_DEX="$(realpath "$AUTOCONFIG_DEX")"
-# sanity: dex harus berasal dari source TERBARU (offline-first + URL worker,
-# TANPA UpdateChecker — auto-update dihapus permanen)
+# sanity: dex harus berasal dari source TERBARU (offline-first + URL worker
+# + banner Password + AppUpdater)
 if ! grep -aq "configs_aptunnel.json" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kode offline-first." >&2
   echo "  Compile ulang: bash rebrand/autoconfig/compile.sh" >&2
@@ -1030,8 +1037,24 @@ if ! grep -aq "wa.me/6285888801241" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat link wa.me admin (halaman Promo WA) — compile ulang." >&2
   exit 1
 fi
+if ! grep -aq "Config ini berisi Password" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat banner 'Config ini berisi Password' (foto pemilik) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat link Channel WhatsApp (banner Join Channel) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "AppUpdater" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat AppUpdater (update aplikasi di aplikasi) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "release-info/update/version.json" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL version.json (sumber update) — compile ulang." >&2
+  exit 1
+fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX memuat UpdateChecker — auto-update harus TIDAK ada." >&2
+  echo "ERROR: $AUTOCONFIG_DEX memuat UpdateChecker — nama kelas harus AppUpdater." >&2
   exit 1
 fi
 echo "   dex aktivitas: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
@@ -1064,6 +1087,75 @@ if changed:
 else:
     print("   manifest: kedua aktivitas sudah terdaftar, skip")
 PY
+
+#   3b) UPDATE APLIKASI DI DALAM APLIKASI (permintaan pemilik 2026-12-28):
+#       - permission REQUEST_INSTALL_PACKAGES (dialog Pasang APK, Android 8+)
+#       - UpdateFileProvider (provider mini milik APTunnel, HANYA API
+#         framework — androidx FileProvider DIHAPUS R8 di APK dasar) utk
+#         membagikan file APK hasil unduhan ke installer
+#         (authority com.oneftunnel.app.apupdate = getPackageName()+".apupdate")
+#       - hook MainActivity.onCreate -> AppUpdater.onAppStart (dialog update)
+python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+changed = False
+# 1) permission install (sebagai child langsung <manifest>, sebelum <application>)
+if "REQUEST_INSTALL_PACKAGES" in c:
+    print("   manifest: REQUEST_INSTALL_PACKAGES sudah ada, skip")
+else:
+    perm = ('    <uses-permission '
+            'android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n')
+    assert c.count("<application") == 1, "<application> tidak unik di manifest"
+    c = c.replace("<application", perm + "<application", 1)
+    changed = True
+    print("   manifest: permission REQUEST_INSTALL_PACKAGES terpasang")
+# 2) provider APK update di dalam <application>
+if "UpdateFileProvider" in c:
+    print("   manifest: UpdateFileProvider sudah ada, skip")
+else:
+    prov = ('        <provider android:authorities="com.oneftunnel.app.apupdate" '
+            'android:exported="false" android:grantUriPermissions="true" '
+            'android:name="com.aptunnel.update.UpdateFileProvider" />\n')
+    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
+    c = c.replace("</application>", prov + "</application>", 1)
+    changed = True
+    print("   manifest: provider UpdateFileProvider (apupdate) terpasang")
+if changed:
+    open(p, "w", encoding="utf-8").write(c)
+PY
+# 3) hook MainActivity.onCreate -> AppUpdater.onAppStart (cek versi baru saat
+#    aplikasi dibuka; dialog "Update Aplikasi" kalau ada versi lebih baru)
+python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if "AppUpdater;->onAppStart" in c:
+    print("   MainActivity: hook AppUpdater sudah ada, skip")
+else:
+    old = "    invoke-super/range {p0 .. p1}, Lh/l;->onCreate(Landroid/os/Bundle;)V\n"
+    assert c.count(old) == 1, "invoke-super onCreate di MainActivity tidak unik"
+    # p0 = v19 (locals 19) — di luar v0-v15, jadi p0 dimove ke v0 dulu.
+    # v0 aman diclobber: instruksi berikutnya (sget-boolean v0) menulis ulang
+    # v0 sebelum ada yang membacanya.
+    new = (old + "\n"
+           "    move-object/from16 v0, p0\n\n"
+           "    invoke-static {v0}, "
+           "Lcom/aptunnel/update/AppUpdater;->onAppStart(Landroid/app/Activity;)V\n")
+    c = c.replace(old, new, 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   MainActivity: AppUpdater.onAppStart dipasang di onCreate")
+PY
+# verifikasi fitur update aplikasi
+grep -q "REQUEST_INSTALL_PACKAGES" "$WORK/src/AndroidManifest.xml" \
+  || { echo "ERROR: permission REQUEST_INSTALL_PACKAGES tidak ada di manifest" >&2; exit 1; }
+grep -q "com.aptunnel.update.UpdateFileProvider" "$WORK/src/AndroidManifest.xml" \
+  || { echo "ERROR: provider UpdateFileProvider tidak ada di manifest" >&2; exit 1; }
+grep -q "com.oneftunnel.app.apupdate" "$WORK/src/AndroidManifest.xml" \
+  || { echo "ERROR: authority apupdate tidak ada di manifest" >&2; exit 1; }
+grep -q "AppUpdater;->onAppStart" "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" \
+  || { echo "ERROR: hook AppUpdater.onAppStart tidak ada di MainActivity.smali" >&2; exit 1; }
+echo "   fitur update aplikasi: terpasang (permission + provider APK + hook onCreate)"
 #   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
 #      teks berjalan 'DILARANG KERAS' (di atas panel profil)
 # CATATAN v5: tombol besar 'CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)' TIDAK
@@ -1256,11 +1348,12 @@ test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
   || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
            autoconfig_person autoconfig_bolt autoconfig_logo \
-           autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane; do
+           autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane \
+           autoconfig_wa autoconfig_lockwarn autoconfig_spark; do
   test -f "$WORK/src/res/drawable-nodpi/$png.png" \
     || { echo "ERROR: $png.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
 done
-echo "   fitur Config Otomatis v2: terpasang (tanpa auto-update)"
+echo "   fitur Config Otomatis v4: terpasang (banner Password + Join Channel + AppUpdater)"
 
 echo "==> halaman PROMO WA (tombol ke-4 nav bawah) — kartu promosi pindah dari Beranda"
 # Kartu promosi 'OPEN JASA WA BUSINESS' TIDAK lagi dibuat di Beranda
@@ -1464,12 +1557,14 @@ grep -q "move p0, v1" smali*/p3/w.smali \
   || { echo "ERROR: mapping SYSTEM->MODE_NIGHT_YES tidak ada di p3/w" >&2; exit 1; }
 echo "   mode gelap default saat pertama kali buka: terpasang"
 
-echo "==> set versionCode (monoton naik antar build yang dipublish)"
+echo "==> set versionCode + versionName (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
 # balik ke 153, build baru tidak bisa ter-install menggantikan APK release
 # terakhir (165) karena Android menolak downgrade. CI memberi
 # APTUNNEL_VERSION_CODE=152+GITHUB_RUN_NUMBER (monoton naik tiap run);
 # build lokal tanpa env: fallback bump +1.
+# versionName ikut diset (APTUNNEL_VERSION_NAME, mis. "1.0.189") supaya yang
+# tampil di Info aplikasi & AppUpdater konsisten dengan version.json.
 python3 - "$WORK/src/apktool.yml" <<'PY'
 import os, re, sys
 p = sys.argv[1]
@@ -1485,6 +1580,12 @@ else:
     src = "bump otomatis (+1, build lokal)"
 c2, n = re.subn(r"versionCode:\s*\d+", f"versionCode: {env}", c, count=1)
 assert n == 1, "versionCode tidak ditemukan di apktool.yml"
+vn = os.environ.get("APTUNNEL_VERSION_NAME", "").strip()
+if vn:
+    assert re.fullmatch(r"[0-9A-Za-z._-]+", vn), "APTUNNEL_VERSION_NAME aneh: %r" % vn
+    c2, n2 = re.subn(r"versionName:\s*'?[^'\n]*'?", f"versionName: {vn}", c2, count=1)
+    assert n2 == 1, "versionName tidak ditemukan di apktool.yml"
+    src += f", versionName {vn}"
 open(p, "w", encoding="utf-8").write(c2)
 print(f"   versionCode -> {env} ({src})")
 PY

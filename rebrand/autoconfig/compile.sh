@@ -17,12 +17,16 @@
 # Di CI (.github/workflows/build-aptunnel.yml) langkah "Compile Config
 # Otomatis" mengerjakan hal yang sama otomatis pada setiap build.
 #
-# v2: AutoConfigActivity (TANPA UpdateChecker — auto-update sudah
-# dihapus permanen). Sumber daftar config = Worker Cloudflare admin
-# (backend Bot Telegram), bukan GitHub.
+# v2: AutoConfigActivity (sumber daftar config = Worker Cloudflare admin,
+#      backend Bot Telegram, bukan GitHub).
 # v3: + PromoWaActivity — halaman tombol ke-4 nav bawah 'Promo WA'
 #      (kartu promosi WA Business pindah dari Beranda ke halaman sendiri;
 #      permintaan pemilik 2026-12-25).
+# v4: + AppUpdater (com.aptunnel.update) — UPDATE APLIKASI DI DALAM
+#      APLIKASI (permintaan pemilik 2026-12-28): cek version.json dari
+#      branch release-info, banner/dialog update, unduh APK di aplikasi,
+#      lalu dialog pemasangan. Kelas bernama AppUpdater — BUKAN
+#      "UpdateChecker" (nama fitur lama yang dulu dihapus).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -36,7 +40,9 @@ trap 'rm -rf "$WORK"' EXIT
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       -d "$WORK/classes" \
       "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
-      "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java"
+      "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
+      "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
+      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -76,8 +82,30 @@ grep -aq "wa.me/6285888801241" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat link wa.me admin (PromoWaActivity lama?)" >&2
   exit 1
 }
+# banner Password + Join Channel WA (foto pemilik 2026-12-28)
+grep -aq "Config ini berisi Password" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat banner 'Config ini berisi Password'" >&2
+  exit 1
+}
+grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat link Channel WhatsApp (banner Join Channel)" >&2
+  exit 1
+}
+grep -aq "autoconfig_lockwarn" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat ikon gembok banner Password — source lama?" >&2
+  exit 1
+}
+# AppUpdater: update aplikasi di dalam aplikasi (permintaan pemilik 2026-12-28)
+grep -aq "AppUpdater" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat AppUpdater (update aplikasi di aplikasi)" >&2
+  exit 1
+}
+grep -aq "release-info/update/version.json" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat URL version.json (sumber update)" >&2
+  exit 1
+}
 if grep -aq "UpdateChecker" "$OUT"; then
-  echo "ERROR: dex hasil memuat UpdateChecker — auto-update harus TIDAK ada" >&2
+  echo "ERROR: dex hasil memuat UpdateChecker — pakai nama kelas AppUpdater" >&2
   exit 1
 fi
 echo "OK: $OUT ($(wc -c < "$OUT") bytes)"

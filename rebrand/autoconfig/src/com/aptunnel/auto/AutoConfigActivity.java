@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -50,6 +51,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import com.aptunnel.update.AppUpdater;
 
 /**
  * Config Otomatis APTunnel (v2 — sumber: Bot Telegram admin via Worker).
@@ -120,6 +123,16 @@ public class AutoConfigActivity extends Activity {
     private static final int C_BTN_FILL_B = 0xFF0D2E8E;
     private static final int C_PILL_FILL = 0xE60C1730; // pill info/status
     private static final int C_INSTALL_FILL = 0x4D1E56B8; // tombol pasang: biru transparan (foto pemilik)
+
+    // banner Password (foto pemilik): kuning neon + hijau WA
+    private static final int C_WARN = 0xFFFFE14D;      // kuning neon border/teks
+    private static final int C_WARN_CARD = 0xE6101408; // latar kartu gelap kemerah-hijauan
+    private static final int C_WA_GREEN = 0xFF19D75E;  // gradien tombol WA
+    private static final int C_WA_GREEN_DK = 0xFF0F9E46;
+
+    // Channel WhatsApp resmi APTunnel (senada tombol "Gabung Channel" Beranda)
+    private static final String WA_CHANNEL =
+            "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -321,6 +334,15 @@ public class AutoConfigActivity extends Activity {
         rlp.topMargin = dp(12);
         root.addView(refreshCard, rlp);
 
+        // ==== banner "Config ini berisi Password" + tombol Join Channel WA ====
+        // (foto pemilik 2026-12-28): kartu bergaris kuning neon di bawah tombol
+        // Perbarui — peringatan password + ajakan join channel WhatsApp untuk
+        // dapat update password terbaru. Klik di mana saja -> buka channel WA.
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = dp(10);
+        root.addView(buildPasswordBanner(), plp);
+
         updatedView = new TextView(this);
         updatedView.setTextColor(C_BRIGHT);
         updatedView.setTextSize(11f);
@@ -405,6 +427,13 @@ public class AutoConfigActivity extends Activity {
         setContentView(rootF, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // UPDATE APLIKASI DI DALAM APLIKASI: kalau CI menerbitkan versi baru,
+        // banner "Update Aplikasi Tersedia" muncul otomatis di paling atas
+        // layar ini (unduh APK langsung di aplikasi, tanpa browser).
+        try {
+            AppUpdater.attachBanner(this, root, 0);
+        } catch (Throwable ignore) { /* fitur update opsional */ }
+
         // LANGSUNG TAMPIL: render daftar bawaan/cache tanpa jaringan.
         // Parsing JSON-nya kecil (beberapa KB), aman di UI thread.
         showLocalList();
@@ -412,6 +441,165 @@ public class AutoConfigActivity extends Activity {
         // OTOMATIS: saat layar dibuka online, segarkan daftar dari server
         // admin (dibatasi maksimal 1x per menit biar tidak spam request).
         autoRefreshMaybe();
+    }
+
+    /** Banner "Config ini berisi Password" (foto pemilik 2026-12-28):
+     *  kartu gelap bergaris kuning neon + halo glow, gembok emas di atas bar
+     *  hazard, judul putih+kuning, ajakan join channel WA (kata "update
+     *  password" kuning), tombol hijau "Join Channel" dengan glyph WhatsApp,
+     *  aksen garis kuning '//' di atas tombol dan emoji tangan penunjuk. */
+    private View buildPasswordBanner() {
+        // halo glow kuning di sekeliling kartu (FrameLayout beralas lembut)
+        FrameLayout glow = new FrameLayout(this);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setCornerRadius(dp(24));
+        halo.setColor(0x30FFE14D);
+        glow.setBackground(halo);
+        glow.setClickable(true);
+        glow.setFocusable(true);
+        int gp = dp(4);
+        glow.setPadding(gp, gp, gp, gp);
+        glow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openWaChannel();
+            }
+        });
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(20));
+        bg.setColor(C_WARN_CARD);
+        bg.setStroke(dp(2), C_WARN);
+        card.setBackground(bg);
+        card.setPadding(dp(10), dp(10), dp(8), dp(10));
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openWaChannel();
+            }
+        });
+
+        // kiri: gembok emas di atas bar hazard kuning-hitam
+        ImageView lock = iconView("autoconfig_lockwarn", dp(46), dp(52));
+        if (lock != null) {
+            card.addView(lock, new LinearLayout.LayoutParams(dp(46), dp(52)));
+        }
+
+        // tengah: judul + ajakan join channel
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        clp.leftMargin = dp(9);
+        clp.rightMargin = dp(6);
+
+        TextView t1 = new TextView(this);
+        String s1 = "Config ini berisi Password";
+        SpannableString ss1 = new SpannableString(s1);
+        int y1 = s1.lastIndexOf("Password");
+        if (y1 >= 0) {
+            ss1.setSpan(new ForegroundColorSpan(C_WARN), y1, s1.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        t1.setText(ss1);
+        t1.setTextColor(Color.WHITE);
+        t1.setTextSize(15f);
+        t1.setTypeface(Typeface.DEFAULT_BOLD);
+        col.addView(t1);
+
+        TextView t2 = new TextView(this);
+        String s2 = "Pastikan join Channel WhatsApp kami untuk mendapatkan "
+                + "update password terbaru!";
+        SpannableString ss2 = new SpannableString(s2);
+        int y2 = s2.indexOf("update password");
+        if (y2 >= 0) {
+            ss2.setSpan(new ForegroundColorSpan(C_WARN), y2, y2 + "update password".length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ss2.setSpan(new StyleSpan(Typeface.BOLD), y2, y2 + "update password".length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        t2.setText(ss2);
+        t2.setTextColor(0xFFE8EEF8);
+        t2.setTextSize(11f);
+        t2.setLineSpacing(dp(1), 1f);
+        col.addView(t2);
+
+        card.addView(col, clp);
+
+        // kanan: tombol hijau "Join Channel" (glyph WhatsApp + teks 2 baris)
+        LinearLayout join = new LinearLayout(this);
+        join.setOrientation(LinearLayout.HORIZONTAL);
+        join.setGravity(Gravity.CENTER);
+        GradientDrawable jbg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_WA_GREEN, C_WA_GREEN_DK});
+        jbg.setCornerRadius(dp(16));
+        jbg.setStroke(dp(1), 0xFF5CFF9D);
+        join.setBackground(jbg);
+        join.setPadding(dp(9), dp(7), dp(9), dp(7));
+        join.setClickable(true);
+        join.setFocusable(true);
+        join.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openWaChannel();
+            }
+        });
+
+        ImageView wa = iconView("autoconfig_wa", dp(20), dp(20));
+        if (wa != null) {
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            wlp.rightMargin = dp(5);
+            join.addView(wa, wlp);
+        }
+        TextView jt = new TextView(this);
+        jt.setText("Join\nChannel");
+        jt.setTextColor(Color.WHITE);
+        jt.setTextSize(11f);
+        jt.setTypeface(Typeface.DEFAULT_BOLD);
+        jt.setGravity(Gravity.CENTER);
+        join.addView(jt, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(join, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        glow.addView(card, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // aksen: dua garis kuning '//' di pojok kanan atas kartu (di atas tombol)
+        ImageView spark = iconView("autoconfig_spark", dp(24), dp(16));
+        if (spark != null) {
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                    dp(24), dp(16), Gravity.TOP | Gravity.END);
+            slp.rightMargin = dp(4);
+            spark.setLayoutParams(slp);
+            glow.addView(spark);
+        }
+        // emoji tangan penunjuk di pojok kanan bawah (senada foto pemilik)
+        TextView hand = new TextView(this);
+        hand.setText("\uD83D\uDC46");
+        hand.setTextSize(21f);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        hlp.rightMargin = dp(2);
+        hlp.bottomMargin = dp(0);
+        hand.setLayoutParams(hlp);
+        glow.addView(hand);
+
+        return glow;
+    }
+
+    /** Buka Channel WhatsApp resmi APTunnel (banner Join Channel). */
+    private void openWaChannel() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA_CHANNEL)));
+        } catch (Throwable t) {
+            Toast.makeText(this, "Link channel: " + WA_CHANNEL, Toast.LENGTH_LONG).show();
+        }
     }
 
     private int dp(int v) {
@@ -439,20 +627,41 @@ public class AutoConfigActivity extends Activity {
     }
 
     /** Teks info admin RINGKAS dalam pill: "Sumber: <asal daftar>   |   Diperbarui
-     *  admin: <tanggal>" — tanggal cyan + bold (mockup pemilik). */
+     *  admin: [kalender] <tanggal>" — tanggal cyan + bold, ikon kalender kecil
+     *  di depannya (mockup pemilik). */
     private CharSequence updatedText(String sourceLabel, String updated) {
         if (TextUtils.isEmpty(updated)) {
             return "Sumber: " + sourceLabel;
         }
         String head = "Sumber: " + sourceLabel + "   |   Diperbarui admin: ";
-        String base = head + updated;
+        // satu spasi di depan tanggal digantikan ikon kalender (ImageSpan)
+        String base = head + " " + updated;
         SpannableString ss = new SpannableString(base);
         int s = head.length();
+        Bitmap cal = scaledIconBitmap("autoconfig_calendar", dp(14));
+        if (cal != null) {
+            ss.setSpan(new ImageSpan(this, cal, ImageSpan.ALIGN_BASELINE),
+                    s, s + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         ss.setSpan(new ForegroundColorSpan(C_CYAN), s, base.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         ss.setSpan(new StyleSpan(Typeface.BOLD), s, base.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return ss;
+    }
+
+    /** Bitmap drawable dgn nama, diskalakan ke ukuran dip — null kalau tidak ada. */
+    private Bitmap scaledIconBitmap(String name, int sizePx) {
+        try {
+            int r = rid(name);
+            if (r == 0) return null;
+            Bitmap src = BitmapFactory.decodeResource(getResources(), r);
+            if (src == null) return null;
+            if (src.getWidth() == sizePx && src.getHeight() == sizePx) return src;
+            return Bitmap.createScaledBitmap(src, sizePx, sizePx, true);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     // ---------- daftar bawaan / cache (tanpa internet) ----------
