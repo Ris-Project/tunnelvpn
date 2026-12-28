@@ -55,7 +55,7 @@ Cek status kapan saja: `/status` di chat bot (webhook, pending, jumlah config).
 | `/nama 2 Confix XL`            | ganti nama config nomor 2                  |
 | Kirim file **.json** daftar    | ganti seluruh daftar (format di bawah)     |
 | Kirim file **.txt** berisi link| ditambahkan                                |
-| `/lihat`                       | lihat daftar aktif                         |
+| `/lihat`                       | lihat daftar aktif — **link penuh bisa disalin** (tap link di dalam kotak); daftar panjang dipaging dengan tombol ⬅️ ➡️ |
 | `/hapus`                       | kosongkan daftar                           |
 | `/status`                      | cek webhook & jumlah config                |
 | `/setup`                       | pasang webhook otomatis                    |

@@ -81,6 +81,16 @@ async function reply(env, chatId, htmlText) {
   });
 }
 
+async function replyMarkup(env, chatId, htmlText, markup) {
+  await tg(env, "sendMessage", {
+    chat_id: chatId,
+    text: htmlText,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(markup ? { reply_markup: markup } : {}),
+  });
+}
+
 // ---------- penyimpanan (KV) ----------
 
 function emptyList() {
@@ -252,6 +262,58 @@ function validateListObject(o) {
   return null;
 }
 
+// ---------- tampilan daftar config (/lihat) ----------
+// (permintaan pemilik 2026-12-29: link config harus BISA DISALIN penuh —
+//  tidak lagi dipotong "..." — dan kalau daftar kepanjangan, pakai tombol
+//  halaman ⬅️ ➡️, bukan satu pesan raksasa)
+
+// Satu entri: nomor, nama, catatan, lalu LINK PENUH di dalam <code>.
+// Di aplikasi Telegram, tap kotak kode -> "Copy Text" -> link penuh tersalin.
+function cfgEntryHtml(i, c) {
+  return `${i + 1}. <b>${esc(c.name)}</b>${c.note ? `\n    ${esc(c.note)}` : ""}\n    <code>${esc(c.link)}</code>`;
+}
+
+// Bagi daftar jadi halaman: maks 6 config/halaman dan total ±3500 char
+// (batas pesan Telegram 4096 char, jadi link sepanjang apa pun tetap aman).
+function paginateConfigs(configs) {
+  const MAX_ENTRIES = 6, MAX_CHARS = 3500;
+  const pages = [];
+  let cur = [], curLen = 0;
+  for (let i = 0; i < configs.length; i++) {
+    const t = cfgEntryHtml(i, configs[i]);
+    if (cur.length && (cur.length >= MAX_ENTRIES || curLen + t.length > MAX_CHARS)) {
+      pages.push(cur);
+      cur = [];
+      curLen = 0;
+    }
+    cur.push(t);
+    curLen += t.length + 1;
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
+}
+
+// Teks + tombol halaman utk 1 halaman; page di-clamp ke rentang yang ada.
+function renderConfigPage(list, page) {
+  const pages = paginateConfigs(list.configs);
+  if (!pages.length) return null;
+  const p = Math.min(Math.max(page, 0), pages.length - 1);
+  const text =
+    `<b>Daftar config (${list.configs.length})</b>${pages.length > 1 ? ` — hal. ${p + 1}/${pages.length}` : ""}\n` +
+    `${pages[p].join("\n")}\n\n` +
+    `Terakhir diperbarui: ${esc(list.updated)}\n` +
+    `&#128073; Tap link di dalam kotak untuk menyalin link <b>penuh</b>.`;
+  let markup = null;
+  if (pages.length > 1) {
+    const nav = [];
+    if (p > 0) nav.push({ text: "⬅️ Sebelumnya", callback_data: `cfgp:${p - 1}` });
+    nav.push({ text: `${p + 1}/${pages.length}`, callback_data: "cfgp:noop" });
+    if (p < pages.length - 1) nav.push({ text: "Berikutnya ➡️", callback_data: `cfgp:${p + 1}` });
+    markup = { inline_keyboard: [nav] };
+  }
+  return { text, markup };
+}
+
 // ---------- perintah bot ----------
 
 const HELP = [
@@ -270,7 +332,7 @@ const HELP = [
   "&#8226; <code>/nama 2 Confix XL</code> -&gt; ganti nama config nomor 2.",
   "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar.",
   "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
-  "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini.",
+  "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini (link ditampilkan <b>PENUH</b> &amp; bisa disalin — tap link di dalam kotak; kalau daftar panjang, pindah halaman dengan tombol ⬅️ ➡️).",
   "&#8226; <code>/hapus</code> -&gt; kosongkan daftar.",
   "&#8226; <code>/petasan_on</code> / <code>/petasan_off</code> -&gt; NYALAKAN/MATIKAN greeting Tahun Baru + petasan di Beranda APK.",
   "&#8226; <code>/petasan</code> -&gt; lihat status petasan.",
@@ -296,7 +358,7 @@ async function handleAdminCommand(env, request, chatId, msg) {
       const origin = new URL(request.url).origin;
       const r = await tg(env, "setWebhook", {
         url: `${origin}/telegram`,
-        allowed_updates: ["message"],
+        allowed_updates: ["message", "callback_query"],
         drop_pending_updates: true,
         ...(env.WEBHOOK_SECRET ? { secret_token: env.WEBHOOK_SECRET } : {}),
       });
@@ -362,9 +424,8 @@ async function handleAdminCommand(env, request, chatId, msg) {
     case "/lihat": {
       const list = await getList(env);
       if (!list.configs.length) { await reply(env, chatId, "Daftar config <b>KOSONG</b>."); return; }
-      const lines = list.configs.map((c, i) =>
-        `${i + 1}. <b>${esc(c.name)}</b>\n    <code>${esc(c.link.length > 60 ? c.link.slice(0, 60) + "..." : c.link)}</code>${c.note ? `\n    ${esc(c.note)}` : ""}`);
-      await reply(env, chatId, `<b>Daftar config (${list.configs.length})</b>\n${lines.join("\n")}\n\nTerakhir diperbarui: ${esc(list.updated)}`);
+      const r = renderConfigPage(list, 0);
+      await replyMarkup(env, chatId, r.text, r.markup);
       return;
     }
 
@@ -457,6 +518,9 @@ async function handleDocument(env, chatId, msg) {
 }
 
 async function handleUpdate(env, request, update) {
+  // tombol halaman daftar config (⬅️ ➡️) dari pesan /lihat
+  if (update.callback_query) { await handleCallback(env, update.callback_query); return; }
+
   const msg = update.message;
   if (!msg || !msg.chat) return;
   const chatId = String(msg.chat.id);
@@ -474,6 +538,30 @@ async function handleUpdate(env, request, update) {
 
   if (msg.document) { await handleDocument(env, chatId, msg); return; }
   await handleAdminCommand(env, request, chatId, msg);
+}
+
+// Tombol ⬅️ / ➡️ pada pesan /lihat: edit pesan yang sama ke halaman lain.
+async function handleCallback(env, cb) {
+  // hentikan "loading" di tombol apa pun hasilnya
+  await tg(env, "answerCallbackQuery", { callback_query_id: cb.id });
+  if (!env.BOT_TOKEN) return;
+  const msg = cb.message;
+  if (!msg || !msg.chat) return;
+  const chatId = String(msg.chat.id);
+  if (chatId !== String(env.ADMIN_ID || DEFAULT_ADMIN_ID)) return;
+  const m = /^cfgp:(\d+|noop)$/.exec(String(cb.data || ""));
+  if (!m || m[1] === "noop") return;
+  const list = await getList(env);
+  if (!list.configs.length) { await reply(env, chatId, "Daftar config <b>KOSONG</b> — kirim /lihat lagi."); return; }
+  const r = renderConfigPage(list, parseInt(m[1], 10));
+  await tg(env, "editMessageText", {
+    chat_id: chatId,
+    message_id: msg.message_id,
+    text: r.text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(r.markup ? { reply_markup: r.markup } : {}),
+  });
 }
 
 // ---------- router ----------
@@ -526,7 +614,7 @@ export default {
       const origin = url.origin;
       const r = await tg(env, "setWebhook", {
         url: `${origin}/telegram`,
-        allowed_updates: ["message"],
+        allowed_updates: ["message", "callback_query"],
         drop_pending_updates: true,
         ...(env.WEBHOOK_SECRET ? { secret_token: env.WEBHOOK_SECRET } : {}),
       });
