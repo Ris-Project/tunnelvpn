@@ -53,7 +53,6 @@ Cek status kapan saja: `/status` di chat bot (webhook, pending, jumlah config).
 | `/tambah` + link               | ditambahkan                                |
 | `/ganti` + link                | ganti seluruh daftar                       |
 | `/nama 2 Confix XL`            | ganti nama config nomor 2                  |
-| `/kuota 5 65`                  | set **KUOTA** config #5 = 65/100 — batas 100 orang **GLOBAL** semua config (custom batas: `/kuota 5 65/150`; kosongkan: `/kuota 5 0`; alias `/pakai`) |
 | Kirim file **.json** daftar    | ganti seluruh daftar (format di bawah)     |
 | Kirim file **.txt** berisi link| ditambahkan                                |
 | `/lihat`                       | lihat daftar aktif — **link penuh bisa disalin** (tap link di dalam kotak); daftar panjang dipaging dengan tombol ⬅️ ➡️ |
@@ -77,12 +76,6 @@ Jabar | vmess://...
   "Confix XL"); kalau tidak ada juga, otomatis `Config Admin #N (tanggal)`.
 - Ganti nama config yang sudah masuk daftar: **`/nama <nomor> <nama baru>`**
   (nomor dari `/lihat`), contoh: `/nama 1 Confix XL`.
-- **Kuota** (permintaan 2026-12-30, revisi istilah 'bukan pakai tapi kuota'):
-  batas **100 orang GLOBAL** bawaan semua config. Segmen terakhir pesan boleh
-  `65/100` (`Nama | link | catatan | 65/100`) dan update angkanya kapan saja
-  dengan **`/kuota <nomor> <terpakai>[/<batas>]`**. APK menampilkan persen +
-  bar di kartu config — 100% = penuh (merah); `/lihat` menampilkan
-  `Kuota: 65/100 (65%)`.
 
 Format file `.json` (sama dengan yang dibaca APK):
 

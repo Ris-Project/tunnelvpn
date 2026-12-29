@@ -21,36 +21,6 @@ Ketiga baris di atas menghasilkan kartu **Confix XL**, **ILFix**, dan
   /lihat).
 - Daftar lengkap perintah bot: **[docs/PANDUAN-WORKER.md](../docs/PANDUAN-WORKER.md)**.
 
-## KUOTA config (persen terpakai, permintaan 2026-12-30)
-
-Tiap config dibatasi **100 ORANG** — batas 100 ini **GLOBAL**: otomatis
-berlaku untuk semua config, tidak perlu ditulis ulang tiap kali. APK
-menampilkan **persen + bar kemajuan** di kartu config (100% = penuh, merah)
-supaya pengguna tahu config mana yang masih ada slot. Dua cara mengisinya:
-
-1. **Saat mengirim config** — segmen terakhir boleh `terpakai/batas`:
-
-   ```
-   Confix XL | vless://... | bebas kuota | 65/100
-   Telkomsel Maxstream | vmess://... | 12/50
-   ```
-
-   (batas tidak ditulis -> otomatis **100** — kuota 100 = batasan 100 orang).
-
-2. **Update kapan saja** lewat perintah bot (nomor dari /lihat):
-
-   ```
-   /kuota 5 65        -> config #5 terpakai 65/100 (batas 100 otomatis)
-   /kuota 5 65/150    -> config dengan batas berbeda (custom 150)
-   /kuota 5 0         -> kosongkan info kuota (persen disembunyikan)
-   ```
-
-   `/lihat` juga menampilkan baris `Kuota: 65/100 (65%)`. Perintah lama
-   `/pakai` masih diterima sebagai alias.
-
-Info kuota hanya **angka untuk ditampilkan** — tidak membatasi apa pun di
-sisi server; admin yang menjaga angkanya tetap akurat.
-
 ## Dua tempat daftar config
 
 1. **Sumber LANGSUNG (utama): Bot Telegram admin via Worker Cloudflare**
@@ -69,8 +39,7 @@ sisi server; admin yang menjaga angkanya tetap akurat.
        "configs": [
          { "name": "Config Admin #1 (25 Des 2026)",
            "link": "aptunnel://c/...", "date": "2026-12-25",
-           "note": "keterangan singkat",
-         "used": 65, "quota": 100 }
+           "note": "keterangan singkat" }
        ]
      }
      ```

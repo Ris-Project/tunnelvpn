@@ -1160,13 +1160,15 @@ if ! grep -aq "donasi_qris" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat nama aset donasi_qris (source lama?) — compile ulang." >&2
   exit 1
 fi
-# info PEMAKAIAN config (permintaan pemilik 2026-12-30): persen + bar
-if ! grep -aq "quota" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat field pemakaian quota (source lama?) — compile ulang." >&2
+# Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
+# ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
+# kuota (persen + bar) di kartu config.
+if grep -aq "buildUsageRow" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat sisa baris kuota (buildUsageRow) — fitur kuota harus sudah dihapus." >&2
   exit 1
 fi
-if ! grep -aq "Penuh " "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat label 'Penuh' pemakaian (source lama?) — compile ulang." >&2
+if grep -aq "Kuota " "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat label 'Kuota ' — fitur kuota harus sudah dihapus." >&2
   exit 1
 fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then

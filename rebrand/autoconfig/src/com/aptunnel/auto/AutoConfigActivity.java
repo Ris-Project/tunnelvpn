@@ -187,11 +187,6 @@ public class AutoConfigActivity extends Activity {
         String link;
         String date;
         String note;
-        // PEMAKAIAN (permintaan pemilik 2026-12-30): tiap config dibatasi
-        // 100 orang — admin update angkanya lewat Bot (/pakai), APK menampilkan
-        // persen + bar. -1 = tidak ada info (baris pemakaian disembunyikan).
-        int used = -1;
-        int quota = -1;
     }
 
     @Override
@@ -1312,34 +1307,6 @@ public class AutoConfigActivity extends Activity {
                 if (TextUtils.isEmpty(it.name)) it.name = "Config " + (i + 1);
                 it.date = e.optString("date", "").trim();
                 it.note = e.optString("note", "").trim();
-                // PEMAKAIAN (permintaan pemilik 2026-12-30): field opsional
-                // "used"/"quota" dari admin — terima angka ("used": 65) ATAU
-                // teks ("used": "65/100"). Quota kosong -> batas bawaan 100.
-                Object u = e.opt("used");
-                if (u instanceof Number) {
-                    it.used = ((Number) u).intValue();
-                } else if (u instanceof String) {
-                    String su = ((String) u).trim();
-                    int sl = su.indexOf('/');
-                    try {
-                        if (sl > 0) {
-                            it.used = Integer.parseInt(su.substring(0, sl).trim());
-                            it.quota = Integer.parseInt(su.substring(sl + 1).trim());
-                        } else if (su.length() > 0) {
-                            it.used = Integer.parseInt(su);
-                        }
-                    } catch (NumberFormatException ignore) { }
-                }
-                Object q = e.opt("quota");
-                if (q instanceof Number) {
-                    it.quota = ((Number) q).intValue();
-                } else if (q instanceof String) {
-                    try {
-                        it.quota = Integer.parseInt(((String) q).trim());
-                    } catch (NumberFormatException ignore) { }
-                }
-                if (it.used >= 0 && it.quota <= 0) it.quota = 100;
-                if (it.used < 0) it.quota = -1;
                 items.add(it);
             }
         }
@@ -1440,71 +1407,6 @@ public class AutoConfigActivity extends Activity {
      *  kolom kanan: ikon bar-chart oranye + nama + badge BARU\uD83D\uDD25, baris
      *  tanggal/note (kalender + perisai hijau), lalu tombol pemasangan pill
      *  neon cyan dengan panah putih. */
-    /** Baris KUOTA config (permintaan pemilik 2026-12-30: 'ada % agar tau
-     *  banyak mana yang di pake, jika pull berarti 100% — dibatasi 100 orang
-     *  per config'; revisi istilah: 'bukan pakai tapi kuota', batas 100
-     *  GLOBAL bawaan semua config): persen bold + bar kemajuan tipis
-     *  proporsional (LinearLayout weights) + label "Kuota used/quota".
-     *  Warna: cyan (aman) -> kuning (>=80%) -> merah "Penuh" (100%). */
-    private View buildUsageRow(Item it) {
-        int quota = it.quota > 0 ? it.quota : 100;
-        int used = Math.max(0, it.used);
-        int pct = quota > 0 ? (int) Math.round(used * 100.0 / quota) : 0;
-        if (pct > 100) pct = 100;
-        boolean full = used >= quota;
-        boolean hi = !full && pct >= 80;
-        int color = full ? 0xFFFF5252 : (hi ? 0xFFFFC63A : C_CYAN_HI);
-
-        LinearLayout use = new LinearLayout(this);
-        use.setOrientation(LinearLayout.HORIZONTAL);
-        use.setGravity(Gravity.CENTER_VERTICAL);
-        use.setPadding(0, dp(9), 0, 0);
-
-        TextView pctv = new TextView(this);
-        pctv.setText(full ? "Penuh " + pct + "%" : pct + "%");
-        pctv.setTextColor(color);
-        pctv.setTextSize(12f);
-        pctv.setTypeface(Typeface.DEFAULT_BOLD);
-        use.addView(pctv, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // bar kemajuan: track rounded transparan + isi warna proporsional
-        LinearLayout track = new LinearLayout(this);
-        track.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable tb = new GradientDrawable();
-        tb.setColor(0x26FFFFFF);
-        tb.setCornerRadius(dp(3));
-        track.setBackground(tb);
-        if (pct > 0) {
-            View fill = new View(this);
-            GradientDrawable fb = new GradientDrawable();
-            fb.setColor(color);
-            fb.setCornerRadius(dp(3));
-            fill.setBackground(fb);
-            track.addView(fill, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, pct));
-        }
-        if (pct < 100) {
-            View rest = new View(this);
-            track.addView(rest, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 100 - pct));
-        }
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(7), 1f);
-        tlp.leftMargin = dp(8);
-        tlp.rightMargin = dp(8);
-        use.addView(track, tlp);
-
-        TextView cnt = new TextView(this);
-        // label "Kuota" (revisi istilah pemilik 2026-12-30: bukan 'pakai',
-        // tapi 'kuota' — batas 100 orang global per config)
-        cnt.setText("Kuota " + used + "/" + quota);
-        cnt.setTextColor(C_DIM);
-        cnt.setTextSize(11f);
-        use.addView(cnt, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return use;
-    }
-
     private View buildRow(final Item it, boolean isNew, int dupCount) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
@@ -1653,14 +1555,6 @@ public class AutoConfigActivity extends Activity {
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             rightCol.addView(meta, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
-        // baris PEMAKAIAN (permintaan pemilik 2026-12-30): persen + bar
-        // kemajuan "used/quota" (config dibatasi 100 orang) — warna berubah
-        // cyan -> kuning (>=80%) -> merah "Penuh" (100%, slot habis)
-        if (it.used >= 0) {
-            rightCol.addView(buildUsageRow(it), new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 

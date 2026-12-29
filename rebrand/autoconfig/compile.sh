@@ -114,13 +114,15 @@ grep -aq "donasi_qris" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
   exit 1
 }
-# info PEMAKAIAN config (permintaan pemilik 2026-12-30): persen + bar
-grep -aq "quota" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat field pemakaian quota (source lama?)" >&2
+# Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
+# ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
+# kuota (persen + bar) di kartu config.
+grep -aq "buildUsageRow" "$OUT" && {
+  echo "ERROR: dex masih memuat sisa baris kuota (buildUsageRow) — fitur kuota harus sudah dihapus" >&2
   exit 1
 }
-grep -aq "Penuh " "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat label 'Penuh' pemakaian (source lama?)" >&2
+grep -aq "Kuota " "$OUT" && {
+  echo "ERROR: dex masih memuat label 'Kuota ' — fitur kuota harus sudah dihapus" >&2
   exit 1
 }
 # NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
