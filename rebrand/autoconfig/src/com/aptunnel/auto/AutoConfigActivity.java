@@ -1440,10 +1440,11 @@ public class AutoConfigActivity extends Activity {
      *  kolom kanan: ikon bar-chart oranye + nama + badge BARU\uD83D\uDD25, baris
      *  tanggal/note (kalender + perisai hijau), lalu tombol pemasangan pill
      *  neon cyan dengan panah putih. */
-    /** Baris PEMAKAIAN config (permintaan pemilik 2026-12-30: 'ada % agar
-     *  tau banyak mana yang di pake, jika pull berarti 100% — sekarang
-     *  dibatasi 100 orang setiap config'): persen bold + bar kemajuan tipis
-     *  proporsional (LinearLayout weights) + hitungan "used/quota".
+    /** Baris KUOTA config (permintaan pemilik 2026-12-30: 'ada % agar tau
+     *  banyak mana yang di pake, jika pull berarti 100% — dibatasi 100 orang
+     *  per config'; revisi istilah: 'bukan pakai tapi kuota', batas 100
+     *  GLOBAL bawaan semua config): persen bold + bar kemajuan tipis
+     *  proporsional (LinearLayout weights) + label "Kuota used/quota".
      *  Warna: cyan (aman) -> kuning (>=80%) -> merah "Penuh" (100%). */
     private View buildUsageRow(Item it) {
         int quota = it.quota > 0 ? it.quota : 100;
@@ -1494,7 +1495,9 @@ public class AutoConfigActivity extends Activity {
         use.addView(track, tlp);
 
         TextView cnt = new TextView(this);
-        cnt.setText(used + "/" + quota);
+        // label "Kuota" (revisi istilah pemilik 2026-12-30: bukan 'pakai',
+        // tapi 'kuota' — batas 100 orang global per config)
+        cnt.setText("Kuota " + used + "/" + quota);
         cnt.setTextColor(C_DIM);
         cnt.setTextSize(11f);
         use.addView(cnt, new LinearLayout.LayoutParams(

@@ -333,7 +333,7 @@ function cfgEntryHtml(i, c) {
   const q0 = parseInt(c.quota, 10);
   const q = (Number.isFinite(q0) && q0 > 0) ? q0 : 100;
   const use = (Number.isFinite(u) && u >= 0)
-    ? `\n    Terpakai: <b>${u}/${q}</b> (${Math.round(u * 100 / q)}%)${u >= q ? " — PENUH" : ""}` : "";
+    ? `\n    Kuota: <b>${u}/${q}</b> (${Math.round(u * 100 / q)}%)${u >= q ? " — PENUH" : ""}` : "";
   return `${i + 1}. <b>${esc(c.name)}</b>${c.note ? `\n    ${esc(c.note)}` : ""}${use}\n    <code>${esc(c.link)}</code>`;
 }
 
@@ -394,7 +394,7 @@ const HELP = [
   "&#8226; <code>/tambah</code> + link -&gt; tambahkan.",
   "&#8226; <code>/ganti</code> + link -&gt; ganti seluruh daftar.",
   "&#8226; <code>/nama 2 Confix XL</code> -&gt; ganti nama config nomor 2.",
-  "&#8226; <code>/pakai 5 65</code> -&gt; set PEMAKAIAN config #5 = 65/100 (batas custom: <code>/pakai 5 65/150</code>; kosongkan: <code>/pakai 5 0</code>) — APK menampilkan persen + bar, 100% = penuh.",
+  "&#8226; <code>/kuota 5 65</code> -&gt; set KUOTA config #5 = 65/100 — batas <b>100 orang GLOBAL</b> untuk semua config (custom: <code>/kuota 5 65/150</code>; kosongkan: <code>/kuota 5 0</code>) — APK menampilkan persen + bar, 100% = penuh.",
   "&#8226; Saat kirim config, segmen terakhir boleh <code>65/100</code> -&gt; langsung terisi pemakaiannya (mis. <code>Nama | link | bebas kuota | 65/100</code>).",
   "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar.",
   "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
@@ -541,16 +541,19 @@ async function handleAdminCommand(env, request, chatId, msg) {
       return;
     }
 
-    case "/pakai": {
-      // PEMAKAIAN CONFIG (permintaan pemilik 2026-12-30): tiap config
-      // dibatasi 100 orang — admin update angkanya lewat Bot, APK menampilkan
-      // persen + bar (100% = penuh, merah).
-      //   /pakai 5 65      -> config #5: 65/100
-      //   /pakai 5 65/150  -> config #5: 65 dgn batas custom 150
-      //   /pakai 5 0       -> kosongkan info pemakaian config #5
+    case "/pakai":
+    case "/kuota": {
+      // KUOTA CONFIG (permintaan pemilik 2026-12-30, revisi istilah 'bukan
+      // pakai tapi kuota'): tiap config dibatasi 100 ORANG dan batas 100 ini
+      // GLOBAL (bawaan semua config — tak perlu ditulis ulang tiap kali);
+      // kalau satu config mau beda batas, tulis "terpakai/batas".
+      //   /kuota 5 65      -> config #5: 65/100 (batas bawaan 100)
+      //   /kuota 5 65/150  -> config #5: 65 dgn batas custom 150
+      //   /kuota 5 0       -> kosongkan info kuota config #5
+      // APK menampilkan persen + bar (100% = penuh, merah).
       const m = args.match(/^(\d+)\s+(\d+)(?:\s*\/\s*(\d+))?$/);
       if (!m) {
-        await reply(env, chatId, `Cara pakai:\n<code>/pakai 5 65</code> -&gt; config #5 terpakai <b>65/100</b>\n<code>/pakai 5 65/150</code> -&gt; batas custom <b>150</b>\n<code>/pakai 5 0</code> -&gt; kosongkan info pemakaian\nNomor config lihat di /lihat.`);
+        await reply(env, chatId, `Cara pakai:\n<code>/kuota 5 65</code> -&gt; config #5 terpakai <b>65/100</b> (batas 100 otomatis)\n<code>/kuota 5 65/150</code> -&gt; batas custom <b>150</b>\n<code>/kuota 5 0</code> -&gt; kosongkan info kuota\nNomor config lihat di /lihat.`);
         return;
       }
       const idx = parseInt(m[1], 10) - 1;
@@ -564,7 +567,7 @@ async function handleAdminCommand(env, request, chatId, msg) {
       const quota = m[3] ? parseInt(m[3], 10)
         : (Number.isFinite(oldQuota) && oldQuota > 0 ? oldQuota : 100);
       if (used < 0 || used > quota) {
-        await reply(env, chatId, `Jumlah pemakai harus 0..${quota}. Kalau mau naikkan batas: <code>/pakai ${m[1]} ${used}/${used}</code>`);
+        await reply(env, chatId, `Kuota terpakai harus 0..${quota}. Kalau mau naikkan batas: <code>/kuota ${m[1]} ${used}/${used}</code>`);
         return;
       }
       if (used === 0) {
@@ -577,7 +580,7 @@ async function handleAdminCommand(env, request, chatId, msg) {
       await putList(env, list);
       const pct = used > 0 ? Math.round(used * 100 / quota) : 0;
       await reply(env, chatId,
-        `Pemakaian config #${idx + 1} <b>"${esc(list.configs[idx].name)}"</b>: ${used === 0 ? "info <b>dikosongkan</b>" : `<b>${used}/${quota}</b> (${pct}%)${pct >= 100 ? " — <b>PENUH</b>" : ""}`}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+        `Kuota config #${idx + 1} <b>"${esc(list.configs[idx].name)}"</b>: ${used === 0 ? "info <b>dikosongkan</b>" : `<b>${used}/${quota}</b> (${pct}%)${pct >= 100 ? " — <b>PENUH</b>" : ""}`}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
       return;
     }
   }
