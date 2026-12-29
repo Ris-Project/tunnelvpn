@@ -246,11 +246,12 @@ public class AutoConfigActivity extends Activity {
                     flp.bottomMargin = nb + dp(16);
                     fabWrap.setLayoutParams(flp);
                 }
-                // tombol bulat Donasi ikut mengikuti tinggi navbar gestur juga
+                // tombol bulat Donasi ikut navbar gestur, DI ATAS FAB
+                // Perbarui: (nb + 16) + tinggi FAB 58 + jarak 12
                 if (donasiWrap != null) {
                     FrameLayout.LayoutParams dlp =
                             (FrameLayout.LayoutParams) donasiWrap.getLayoutParams();
-                    dlp.bottomMargin = nb + dp(16);
+                    dlp.bottomMargin = nb + dp(86);
                     donasiWrap.setLayoutParams(dlp);
                 }
                 return insets;
@@ -468,8 +469,9 @@ public class AutoConfigActivity extends Activity {
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         // padding bawah lebih besar: sisakan ruang agar kartu config terakhir
-        // tidak tertutup tombol bulat Perbarui (FAB) di pojok kanan bawah
-        listContainer.setPadding(0, dp(8), 0, dp(76));
+        // tidak tertutup tombol bulat Perbarui + Donasi (FAB bertumpuk 128dp)
+        // di pojok kanan bawah
+        listContainer.setPadding(0, dp(8), 0, dp(140));
         scroll.addView(listContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
@@ -522,8 +524,9 @@ public class AutoConfigActivity extends Activity {
         rootF.addView(fabWrap, fabLp);
 
         // ==== TOMBOL BULAT DONASI (permintaan pemilik 2026-12-29) ====
-        // bulat penuh, gradien EMAS, ikon hati putih, melayang di SEBELAH
-        // KIRI tombol Perbarui (FAB). Tap = dialog QRIS donasi server
+        // bulat penuh, gradien EMAS, ikon hati putih, melayang DI ATAS
+        // tombol Perbarui (FAB) — posisi revisi pemilik 2026-12-30 'di atas
+        // nya aja jangan disebelah nyah'. Tap = dialog QRIS donasi server
         // (gambar QRIS merchant gopay RISWAN-CELL, TASIKMALAYA — rebrand.sh
         // memasangnya sebagai donasi_qris.png). Jarak bawah mengikuti
         // tinggi navbar gestur (listener insets di atas).
@@ -560,8 +563,8 @@ public class AutoConfigActivity extends Activity {
         });
         FrameLayout.LayoutParams donasiLp = new FrameLayout.LayoutParams(
                 dp(58), dp(58), Gravity.BOTTOM | Gravity.END);
-        donasiLp.rightMargin = dp(88); // 18 + 58 + 12: pas di kiri FAB Perbarui
-        donasiLp.bottomMargin = dp(18);
+        donasiLp.rightMargin = dp(18);  // satu kolom dengan FAB Perbarui
+        donasiLp.bottomMargin = dp(88); // 18 + 58 + 12: DI ATAS FAB Perbarui
         rootF.addView(donasiWrap, donasiLp);
 
         // ==== isi layar di atas latar ====
