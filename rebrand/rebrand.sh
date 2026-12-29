@@ -1090,6 +1090,18 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
   cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
 done
 echo "   ikon tema Config Otomatis: 13 PNG terpasang (shield/stripes/refresh/person/bolt/logo/bars/calendar/shieldcheck/plane/wa/lockwarn/spark)"
+#   1d) aset tombol Donasi (permintaan pemilik 2026-12-29 'add tombol bulat
+#       Donasi server di sebelah perbarui config'):
+#       donasi_heart.png = ikon hati putih utk FAB emas (hasil
+#         scripts/gen_donasi_aset.py),
+#       donasi_qris.png  = gambar QRIS merchant gopay RISWAN-CELL
+#         (disalin pemilik ke rebrand/icons/) utk dialog donasi
+for png in donasi_heart donasi_qris; do
+  test -f "$ROOT/rebrand/icons/$png.png" \
+    || { echo "ERROR: rebrand/icons/$png.png tidak ada (heart: python3 scripts/gen_donasi_aset.py; qris: salin gambar QRIS merchant ke rebrand/icons/donasi_qris.png)" >&2; exit 1; }
+  cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
+done
+echo "   aset Donasi: donasi_heart.png + donasi_qris.png terpasang (FAB emas + dialog QRIS)"
 #   2) dex aktivitas hasil compile (javac + d8) — WAJIB tersedia.
 #      CI meng-compile otomatis setiap build; build lokal pakai
 #      rebrand/autoconfig/compile.sh (butuh android.jar + d8 dari SDK).
@@ -1137,6 +1149,15 @@ if ! grep -aq "AppUpdater" "$AUTOCONFIG_DEX"; then
 fi
 if ! grep -aq "release-info/update/version.json" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL version.json (sumber update) — compile ulang." >&2
+  exit 1
+fi
+# tombol bulat Donasi + dialog QRIS (permintaan pemilik 2026-12-29)
+if ! grep -aq "Donasi Server" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat dialog 'Donasi Server' (source lama?) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "donasi_qris" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat nama aset donasi_qris (source lama?) — compile ulang." >&2
   exit 1
 fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
@@ -1475,11 +1496,12 @@ test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
            autoconfig_person autoconfig_bolt autoconfig_logo \
            autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane \
-           autoconfig_wa autoconfig_lockwarn autoconfig_spark; do
+           autoconfig_wa autoconfig_lockwarn autoconfig_spark \
+           donasi_heart donasi_qris; do
   test -f "$WORK/src/res/drawable-nodpi/$png.png" \
     || { echo "ERROR: $png.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
 done
-echo "   fitur Config Otomatis v4: terpasang (banner Password + Join Channel + AppUpdater)"
+echo "   fitur Config Otomatis v4: terpasang (banner Password + Join Channel + AppUpdater + tombol Donasi)"
 
 echo "==> halaman PROMO WA (tombol ke-4 nav bawah) — kartu promosi pindah dari Beranda"
 # Kartu promosi 'OPEN JASA WA BUSINESS' TIDAK lagi dibuat di Beranda

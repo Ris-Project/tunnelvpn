@@ -2,6 +2,7 @@ package com.aptunnel.auto;
 
 import android.animation.ObjectAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -11,6 +12,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -27,8 +29,10 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.animation.LinearInterpolator;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -141,6 +145,10 @@ public class AutoConfigActivity extends Activity {
     private static final int C_PILL_FILL = 0xE60C1A10; // pill info/status
     private static final int C_INSTALL_FILL = 0x4D1E8F38; // tombol pasang: biru transparan (foto pemilik)
 
+    // Donasi (permintaan pemilik 2026-12-29): EMAS — beda dari Perbarui hijau
+    private static final int C_DONASI_A = 0xFFFFD34D; // gradien FAB Donasi: emas terang
+    private static final int C_DONASI_B = 0xFFE8A312; // gradien FAB Donasi: emas gelap
+
     // banner Password (foto pemilik): kuning neon + hijau WA
     private static final int C_WARN = 0xFFFFE14D;      // kuning neon border/teks
     private static final int C_WARN_CARD = 0xE6101408; // latar kartu gelap kemerah-hijauan
@@ -164,6 +172,9 @@ public class AutoConfigActivity extends Activity {
     // pengganti tombol kartu yang disembunyikan (permintaan pemilik 2026-12-29)
     private FrameLayout fabWrap;
     private ObjectAnimator fabSpin;
+    // tombol bulat Donasi melayang (di SEBELAH KIRI FAB Perbarui) — buka
+    // dialog QRIS donasi server (permintaan pemilik 2026-12-29)
+    private FrameLayout donasiWrap;
 
     private final List<Item> items = new ArrayList<Item>();
     private boolean hasLocal = false;
@@ -234,6 +245,13 @@ public class AutoConfigActivity extends Activity {
                             (FrameLayout.LayoutParams) fabWrap.getLayoutParams();
                     flp.bottomMargin = nb + dp(16);
                     fabWrap.setLayoutParams(flp);
+                }
+                // tombol bulat Donasi ikut mengikuti tinggi navbar gestur juga
+                if (donasiWrap != null) {
+                    FrameLayout.LayoutParams dlp =
+                            (FrameLayout.LayoutParams) donasiWrap.getLayoutParams();
+                    dlp.bottomMargin = nb + dp(16);
+                    donasiWrap.setLayoutParams(dlp);
                 }
                 return insets;
             }
@@ -503,6 +521,49 @@ public class AutoConfigActivity extends Activity {
         fabLp.bottomMargin = dp(18);
         rootF.addView(fabWrap, fabLp);
 
+        // ==== TOMBOL BULAT DONASI (permintaan pemilik 2026-12-29) ====
+        // bulat penuh, gradien EMAS, ikon hati putih, melayang di SEBELAH
+        // KIRI tombol Perbarui (FAB). Tap = dialog QRIS donasi server
+        // (gambar QRIS merchant gopay RISWAN-CELL, TASIKMALAYA — rebrand.sh
+        // memasangnya sebagai donasi_qris.png). Jarak bawah mengikuti
+        // tinggi navbar gestur (listener insets di atas).
+        donasiWrap = new FrameLayout(this);
+        GradientDrawable donasiBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{C_DONASI_A, C_DONASI_B});
+        donasiBg.setShape(GradientDrawable.OVAL);
+        donasiBg.setStroke(dp(2), 0xFFFFE9A8);
+        donasiWrap.setBackground(donasiBg);
+        donasiWrap.setClickable(true);
+        donasiWrap.setFocusable(true);
+        donasiWrap.setElevation(dp(6));
+        ImageView donasiIcon = iconView("donasi_heart", dp(24), dp(24));
+        if (donasiIcon != null) {
+            donasiWrap.addView(donasiIcon, new FrameLayout.LayoutParams(
+                    dp(24), dp(24), Gravity.CENTER));
+        } else {
+            // cadangan tanpa aset: glyph hati unicode — tombol tetap ada
+            TextView dh = new TextView(this);
+            dh.setText("\u2764");
+            dh.setTextColor(Color.WHITE);
+            dh.setTextSize(18f);
+            dh.setGravity(Gravity.CENTER);
+            donasiWrap.addView(dh, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+        donasiWrap.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openDonasiDialog();
+            }
+        });
+        FrameLayout.LayoutParams donasiLp = new FrameLayout.LayoutParams(
+                dp(58), dp(58), Gravity.BOTTOM | Gravity.END);
+        donasiLp.rightMargin = dp(88); // 18 + 58 + 12: pas di kiri FAB Perbarui
+        donasiLp.bottomMargin = dp(18);
+        rootF.addView(donasiWrap, donasiLp);
+
         // ==== isi layar di atas latar ====
         rootF.addView(root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -682,6 +743,119 @@ public class AutoConfigActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA_CHANNEL)));
         } catch (Throwable t) {
             Toast.makeText(this, "Link channel: " + WA_CHANNEL, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Dialog DONASI SERVER (permintaan pemilik 2026-12-29): kartu gelap neon
+     *  bergaris emas, judul hati+"Donasi Server", gambar QRIS merchant (gopay
+     *  RISWAN-CELL, TASIKMALAYA) di kartu putih, hint scan e-wallet/m-banking,
+     *  tombol Tutup. Gambar = res/drawable-nodpi/donasi_qris.png (dipasang
+     *  rebrand.sh) — kalau gambar tidak ada, dialog tetap jalan dgn info NMID. */
+    private void openDonasiDialog() {
+        try {
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(C_PANEL);
+            bg.setCornerRadius(dp(22));
+            bg.setStroke(dp(2), C_DONASI_A);
+            panel.setBackground(bg);
+            int pad = dp(18);
+            panel.setPadding(pad, pad, pad, pad);
+
+            // judul: hati merah + "Donasi Server" emas (glow lembut)
+            TextView title = new TextView(this);
+            SpannableString ts = new SpannableString("\u2764 Donasi Server");
+            ts.setSpan(new ForegroundColorSpan(0xFFFF5A6E), 0, 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ts.setSpan(new ForegroundColorSpan(C_DONASI_A), 1, ts.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            title.setText(ts);
+            title.setTextSize(18f);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setShadowLayer(14f, 0f, 0f, C_DONASI_A);
+            title.setGravity(Gravity.CENTER);
+            panel.addView(title);
+
+            TextView body = new TextView(this);
+            body.setText("Dukungan Anda membantu biaya server & pembaruan "
+                    + "config. Scan QRIS di bawah dengan aplikasi e-wallet "
+                    + "atau m-banking mana saja (Gopay, DANA, OVO, "
+                    + "ShopeePay, dll).");
+            body.setTextColor(C_DIM);
+            body.setTextSize(13f);
+            body.setGravity(Gravity.CENTER);
+            body.setPadding(0, dp(10), 0, dp(10));
+            panel.addView(body);
+
+            // gambar QRIS di dalam kartu PUTIH (QRIS wajib latar terang agar
+            // mudah discan); FIT_CENTER dgn rasio gambar asli 1200x1700
+            ImageView qr = iconView("donasi_qris", dp(210), dp(298));
+            if (qr != null) {
+                FrameLayout qrCard = new FrameLayout(this);
+                GradientDrawable qbg = new GradientDrawable();
+                qbg.setColor(0xFFFFFFFF);
+                qbg.setCornerRadius(dp(14));
+                qrCard.setBackground(qbg);
+                qrCard.setPadding(dp(10), dp(10), dp(10), dp(10));
+                qrCard.addView(qr, new FrameLayout.LayoutParams(
+                        dp(210), dp(298), Gravity.CENTER));
+                LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                qlp.gravity = Gravity.CENTER;
+                panel.addView(qrCard, qlp);
+            } else {
+                TextView noq = new TextView(this);
+                noq.setText("Gambar QRIS tidak tersedia di build ini.\n\n"
+                        + "QRIS merchant: RISWAN-CELL, TASIKMALAYA\n"
+                        + "NMID: ID1022235316125");
+                noq.setTextColor(C_TEXT);
+                noq.setTextSize(13f);
+                noq.setGravity(Gravity.CENTER);
+                noq.setPadding(0, dp(6), 0, dp(6));
+                panel.addView(noq, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+
+            Button close = new Button(this);
+            close.setText("Tutup");
+            close.setTextColor(Color.WHITE);
+            close.setTextSize(13f);
+            close.setTypeface(Typeface.DEFAULT_BOLD);
+            close.setAllCaps(false);
+            close.setBackgroundTintList(null);
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(dp(20));
+            cbg.setColor(C_INSTALL_FILL);
+            cbg.setStroke(dp(1), 0x9935E05C);
+            close.setBackground(cbg);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+            clp.topMargin = dp(14);
+            panel.addView(close, clp);
+
+            final AlertDialog dlg = new AlertDialog.Builder(this).create();
+            Window w = dlg.getWindow();
+            if (w != null) w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            // dibungkus ScrollView: di layar pendek dialog tetap bisa discroll
+            ScrollView sc = new ScrollView(this);
+            sc.addView(panel, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            dlg.setView(sc);
+            dlg.setCanceledOnTouchOutside(true);
+            dlg.show();
+            close.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dlg.dismiss();
+                }
+            });
+        } catch (Throwable t) {
+            Toast.makeText(this, "QRIS Donasi: RISWAN-CELL, TASIKMALAYA "
+                    + "(NMID ID1022235316125)", Toast.LENGTH_LONG).show();
         }
     }
 

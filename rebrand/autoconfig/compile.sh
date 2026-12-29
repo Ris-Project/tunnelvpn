@@ -105,6 +105,15 @@ grep -aq "release-info/update/version.json" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL version.json (sumber update)" >&2
   exit 1
 }
+# tombol bulat Donasi + dialog QRIS (permintaan pemilik 2026-12-29)
+grep -aq "Donasi Server" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat dialog 'Donasi Server' (source lama?)" >&2
+  exit 1
+}
+grep -aq "donasi_qris" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
+  exit 1
+}
 # NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
 grep -aq "NewYearGreeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2
