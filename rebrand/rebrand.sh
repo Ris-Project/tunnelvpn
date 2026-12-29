@@ -1010,6 +1010,27 @@ open(p, "w", encoding="utf-8").writelines(lines)
 print("   k4/e: tint hijau runtime tombol prompt dibuang (bg_btn_neon permanen)")
 PY
 
+#  9c) smali c4/i1 (KARTU DETAIL CONFIG di layar Config, judul mis.
+#      'SSH / Server terkunci / 7 kolom terkunci'): tombol 'Gunakan Config' di
+#      sini DIBUAT PROGRAMATIK oleh method L([Lp4/f;Integer) -> bukan dari
+#      style Primary dan bukan dialog k4/e, jadi patch 8d/9b tidak kena.
+#      Tombol utama (index == highlight) diberi tint @color/teal (#ff2fe262
+#      hijau menyala solid) + stroke teal. Tint diganti @color/panel (0x7f0602fa,
+#      #0c1a10 gelap); stroke teal 1dp DIPERTAHANKAN -> panel gelap + garis
+#      neon, sama dgn bg_btn_neon. Tombol sekunder sudah panel_soft (gelap).
+#      v15 diisi ulang dgn teal sebelum setStrokeColor, jadi garis tak berubah.
+python3 - "$WORK/src/smali/c4/i1.smali" <<'PY'
+import sys
+p = sys.argv[1]
+needle = "const v15, 0x7f060315"
+lines = open(p, encoding="utf-8").readlines()
+hits = [i for i, ln in enumerate(lines) if needle in ln]
+assert len(hits) == 1, f"const teal (v15) di c4/i1: {len(hits)}x (harus 1x)"
+lines[hits[0]] = lines[hits[0]].replace("0x7f060315", "0x7f0602fa")
+open(p, "w", encoding="utf-8").writelines(lines)
+print("   c4/i1: tint tombol utama kartu config teal -> panel gelap (garis neon tetap)")
+PY
+
 #  10) sanity: semua aset tema baru harus ada
 for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
          ic_neon_person.xml ic_neon_bars.xml bg_btn_neon.xml \
