@@ -990,6 +990,26 @@ open(p, "w", encoding="utf-8").writelines(lines)
 print("   f4/j: runtime tint connect dibuang (gradient permanen)")
 PY
 
+#  9b) smali k4/e (dialog prompt — tombol besar "Gunakan Config" / "Hubungkan"
+#      di dialog detail config): buang JUGA setBackgroundTintList runtime yang
+#      mewarnai tombol @color/green (#ff37e37e hijau menyala) — tint ini
+#      MENIMPA drawable bg_btn_neon sehingga tombol tetap tampak hijau solid
+#      walau drawable sudah diganti gelap+neon (permintaan pemilik 2026-12-29:
+#      'di bagian ini juga'). Tint tanpa syarat -> aman dibuang; tombol
+#      kembali tampil dgn bg_btn_neon (panel gelap + garis neon).
+python3 - "$WORK/src/smali/k4/e.smali" <<'PY'
+import sys
+p = sys.argv[1]
+needle = ("invoke-virtual {v3, v0}, Lk2/h;->setBackgroundTintList("
+          "Landroid/content/res/ColorStateList;)V")
+lines = open(p, encoding="utf-8").readlines()
+hits = [i for i, ln in enumerate(lines) if needle in ln]
+assert len(hits) == 1, f"setBackgroundTintList k2/h di k4/e: {len(hits)}x (harus 1x)"
+del lines[hits[0]]
+open(p, "w", encoding="utf-8").writelines(lines)
+print("   k4/e: tint hijau runtime tombol prompt dibuang (bg_btn_neon permanen)")
+PY
+
 #  10) sanity: semua aset tema baru harus ada
 for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
          ic_neon_person.xml ic_neon_bars.xml bg_btn_neon.xml \
