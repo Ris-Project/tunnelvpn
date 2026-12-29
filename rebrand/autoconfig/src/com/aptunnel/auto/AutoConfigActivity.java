@@ -1014,9 +1014,12 @@ public class AutoConfigActivity extends Activity {
                             if (compareUpdated(updatedOf(fBody), shownUpdated) >= 0) {
                                 saveCache(fBody);
                                 hasLocal = true;
-                                render(fBody, fMirror > 1
-                                        ? "Admin APTunnel (Bot) via " + SOURCES[fMirror - 1][2]
-                                        : "Admin APTunnel (Bot)");
+                                // label sumber SELALU "Admin APTunnel (Bot)" —
+                                // jalur yang dipakai (worker/mirror github.io/
+                                // github-raw/jsdelivr) TIDAK ditampilkan di UI
+                                // (permintaan pemilik 2026-12-29: 'sembunyikan
+                                // via github.io nya')
+                                render(fBody, "Admin APTunnel (Bot)");
                             } else {
                                 statusView.setText("Server masih menyimpan daftar lebih lama."
                                         + " Daftar di layar sudah paling baru \u2014 coba lagi nanti.");
