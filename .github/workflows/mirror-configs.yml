@@ -1,0 +1,96 @@
+name: Mirror daftar config (cadangan saat workers.dev diblokir operator)
+
+# LATAR BELAKANG (2026-12-29, laporan pemilik: "kalo pake WiFi bisa tapi
+# kalo pake data kuota gabisa"): operator seluler Indonesia memblokir
+# domain *.workers.dev di jaringan data, sementara jaringan WiFi rumah
+# lolos. Akibatnya layar Config Otomatis tidak bisa mengambil daftar
+# terbaru dari Worker saat pengguna memakai kuota.
+#
+# Workflow ini membuat 3 JALUR CADANGAN NON-workers.dev yang isinya
+# salinan otomatis dari endpoint /config Worker admin:
+#   1) GitHub Pages : https://ris-project.github.io/tunnelvpn/configs.json
+#   2) Branch mirror: https://raw.githubusercontent.com/Ris-Project/tunnelvpn/mirror/configs.json
+#   3) jsDelivr     : https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@mirror/configs.json
+# APK (AutoConfigActivity.SOURCES) mencoba Worker dulu (paling segar),
+# lalu ketiga jalur ini berurutan — sumber pertama yang berhasil dipakai.
+#
+# Snapshot maksimal basi 6 jam (jadwal cron) + ikut segar setiap push ke
+# main (yaitu setiap build APK baru). Kalau Worker sedang gagal diambil,
+# snapshot lama DIPERTAHANKAN (tidak ada yang ditimpa isi rusak).
+
+on:
+  schedule:
+    # menit 23 tiap 6 jam (menghindari peak top-of-the-hour GitHub Actions)
+    - cron: '23 */6 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push branch mirror
+  pages: write      # deploy GitHub Pages
+  id-token: write   # deploy-pages (OIDC)
+
+concurrency:
+  group: mirror-configs
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Ambil daftar config dari Worker admin
+        run: |
+          mkdir -p site
+          CODE=$(curl -sS -A "APTunnel-CI-Mirror" \
+            -o site/configs.json -w '%{http_code}' \
+            "https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config?cb=$(date +%s)")
+          echo "HTTP $CODE"
+          test "$CODE" = 200 || { echo "::error::Worker /config balas HTTP $CODE — snapshot lama DIPERTAHANKAN (tidak ditimpa)"; exit 1; }
+          # validasi isi: harus JSON {updated, configs:[...]} — menolak HTML/
+          # pesan blokir operator yang kebetulan balas 200
+          python3 - <<'EOF'
+          import json
+          d = json.load(open('site/configs.json'))
+          assert isinstance(d.get('configs'), list), 'configs bukan array'
+          print('valid: %d config, updated: %s' % (len(d['configs']), d.get('updated')))
+          EOF
+
+      - name: Index kecil untuk Pages
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><title>APTunnel config mirror</title></head>
+          <body style="font-family:system-ui;max-width:640px;margin:40px auto;line-height:1.6">
+          <h1>APTunnel config mirror</h1>
+          <p>Salinan otomatis (max basi 6 jam) dari Worker admin. APK membaca
+          <a href="configs.json">configs.json</a> hanya saat
+          <code>workers.dev</code> diblokir operator.</p>
+          </body></html>
+          HTML
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Push snapshot ke branch "mirror" (raw.githubusercontent + jsDelivr)
+        run: |
+          git config --global user.name  "APTunnel CI"
+          git config --global user.email "actions@github.com"
+          mkdir mirror-wc
+          cd mirror-wc
+          git init -q -b mirror
+          cp ../site/configs.json .
+          git add configs.json
+          git commit -q -m "mirror: configs.json $(python3 -c "import json;print(json.load(open('configs.json')).get('updated',''))")"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mirror
+          echo "Branch mirror diperbarui (1 commit orphan, riwayat tetap bersih)."
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -56,3 +56,13 @@ Ketiga baris di atas menghasilkan kartu **Confix XL**, **ILFix**, dan
   yang diperbarui.
 - Tanggal `updated` (boleh `YYYY-MM-DD` atau `YYYY-MM-DD HH:mm`) dipakai APK
   untuk memilih daftar paling baru antara bawaan, cache, dan server.
+- **Mirror CADANGAN otomatis** (2026-12-29 — karena operator seluler
+  Indonesia memblokir `*.workers.dev` di jaringan data, laporan pemilik:
+  "kalo pake WiFi bisa tapi kalo pake data kuota gabisa"): workflow CI
+  `mirror-configs.yml` menyalin isi `/config` ke 3 jalur non-workers.dev
+  tiap 6 jam + tiap push main — GitHub Pages
+  (`ris-project.github.io/tunnelvpn/configs.json`), branch `mirror` (raw
+  githubusercontent), dan jsDelivr. APK mencoba Worker dulu (paling segar),
+  baru mirror berurutan kalau Worker tidak terjangkau. Snapshot mirror
+  maksimal basi 6 jam, dan tidak pernah menimpa daftar yang lebih baru di
+  APK (proteksi tanggal `updated`). Tidak ada yang perlu dikerjakan manual.

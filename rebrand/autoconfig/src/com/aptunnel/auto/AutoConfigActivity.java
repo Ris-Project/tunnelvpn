@@ -76,9 +76,17 @@ import com.aptunnel.update.AppUpdater;
  *   - Admin mengirim config ke Bot Telegram (webhook di Worker), Worker
  *     menyimpannya (KV) dan endpoint /config menyajikannya sebagai JSON
  *     daftar {updated, configs:[{name, link, date, note}]}.
- *   - Satu sumber, tanpa mirror GitHub/CDN: langsung isinya paling baru,
- *     tidak ada cache CDN basi, tidak kena rate-limit, tidak diblokir ISP
- *     (workers.dev).
+ *   - PRIMARY: langsung dari Worker — isinya paling baru, tidak ada cache
+ *     CDN basi, tidak kena rate-limit.
+ *   - CADANGAN (laporan pemilik 2026-12-29: "kalo pake WiFi bisa tapi kalo
+ *     pake data kuota gabisa"): operator seluler Indonesia memblokir
+ *     *.workers.dev di jaringan data, jadi kalau sumber utama gagal,
+ *     SALINAN OTOMATIS dari CI (workflow mirror-configs.yml — tiap 6 jam +
+ *     tiap push main) dicoba berurutan, sumber pertama yang berhasil dipakai:
+ *       2) GitHub Pages (ris-project.github.io)
+ *       3) raw.githubusercontent.com branch "mirror"
+ *       4) cdn.jsdelivr.net @mirror (cache jsDelivr bisa basi ±12 jam,
+ *          hanya jaring terakhir)
  *
  * Tap salah satu config -> dibuka lewat jalur impor resmi aplikasi:
  *   - link aptunnel:// (link share bawaan aplikasi) -> ACTION_VIEW;
@@ -90,11 +98,18 @@ import com.aptunnel.update.AppUpdater;
 public class AutoConfigActivity extends Activity {
 
     // {url, tipe} — tipe "raw" = isi respons langsung berupa JSON daftar.
-    // Satu sumber: Worker Cloudflare milik admin (backend Bot Telegram).
+    // Sumber utama: Worker Cloudflare milik admin (backend Bot Telegram).
     // Admin mengirim config ke bot, bot (webhook di Worker) menyimpannya,
     // endpoint /config menyajikan daftar terbaru. Param t= hanya cache-buster.
+    // Sumber 2-4 = salinan otomatis CI (workflow mirror-configs.yml) — dicoba
+    // berurutan HANYA kalau sumber sebelumnya gagal (mis. *.workers.dev
+    // diblokir operator saat pakai data kuota); sumber pertama yang berhasil
+    // dipakai, jadi selama Worker sehat isi daftar selalu paling segar.
     private static final String[][] SOURCES = {
         {"https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config?t=", "raw"},
+        {"https://ris-project.github.io/tunnelvpn/configs.json?t=", "raw"},
+        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/mirror/configs.json?t=", "raw"},
+        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@mirror/configs.json?t=", "raw"},
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
