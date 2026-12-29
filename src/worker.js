@@ -7,7 +7,8 @@
  *  1. Menjalankan Bot Telegram (webhook) yang dipakai ADMIN untuk mengirim
  *     config ke semua pengguna APK. Config disimpan di Cloudflare KV.
  *  2. Menyediakan endpoint GET /config yang dibaca APK
- *     (format: {"updated": "...", "configs": [{name, link, date, note}]}).
+ *     (format: {"updated": "...", "configs": [{name, link, date, note,
+ *     used?, quota?}]}) — used/quota = info pemakaian opsional.
  *  3. GET /setup -> pasang webhook Telegram SECARA OTOMATIS ke Worker ini.
  *
  * Route:
@@ -202,6 +203,22 @@ function extractEntries(text) {
     if (!line) continue;
     let name = "", note = "", link = line;
     const parts = line.split("|").map(p => p.trim());
+    // PEMAKAIAN (permintaan pemilik 2026-12-30: 'ada % agar tau banyak mana
+    // yang di pake, jika pull berati 100% — dibatasi 100 orang setiap config'):
+    // segmen terakhir "65/100" = used/quota (quota kosong -> 100 di makeEntry).
+    // Dihapus dari catatan bila ada; contoh: "Nama | vless://.. | bebas kuota | 65/100"
+    let used = null, quota = null;
+    if (parts.length >= 2 && !SCHEME_RE.test(parts[parts.length - 1])) {
+      const um = parts[parts.length - 1].match(/^(\d+)\s*\/\s*(\d+)$/);
+      if (um) {
+        used = parseInt(um[1], 10);
+        quota = parseInt(um[2], 10);
+        parts.pop();
+        // link harus mengikuti parts yang sudah dipangkas (baris link-only
+        // dgn "| 0/100" tidak boleh menyisakan segmen usage di link)
+        if (parts.length >= 1) link = parts.join(" | ");
+      }
+    }
     if (parts.length >= 2) {
       const idx = parts.findIndex(p => SCHEME_RE.test(p));
       if (idx > 0) {
@@ -223,7 +240,10 @@ function extractEntries(text) {
     if (seen.has(link)) continue;
     seen.add(link);
     if (!name) name = nameFromLink(link);
-    out.push({ name, link, note });
+    const ent = { name, link, note };
+    if (used !== null) ent.used = used;
+    if (quota !== null) ent.quota = quota;
+    out.push(ent);
   }
   return out;
 }
@@ -245,12 +265,19 @@ function makeEntry(list, ent) {
   const name = (ent.name && ent.name.trim())
     || nameFromLink(ent.link)
     || `Config Admin #${nextNumber(list)} (${t.date})`;
-  return {
+  const entry = {
     name: name.trim().slice(0, 60),
     link: ent.link,
     date: t.date,
     note: ent.note || "Dikirim Admin via Bot",
   };
+  // PEMAKAIAN opsional (permintaan pemilik 2026-12-30): "65/100" di pesan
+  // admin — quota kosong -> batas bawaan 100 orang
+  if (Number.isFinite(ent.used)) {
+    entry.used = Math.max(0, ent.used);
+    entry.quota = (Number.isFinite(ent.quota) && ent.quota > 0) ? ent.quota : 100;
+  }
+  return entry;
 }
 
 function addEntries(list, entries) {
@@ -272,12 +299,21 @@ function validateListObject(o) {
     const e = o.configs[i];
     const link = String(e && e.link || "").trim();
     if (!link.includes("://")) return `configs[${i}].link tidak valid: ${JSON.stringify(e && e.link || null)}`;
-    cleaned.push({
+    const clean = {
       name: String(e.name || "").trim() || `Config Admin #${i + 1}`,
       link,
       date: String(e.date || "").trim() || nowJakarta().date,
       note: String(e.note || "").trim() || "Dikirim Admin via Bot",
-    });
+    };
+    // PEMAKAIAN opsional (permintaan pemilik 2026-12-30) — dipertahankan
+    // agar tidak hilang saat daftar diganti lewat upload file JSON
+    const used = parseInt(e.used, 10);
+    const quota = parseInt(e.quota, 10);
+    if (Number.isFinite(used) && used >= 0) {
+      clean.used = used;
+      clean.quota = (Number.isFinite(quota) && quota > 0) ? quota : 100;
+    }
+    cleaned.push(clean);
   }
   o.configs = cleaned;
   if (typeof o.updated !== "string" || !o.updated.trim()) o.updated = nowJakarta().date;
@@ -289,10 +325,16 @@ function validateListObject(o) {
 //  tidak lagi dipotong "..." — dan kalau daftar kepanjangan, pakai tombol
 //  halaman ⬅️ ➡️, bukan satu pesan raksasa)
 
-// Satu entri: nomor, nama, catatan, lalu LINK PENUH di dalam <code>.
+// Satu entri: nomor, nama, catatan, info PEMAKAIAN (bila di-set admin),
+// lalu LINK PENUH di dalam <code>.
 // Di aplikasi Telegram, tap kotak kode -> "Copy Text" -> link penuh tersalin.
 function cfgEntryHtml(i, c) {
-  return `${i + 1}. <b>${esc(c.name)}</b>${c.note ? `\n    ${esc(c.note)}` : ""}\n    <code>${esc(c.link)}</code>`;
+  const u = parseInt(c.used, 10);
+  const q0 = parseInt(c.quota, 10);
+  const q = (Number.isFinite(q0) && q0 > 0) ? q0 : 100;
+  const use = (Number.isFinite(u) && u >= 0)
+    ? `\n    Terpakai: <b>${u}/${q}</b> (${Math.round(u * 100 / q)}%)${u >= q ? " — PENUH" : ""}` : "";
+  return `${i + 1}. <b>${esc(c.name)}</b>${c.note ? `\n    ${esc(c.note)}` : ""}${use}\n    <code>${esc(c.link)}</code>`;
 }
 
 // Bagi daftar jadi halaman: maks 6 config/halaman dan total ±3500 char
@@ -352,6 +394,8 @@ const HELP = [
   "&#8226; <code>/tambah</code> + link -&gt; tambahkan.",
   "&#8226; <code>/ganti</code> + link -&gt; ganti seluruh daftar.",
   "&#8226; <code>/nama 2 Confix XL</code> -&gt; ganti nama config nomor 2.",
+  "&#8226; <code>/pakai 5 65</code> -&gt; set PEMAKAIAN config #5 = 65/100 (batas custom: <code>/pakai 5 65/150</code>; kosongkan: <code>/pakai 5 0</code>) — APK menampilkan persen + bar, 100% = penuh.",
+  "&#8226; Saat kirim config, segmen terakhir boleh <code>65/100</code> -&gt; langsung terisi pemakaiannya (mis. <code>Nama | link | bebas kuota | 65/100</code>).",
   "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar.",
   "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
   "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini (link ditampilkan <b>PENUH</b> &amp; bisa disalin — tap link di dalam kotak; kalau daftar panjang, pindah halaman dengan tombol ⬅️ ➡️).",
@@ -494,6 +538,46 @@ async function handleAdminCommand(env, request, chatId, msg) {
       await putList(env, list);
       await reply(env, chatId,
         `Config #${idx + 1} ganti nama:\n"${esc(oldName)}" -&gt; <b>"${esc(list.configs[idx].name)}"</b>\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+      return;
+    }
+
+    case "/pakai": {
+      // PEMAKAIAN CONFIG (permintaan pemilik 2026-12-30): tiap config
+      // dibatasi 100 orang — admin update angkanya lewat Bot, APK menampilkan
+      // persen + bar (100% = penuh, merah).
+      //   /pakai 5 65      -> config #5: 65/100
+      //   /pakai 5 65/150  -> config #5: 65 dgn batas custom 150
+      //   /pakai 5 0       -> kosongkan info pemakaian config #5
+      const m = args.match(/^(\d+)\s+(\d+)(?:\s*\/\s*(\d+))?$/);
+      if (!m) {
+        await reply(env, chatId, `Cara pakai:\n<code>/pakai 5 65</code> -&gt; config #5 terpakai <b>65/100</b>\n<code>/pakai 5 65/150</code> -&gt; batas custom <b>150</b>\n<code>/pakai 5 0</code> -&gt; kosongkan info pemakaian\nNomor config lihat di /lihat.`);
+        return;
+      }
+      const idx = parseInt(m[1], 10) - 1;
+      const list = await getList(env);
+      if (idx < 0 || idx >= list.configs.length) {
+        await reply(env, chatId, `Config nomor <b>${esc(m[1])}</b> tidak ada. Daftar hanya berisi <b>${list.configs.length}</b> config — lihat /lihat.`);
+        return;
+      }
+      const used = parseInt(m[2], 10);
+      const oldQuota = parseInt(list.configs[idx].quota, 10);
+      const quota = m[3] ? parseInt(m[3], 10)
+        : (Number.isFinite(oldQuota) && oldQuota > 0 ? oldQuota : 100);
+      if (used < 0 || used > quota) {
+        await reply(env, chatId, `Jumlah pemakai harus 0..${quota}. Kalau mau naikkan batas: <code>/pakai ${m[1]} ${used}/${used}</code>`);
+        return;
+      }
+      if (used === 0) {
+        delete list.configs[idx].used;
+        delete list.configs[idx].quota;
+      } else {
+        list.configs[idx].used = used;
+        list.configs[idx].quota = quota;
+      }
+      await putList(env, list);
+      const pct = used > 0 ? Math.round(used * 100 / quota) : 0;
+      await reply(env, chatId,
+        `Pemakaian config #${idx + 1} <b>"${esc(list.configs[idx].name)}"</b>: ${used === 0 ? "info <b>dikosongkan</b>" : `<b>${used}/${quota}</b> (${pct}%)${pct >= 100 ? " — <b>PENUH</b>" : ""}`}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
       return;
     }
   }
@@ -665,7 +749,7 @@ export default {
 <li>Pasang webhook otomatis: <a href="/setup">/setup</a> (klik sekali setelah deploy, atau kirim /setup ke bot)</li>
 <li>Admin mengelola config lewat chat Telegram bot: /help</li>
 </ul>
-<p>Format /config: <code>{"updated":"...","configs":[{"name","link","date","note"}]}</code></p>
+<p>Format /config: <code>{"updated":"...","configs":[{"name","link","date","note","used?","quota?"}]}</code> (used/quota = info pemakaian opsional)</p>
 </body></html>`);
     }
 

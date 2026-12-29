@@ -114,6 +114,15 @@ grep -aq "donasi_qris" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
   exit 1
 }
+# info PEMAKAIAN config (permintaan pemilik 2026-12-30): persen + bar
+grep -aq "quota" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat field pemakaian quota (source lama?)" >&2
+  exit 1
+}
+grep -aq "Penuh " "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat label 'Penuh' pemakaian (source lama?)" >&2
+  exit 1
+}
 # NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
 grep -aq "NewYearGreeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2

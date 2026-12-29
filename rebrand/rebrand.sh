@@ -1160,6 +1160,15 @@ if ! grep -aq "donasi_qris" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat nama aset donasi_qris (source lama?) — compile ulang." >&2
   exit 1
 fi
+# info PEMAKAIAN config (permintaan pemilik 2026-12-30): persen + bar
+if ! grep -aq "quota" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat field pemakaian quota (source lama?) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "Penuh " "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat label 'Penuh' pemakaian (source lama?) — compile ulang." >&2
+  exit 1
+fi
 if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX memuat UpdateChecker — nama kelas harus AppUpdater." >&2
   exit 1
