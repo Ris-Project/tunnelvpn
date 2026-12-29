@@ -106,10 +106,10 @@ public class AutoConfigActivity extends Activity {
     // diblokir operator saat pakai data kuota); sumber pertama yang berhasil
     // dipakai, jadi selama Worker sehat isi daftar selalu paling segar.
     private static final String[][] SOURCES = {
-        {"https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config?t=", "raw"},
-        {"https://ris-project.github.io/tunnelvpn/configs.json?t=", "raw"},
-        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/mirror/configs.json?t=", "raw"},
-        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@mirror/configs.json?t=", "raw"},
+        {"https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config?t=", "raw", "worker"},
+        {"https://ris-project.github.io/tunnelvpn/configs.json?t=", "raw", "github.io"},
+        {"https://raw.githubusercontent.com/Ris-Project/tunnelvpn/mirror/configs.json?t=", "raw", "github-raw"},
+        {"https://cdn.jsdelivr.net/gh/Ris-Project/tunnelvpn@mirror/configs.json?t=", "raw", "jsdelivr"},
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
@@ -900,11 +900,23 @@ public class AutoConfigActivity extends Activity {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                String err = null;
+                StringBuilder err = new StringBuilder();
                 String body = null;
                 int mirror = 0;
                 final long at = System.currentTimeMillis();
                 for (int i = 0; i < SOURCES.length; i++) {
+                    final int idx = i;
+                    // progres per sumber tampil di bar status — kalau operator
+                    // memblokir salah satu jalur, kelihatan sumber mana yang
+                    // macet (diagnosa "WiFi bisa, data kuota tidak")
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (progress.getVisibility() != View.VISIBLE) return;
+                            statusView.setText("Mengambil daftar config dari admin... (sumber "
+                                    + (idx + 1) + "/" + SOURCES.length + ": " + SOURCES[idx][2] + ")");
+                        }
+                    });
                     try {
                         String raw = httpGet(SOURCES[i][0] + at);
                         validate(raw); // tolak respons sampah/HTML (HTTP 200 pun)
@@ -912,11 +924,12 @@ public class AutoConfigActivity extends Activity {
                         mirror = i + 1;
                         break;
                     } catch (Throwable t) {
-                        err = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
+                        if (err.length() > 0) err.append("; ");
+                        err.append(SOURCES[i][2]).append("=").append(errOf(t));
                     }
                 }
                 final String fBody = body;
-                final String fErr = err;
+                final String fErr = err.length() == 0 ? null : err.toString();
                 final int fMirror = mirror;
                 main.post(new Runnable() {
                     @Override
@@ -924,17 +937,18 @@ public class AutoConfigActivity extends Activity {
                         setBusy(false);
                         if (fErr != null && fBody == null) {
                             statusView.setTextColor(C_DIM);
-                            if (fErr.contains("HTTP 404")) {
-                                statusView.setText("Server admin belum berisi config (worker belum aktif). Admin kirim config lewat Bot Telegram dulu, lalu tap Perbarui.");
+                            if (fErr.startsWith("worker=HTTP 404") && !fErr.contains("; ")) {
+                                statusView.setText("Server admin belum berisi config (worker belum aktif). Admin kirim config lewat Bot Telegram dulu, lalu buka lagi layar ini.");
                             } else if (hasLocal) {
-                                // warna amber + teks sesuai posisi baru (bar status
-                                // sekarang di ATAS, daftar ada DI BAWAHnya)
+                                // warna amber: semua sumber gagal — daftar tersimpan
+                                // tetap tampil; detail per sumber memudahkan diagnosa
+                                // (mis. WiFi berhasil, data kuota diblokir operator)
                                 statusView.setTextColor(0xFFFFC46B);
-                                statusView.setText("Tidak ada koneksi internet \u2014 tetap menampilkan config tersimpan di bawah. Saat online, config terbaru admin muncul otomatis.");
+                                statusView.setText("Tidak bisa menghubungi server admin \u2014 config tersimpan tetap tampil di bawah. Coba WiFi / buka lagi layar ini nanti / matikan VPN sementara. Detail: " + fErr);
                             } else {
                                 statusView.setText("Gagal mengambil daftar (" + SOURCES.length
                                         + " sumber dicoba: " + fErr + "). Cek koneksi internet; jika VPN/tunnel "
-                                        + "sedang aktif coba matikan sementara lalu tap Perbarui.");
+                                        + "sedang aktif coba matikan sementara lalu buka lagi layar ini.");
                             }
                             return;
                         }
@@ -942,7 +956,9 @@ public class AutoConfigActivity extends Activity {
                             if (compareUpdated(updatedOf(fBody), shownUpdated) >= 0) {
                                 saveCache(fBody);
                                 hasLocal = true;
-                                render(fBody, "Admin APTunnel (Bot)");
+                                render(fBody, fMirror > 1
+                                        ? "Admin APTunnel (Bot) via " + SOURCES[fMirror - 1][2]
+                                        : "Admin APTunnel (Bot)");
                             } else {
                                 statusView.setText("Server masih menyimpan daftar lebih lama."
                                         + " Daftar di layar sudah paling baru \u2014 coba lagi nanti.");
@@ -963,6 +979,15 @@ public class AutoConfigActivity extends Activity {
 
     /** Validasi isi daftar: harus JSON dengan array "configs" — menolak
      *  respons sampah (halaman HTML / pesan blokir operator yang balas 200). */
+    /** Ringkas penyebab gagal satu sumber (untuk teks diagnosa di bar status). */
+    private static String errOf(Throwable t) {
+        if (t instanceof java.net.SocketTimeoutException) return "timeout";
+        if (t instanceof java.net.UnknownHostException) return "DNS";
+        String m = t.getMessage();
+        if (m == null || m.length() == 0) return t.getClass().getSimpleName();
+        return m.length() > 70 ? m.substring(0, 70) + "..." : m;
+    }
+
     private static void validate(String json) throws Exception {
         JSONObject o = new JSONObject(json);
         if (o.optJSONArray("configs") == null) {
@@ -999,8 +1024,8 @@ public class AutoConfigActivity extends Activity {
 
     private static String httpGet(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(10000);
-        c.setReadTimeout(12000);
+        c.setConnectTimeout(6000);
+        c.setReadTimeout(8000);
         c.setRequestProperty("Cache-Control", "no-cache");
         c.setRequestProperty("Accept", "*/*");
         c.setRequestProperty("User-Agent", "APTunnel-AutoConfig");
