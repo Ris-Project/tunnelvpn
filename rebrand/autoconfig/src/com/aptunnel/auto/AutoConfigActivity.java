@@ -1,5 +1,6 @@
 package com.aptunnel.auto;
 
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -27,6 +28,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -158,6 +160,10 @@ public class AutoConfigActivity extends Activity {
     // tombol Perbarui gaya kartu (ikon segarkan + garis vertikal + judul + subjudul + chevron)
     private LinearLayout refreshCard;
     private TextView refreshTitle;
+    // tombol bulat Perbarui melayang (FAB pojok kanan bawah) — pemicu manual
+    // pengganti tombol kartu yang disembunyikan (permintaan pemilik 2026-12-29)
+    private FrameLayout fabWrap;
+    private ObjectAnimator fabSpin;
 
     private final List<Item> items = new ArrayList<Item>();
     private boolean hasLocal = false;
@@ -215,6 +221,20 @@ public class AutoConfigActivity extends Activity {
                 }
                 v.setPadding(v.getPaddingLeft(), sb + dp(8),
                         v.getPaddingRight(), v.getPaddingBottom());
+                // tombol bulat Perbarui tidak boleh tertutup navbar gestur:
+                // jarak bawahnya = tinggi navigation bar + jarak tetap
+                int nb;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    nb = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                } else {
+                    nb = insets.getSystemWindowInsetBottom();
+                }
+                if (fabWrap != null) {
+                    FrameLayout.LayoutParams flp =
+                            (FrameLayout.LayoutParams) fabWrap.getLayoutParams();
+                    flp.bottomMargin = nb + dp(16);
+                    fabWrap.setLayoutParams(flp);
+                }
                 return insets;
             }
         });
@@ -429,7 +449,9 @@ public class AutoConfigActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(true);
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
-        listContainer.setPadding(0, dp(8), 0, dp(8));
+        // padding bawah lebih besar: sisakan ruang agar kartu config terakhir
+        // tidak tertutup tombol bulat Perbarui (FAB) di pojok kanan bawah
+        listContainer.setPadding(0, dp(8), 0, dp(76));
         scroll.addView(listContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
@@ -440,10 +462,46 @@ public class AutoConfigActivity extends Activity {
         // tidak ditampilkan — layar langsung dibuka dengan banner/password +
         // daftar config. Mengambil config baru tetap OTOMATIS saat layar
         // dibuka (autoRefreshMaybe), jadi tanpa tombol Perbarui pun daftar
-        // tetap segarkan sendiri saat online.
+        // tetap segarkan sendiri saat online. Pemicu manualnya kini TOMBOL
+        // BULAT PERBARUI (FAB pojok kanan bawah, dibuat di bawah —
+        // permintaan pemilik 2026-12-29 "add tombol bulat perbarui").
         headerRow.setVisibility(View.GONE);
         subtitle.setVisibility(View.GONE);
         refreshCard.setVisibility(View.GONE);
+
+        // ==== TOMBOL BULAT PERBARUI (permintaan pemilik 2026-12-29) ====
+        // bulat penuh, gradien neon hijau, ikon segarkan putih, melayang di
+        // pojok KANAN BAWAH di atas daftar (FAB) — pengganti tombol kartu
+        // Perbarui yang disembunyikan. Tap = ambil daftar terbaru dari server
+        // admin (worker -> mirror cadangan berurutan). Saat memuat, ikon
+        // berputar dan tombol meredup (setBusy). Jarak bawah mengikuti
+        // tinggi navbar gestur (listener insets di atas).
+        fabWrap = new FrameLayout(this);
+        GradientDrawable fabBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
+        fabBg.setShape(GradientDrawable.OVAL);
+        fabBg.setStroke(dp(2), 0xFF6FE88C);
+        fabWrap.setBackground(fabBg);
+        fabWrap.setClickable(true);
+        fabWrap.setFocusable(true);
+        fabWrap.setElevation(dp(6));
+        ImageView fabIcon = iconView("autoconfig_refresh", dp(26), dp(26));
+        if (fabIcon != null) {
+            fabWrap.addView(fabIcon, new FrameLayout.LayoutParams(
+                    dp(26), dp(26), Gravity.CENTER));
+        }
+        fabWrap.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                fetchList();
+            }
+        });
+        FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
+                dp(58), dp(58), Gravity.BOTTOM | Gravity.END);
+        fabLp.rightMargin = dp(18);
+        fabLp.bottomMargin = dp(18);
+        rootF.addView(fabWrap, fabLp);
 
         // ==== isi layar di atas latar ====
         rootF.addView(root, new FrameLayout.LayoutParams(
@@ -1483,5 +1541,23 @@ public class AutoConfigActivity extends Activity {
         refreshCard.setEnabled(!busy);
         refreshCard.setAlpha(busy ? 0.55f : 1f);
         refreshTitle.setText(busy ? "Memuat..." : "Perbarui (cek config baru)");
+        // tombol bulat Perbarui (FAB): meredup + ikon berputar saat memuat,
+        // tombol dinonaktifkan supaya tidak dobel request
+        if (fabWrap != null) {
+            fabWrap.setEnabled(!busy);
+            fabWrap.setAlpha(busy ? 0.75f : 1f);
+            if (busy) {
+                if (fabSpin == null) {
+                    fabSpin = ObjectAnimator.ofFloat(fabWrap, View.ROTATION, 0f, 360f);
+                    fabSpin.setDuration(1100L);
+                    fabSpin.setRepeatCount(ObjectAnimator.INFINITE);
+                    fabSpin.setInterpolator(new LinearInterpolator());
+                }
+                if (!fabSpin.isRunning()) fabSpin.start();
+            } else if (fabSpin != null && fabSpin.isRunning()) {
+                fabSpin.cancel();
+                fabWrap.setRotation(0f);
+            }
+        }
     }
 }
