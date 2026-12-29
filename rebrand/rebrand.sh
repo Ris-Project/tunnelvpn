@@ -567,8 +567,12 @@ PAL = {
     "ink": "#ffeefcff",
     "muted": "#ff8fb49e",
     "line": "#ff2e7a4e",
-    "status_background": "#ff17c964",
-    "status_line": "#ff54ff9c",
+    # status_background/line = latar pill status "APTunnel Tersambung"
+    # (bg_status). PILIHAN BARU 2026-12-29 (permintaan pemilik: 'jangan
+    # warna hijau solid, poin tidak jelas'): panel gelap + garis neon —
+    # senada kartu Config Otomatis, teks putih jadi jelas terbaca
+    "status_background": "#f20d1710",
+    "status_line": "#ff35e05c",
     "red": "#ffff6b61",
     "red_soft": "#ff3a1d1b",
     "green": "#ff37e37e",
@@ -678,8 +682,8 @@ cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
             <corners android:radius="25.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff1ec455" android:startColor="#ff3dff66" />
-            <stroke android:width="1.5dip" android:color="#ffa9ffbd" />
+            <solid android:color="#f20d1710" />
+            <stroke android:width="2.0dip" android:color="#ff35e05c" />
         </shape>
     </item>
 </layer-list>
@@ -728,8 +732,8 @@ cat > "$WORK/src/res/drawable/bg_btn_neon.xml" <<'XML'
     <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
         <shape android:shape="rectangle">
             <corners android:radius="14.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff54e87f" android:startColor="#ff2ee05c" />
-            <stroke android:width="1.0dip" android:color="#ff9fffbd" />
+            <solid android:color="#4d1e8f38" />
+            <stroke android:width="1.5dip" android:color="#ff2fe262" />
         </shape>
     </item>
 </layer-list>
