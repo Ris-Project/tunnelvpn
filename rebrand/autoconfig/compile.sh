@@ -142,6 +142,12 @@ grep -aq "aptunnel-metrics" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat thread tester 'aptunnel-metrics' (source lama?)" >&2
   exit 1
 }
+# uji ulang instan config yang baru di-tap "pasang" (laporan pemilik
+# 2026-12-30: indikator harus langsung jalan saat config dipasang)
+grep -aq "retestNow" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat retestNow (uji ulang saat config dipasang — source lama?)" >&2
+  exit 1
+}
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
 # ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
 # kuota (persen + bar) di kartu config.

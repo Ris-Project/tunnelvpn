@@ -257,9 +257,22 @@ newest APK can always be downloaded without logging in.
   `autoconfig_metrics_v1.json` (results older than 12 h show as
   "Belum diuji" again). A config that has never been tested shows
   **"Belum diuji"** — never a fake 100%. When the phone itself is offline
-  no tests run (so servers aren't wrongly marked OFFLINE). CI sanity checks
-  verify the feature in the built APK (`Kestabilan`, `Status Aktif`,
-  `Belum diuji`, `OFFLINE`, `STATUS SERVER`, `aptunnel-metrics`).
+  no tests run (so servers aren't wrongly marked OFFLINE).
+- **Instant visible testing (owner feedback, 2026-12-30: cards looked idle
+  until the install button was tapped)**: the original single-threaded queue
+  probed configs one-by-one, so all cards except the first sat at
+  "Belum diuji" for tens of seconds before their turn came — by the time the
+  user finished tapping "Tap untuk memasang config ini", results had arrived
+  and it *looked* like the tap started them. Now: tests kick automatically
+  the moment the screen opens, **up to 4 configs are probed in parallel**,
+  every card flips to "Menguji..." within ~a second of entering the queue
+  (visible feedback that the feature is running), returning to the screen
+  (e.g. after the import dialog) immediately re-kicks stale tests without
+  waiting for the 90 s tick, and tapping **"Tap untuk memasang config ini"
+  forces an instant re-test of that config** (`retestNow`) so its indicators
+  are fresh right after install. CI sanity checks verify the feature in the
+  built APK (`Kestabilan`, `Status Aktif`, `Belum diuji`, `OFFLINE`,
+  `STATUS SERVER`, `aptunnel-metrics`, `retestNow`).
 
 ## Source APK fingerprint
 See `docs/APK_METADATA.txt`. Native libraries are copied unchanged from the

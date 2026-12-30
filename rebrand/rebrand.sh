@@ -1182,6 +1182,10 @@ if ! grep -aq "STATUS SERVER" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat judul 'STATUS SERVER' (blok indikator) — compile ulang." >&2
   exit 1
 fi
+if ! grep -aq "retestNow" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat retestNow (uji ulang saat config dipasang) — compile ulang." >&2
+  exit 1
+fi
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
 # ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
 # kuota (persen + bar) di kartu config.

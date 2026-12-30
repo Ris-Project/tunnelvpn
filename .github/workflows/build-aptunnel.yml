@@ -182,6 +182,12 @@ jobs:
             echo "::error::classes3.dex tidak memuat status 'OFFLINE' (indikator persentase)"
             exit 1
           fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "retestNow"; then
+            echo "Uji ulang saat config dipasang (retestNow): OK"
+          else
+            echo "::error::classes3.dex tidak memuat retestNow (uji ulang saat config dipasang)"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AutoConfigActivity"; then
             echo "Aktivitas AutoConfigActivity di classes3.dex: OK"
           else

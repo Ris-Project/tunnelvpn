@@ -75,6 +75,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.aptunnel.update.AppUpdater;
 
@@ -243,8 +244,14 @@ public class AutoConfigActivity extends Activity {
     private final Map<String, String> epCache = new ConcurrentHashMap<String, String>();
     // kunci config yang sedang diantrikan/diuji (anti dobel)
     private final Set<String> inFlight = Collections.synchronizedSet(new HashSet<String>());
-    // 1 thread background untuk semua probe (berurutan — hemat baterai/kuota)
+    // pool kecil untuk probe PARALEL (4 config sekaligus) — semua kartu
+    // langsung "Menguji..." hampir bersamaan begitu layar dibuka dan hasil
+    // uji jauh lebih cepat masuk. Dulu antriannya satu-per-satu, jadi kartu
+    // selain yang pertama diam di "Belum diuji" belasan detik sampai
+    // gilirannya — terkesan indikator baru jalan setelah config di-tap
+    // "pasang" (laporan pemilik 2026-12-30).
     private ExecutorService metricsExec;
+    private final AtomicInteger metricThreadNo = new AtomicInteger(1);
 
     // hasil uji satu config — SEMUA angka hasil pengukuran nyata:
     //   active = tingkat keberhasilan probe (ketersediaan server)
@@ -752,10 +759,10 @@ public class AutoConfigActivity extends Activity {
         // Cache hasil uji indikator dimuat DULU supaya render kartu bisa
         // langsung memasang angka terakhir (hasil pengukuran nyata).
         loadMetricsCache();
-        metricsExec = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        metricsExec = Executors.newFixedThreadPool(4, new java.util.concurrent.ThreadFactory() {
             @Override
             public Thread newThread(Runnable r) {
-                Thread t = new Thread(r, "aptunnel-metrics");
+                Thread t = new Thread(r, "aptunnel-metrics-" + metricThreadNo.getAndIncrement());
                 t.setDaemon(true);
                 return t;
             }
@@ -1296,6 +1303,12 @@ public class AutoConfigActivity extends Activity {
         // config yang hasilnya sudah tua (>3 menit) tiap 1,5 menit selama
         // layar terbuka (permintaan: "pengecekan server secara berkala")
         main.postDelayed(metricTick, METRIC_TICK_MS);
+        // uji ulang LANGSUNG (tanpa menunggu tick 90 detik) config yang
+        // belum pernah diuji / hasilnya sudah tua begitu layar aktif kembali
+        // — habis memasang config, balik dari aplikasi lain, atau saat
+        // jaringan baru menyala. Yang masih segar/sedang diuji dilewati
+        // otomatis, jadi pemanggilan ini murah.
+        kickServerTests();
     }
 
     @Override
@@ -1972,69 +1985,90 @@ public class AutoConfigActivity extends Activity {
         }
     }
 
-    /** Antri satu config ke thread tester (satu antrian, berurutan). */
+    /** Antri satu config ke pool tester. Kartu LANGSUNG diberi tanda
+     *  "Menguji..." SEKARANG — bukan menunggu giliran eksekusi — supaya
+     *  semua kartu terlihat hidup serempak begitu layar dibuka (dulu kartu
+     *  ke-2 dst. diam di "Belum diuji" belasan detik sampai gilirannya
+     *  tiba, terkesan indikator baru jalan setelah config di-tap pasang). */
     private void enqueueTest(final Item it, final String k) {
         if (metricsExec == null) return;
         if (!inFlight.add(k)) return;
-        metricsExec.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    runTest(it, k);
-                } catch (Throwable t) {
-                    // jaga-jaga: jangan biarkan kartu nyangkut di "Menguji..."
-                    Metrics cur = metrics.get(k);
-                    if (cur != null && cur.state == MS_TESTING) {
-                        metrics.put(k, new Metrics());
-                        postHud(k);
+        // kondisi sebelum uji — dipulihkan bila uji batal/gagal dini
+        final Metrics prev = metrics.get(k);
+        Metrics t = new Metrics();
+        t.state = MS_TESTING;
+        if (prev != null) {
+            t.stab = prev.stab;
+            t.speed = prev.speed;
+            t.active = prev.active;
+            t.testedAt = prev.testedAt;
+            t.ep = prev.ep;
+            t.probes = prev.probes;
+            t.ok = prev.ok;
+        }
+        metrics.put(k, t);
+        postHud(k);
+        try {
+            metricsExec.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        runTest(it, k, prev);
+                    } catch (Throwable t2) {
+                        // jaga-jaga: jangan biarkan kartu nyangkut di "Menguji..."
+                        Metrics cur = metrics.get(k);
+                        if (cur != null && cur.state == MS_TESTING) {
+                            metrics.put(k, prev != null ? prev : new Metrics());
+                            postHud(k);
+                        }
+                    } finally {
+                        inFlight.remove(k);
                     }
-                } finally {
-                    inFlight.remove(k);
                 }
-            }
-        });
+            });
+        } catch (Throwable rej) {
+            // pool sudah dimatikan (layar ditutup) — pulihkan kondisi lama
+            inFlight.remove(k);
+            metrics.put(k, prev != null ? prev : new Metrics());
+            postHud(k);
+        }
     }
 
-    /** UJI SERVER SATU CONFIG (di thread background) — sumber angka semua
-     *  indikator. Tiga probe TCP ke host:port server config:
+    /** Uji ulang SEKARANG config yang BARU SAJA dipasang (tap tombol
+     *  "Tap untuk memasang config ini") — pemilik 2026-12-30: indikator
+     *  config yang dipasang harus langsung jalan saat itu juga, hasilnya
+     *  sudah siap saat pengguna kembali ke layar ini. */
+    private void retestNow(Item it) {
+        if (it == null || metricsExec == null) return;
+        if (!deviceOnline()) return; // jangan tandai OFFLINE saat HP offline
+        final String k = key(it);
+        Metrics m = metrics.get(k);
+        if (m != null && m.state == MS_TESTING) return; // sedang berjalan
+        enqueueTest(it, k);
+    }
+
+    /** UJI SERVER SATU CONFIG (di thread pool background) — sumber angka
+     *  semua indikator. Tiga probe TCP ke host:port server config:
      *    - Status Aktif  = tingkat keberhasilan probe (ketersediaan).
      *      0/3 sukses -> OFFLINE.
      *    - Kestabilan   = tingkat sukses x konsistensi latensi antar probe
      *      (jitter kecil = stabil).
      *    - Kecepatan    = skor dari rata-rata waktu respons TCP
      *      (100% pada <=60 ms, turun linear sampai lantai 5% di ~860 ms).
-     *  Tidak ada angka acak/statis — semuanya hasil pengukuran. */
-    private void runTest(final Item it, final String k) {
-        // tampilkan "Menguji..." (pertahankan angka lama bila sedang menguji ulang)
-        Metrics old = metrics.get(k);
-        Metrics cur = new Metrics();
-        cur.state = MS_TESTING;
-        if (old != null) {
-            cur.stab = old.stab;
-            cur.speed = old.speed;
-            cur.active = old.active;
-            cur.testedAt = old.testedAt;
-            cur.ep = old.ep;
-            cur.probes = old.probes;
-            cur.ok = old.ok;
-        }
-        metrics.put(k, cur);
-        postHud(k);
-
+     *  Tidak ada angka acak/statis — semuanya hasil pengukuran.
+     *  Tanda "Menguji..." sudah dipasang saat masuk antrian (enqueueTest);
+     *  `prev` = kondisi sebelum uji, dipulihkan bila uji batal/gagal dini. */
+    private void runTest(final Item it, final String k, final Metrics prev) {
         String ep = endpointFor(it.link);
         if (ep == null) {
             // server tidak terbaca dari link -> kembali ke "Belum diuji"
-            if (old != null) {
-                metrics.put(k, old);
-            } else {
-                metrics.put(k, new Metrics());
-            }
+            metrics.put(k, prev != null ? prev : new Metrics());
             postHud(k);
             return;
         }
         int at = ep.lastIndexOf(':');
         if (at <= 0 || at == ep.length() - 1) {
-            metrics.put(k, old != null ? old : new Metrics());
+            metrics.put(k, prev != null ? prev : new Metrics());
             postHud(k);
             return;
         }
@@ -2043,7 +2077,7 @@ public class AutoConfigActivity extends Activity {
         try {
             port = Integer.parseInt(ep.substring(at + 1));
         } catch (Throwable t) {
-            metrics.put(k, old != null ? old : new Metrics());
+            metrics.put(k, prev != null ? prev : new Metrics());
             postHud(k);
             return;
         }
@@ -2053,7 +2087,7 @@ public class AutoConfigActivity extends Activity {
         int ok = 0;
         for (int i = 0; i < PROBES; i++) {
             if (Thread.interrupted()) { // layar ditutup: batalkan, jangan ubah hasil
-                metrics.put(k, old != null ? old : new Metrics());
+                metrics.put(k, prev != null ? prev : new Metrics());
                 postHud(k);
                 return;
             }
@@ -2076,7 +2110,7 @@ public class AutoConfigActivity extends Activity {
                 try {
                     Thread.sleep(PROBE_GAP_MS);
                 } catch (InterruptedException e) {
-                    metrics.put(k, old != null ? old : new Metrics());
+                    metrics.put(k, prev != null ? prev : new Metrics());
                     postHud(k);
                     return;
                 }
@@ -2518,6 +2552,10 @@ public class AutoConfigActivity extends Activity {
             Set<String> seen = new HashSet<String>(p.getStringSet("seen", new HashSet<String>()));
             seen.add(key(it));
             p.edit().putStringSet("seen", seen).apply();
+            // config yang baru dipasang LANGSUNG diuji (ulang) indikatornya
+            // saat tombol "Tap untuk memasang config ini" ditekan — hasilnya
+            // sudah siap saat pengguna kembali ke layar ini
+            retestNow(it);
         } catch (Throwable t) {
             Toast.makeText(this, "Gagal membuka config.", Toast.LENGTH_SHORT).show();
         }
