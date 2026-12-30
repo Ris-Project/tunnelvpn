@@ -114,40 +114,6 @@ grep -aq "donasi_qris" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
   exit 1
 }
-# INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30): 3 indikator
-# (kestabilan/kecepatan/status aktif) di SETIAP kartu config — angka hasil
-# pengujian koneksi nyata, "Belum diuji" kalau belum diuji, OFFLINE kalau
-# server tidak bisa dihubungi.
-grep -aq "Kestabilan" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat indikator 'Kestabilan' (source lama?)" >&2
-  exit 1
-}
-grep -aq "Status Aktif" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat indikator 'Status Aktif' (source lama?)" >&2
-  exit 1
-}
-grep -aq "Belum diuji" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat teks 'Belum diuji' (indikator persentase)" >&2
-  exit 1
-}
-grep -aq "OFFLINE" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat status 'OFFLINE' (indikator persentase)" >&2
-  exit 1
-}
-grep -aq "STATUS SERVER" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat judul 'STATUS SERVER' (blok indikator kartu)" >&2
-  exit 1
-}
-grep -aq "aptunnel-metrics" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat thread tester 'aptunnel-metrics' (source lama?)" >&2
-  exit 1
-}
-# uji ulang instan config yang baru di-tap "pasang" (laporan pemilik
-# 2026-12-30: indikator harus langsung jalan saat config dipasang)
-grep -aq "retestNow" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat retestNow (uji ulang saat config dipasang — source lama?)" >&2
-  exit 1
-}
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
 # ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
 # kuota (persen + bar) di kartu config.
@@ -159,6 +125,17 @@ grep -aq "Kuota " "$OUT" && {
   echo "ERROR: dex masih memuat label 'Kuota ' — fitur kuota harus sudah dihapus" >&2
   exit 1
 }
+# Fitur INDIKATOR PERSENTASE SERVER DIHAPUS TOTAL atas permintaan pemilik
+# 2026-12-30 ('dahlah hapus lagi bersihkan kaya seblumnya') — dex TIDAK
+# BOLEH lagi memuat sisa indikator kestabilan/kecepatan/status aktif
+# (progress bar persen + pengujian server) di kartu config.
+for MARK in "Kestabilan" "STATUS SERVER" "Belum diuji" "OFFLINE" \
+            "retestNow" "aptunnel-metrics" "CardHud"; do
+  grep -aq "$MARK" "$OUT" && {
+    echo "ERROR: dex masih memuat sisa indikator persentase ('$MARK') — fitur harus sudah dihapus total" >&2
+    exit 1
+  }
+done
 # NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
 grep -aq "NewYearGreeting" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2

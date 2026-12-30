@@ -156,38 +156,6 @@ jobs:
             echo "::error::classes3.dex tidak ada — fitur Config Otomatis gagal disisipkan"
             exit 1
           fi
-          # sanity: INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30)
-          # — 3 indikator di setiap kartu config wajib ada di classes3.dex
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Kestabilan"; then
-            echo "Indikator 'Kestabilan' di kartu config: OK"
-          else
-            echo "::error::classes3.dex tidak memuat indikator 'Kestabilan'"
-            exit 1
-          fi
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Status Aktif"; then
-            echo "Indikator 'Status Aktif' di kartu config: OK"
-          else
-            echo "::error::classes3.dex tidak memuat indikator 'Status Aktif'"
-            exit 1
-          fi
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Belum diuji"; then
-            echo "Teks 'Belum diuji' (belum ada hasil pengujian): OK"
-          else
-            echo "::error::classes3.dex tidak memuat teks 'Belum diuji' (indikator persentase)"
-            exit 1
-          fi
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "OFFLINE"; then
-            echo "Status 'OFFLINE' (server tidak bisa dihubungi): OK"
-          else
-            echo "::error::classes3.dex tidak memuat status 'OFFLINE' (indikator persentase)"
-            exit 1
-          fi
-          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "retestNow"; then
-            echo "Uji ulang saat config dipasang (retestNow): OK"
-          else
-            echo "::error::classes3.dex tidak memuat retestNow (uji ulang saat config dipasang)"
-            exit 1
-          fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AutoConfigActivity"; then
             echo "Aktivitas AutoConfigActivity di classes3.dex: OK"
           else
@@ -354,6 +322,21 @@ jobs:
             fi
             echo "Fitur /announce bersih total (tanpa Announcer/channel/poll/boot): OK"
           fi
+          # sanity: FITUR INDIKATOR PERSENTASE SERVER DIHAPUS TOTAL (permintaan
+          # pemilik 2026-12-30 'dahlah hapus lagi bersihkan kaya seblumnya')
+          # — APK TIDAK BOLEH lagi memuat sisa indikator kestabilan/kecepatan/
+          # status aktif (progress bar persen + pengujian server) di kartu.
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Kestabilan" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "STATUS SERVER" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Belum diuji" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "OFFLINE" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "retestNow" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "aptunnel-metrics" \
+            || unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "CardHud"; then
+            echo "::error::Sisa fitur indikator persentase masih ada di APK (Kestabilan/STATUS SERVER/Belum diuji/OFFLINE/retestNow/aptunnel-metrics/CardHud harus sudah dihapus total)"
+            exit 1
+          fi
+          echo "Fitur indikator persentase bersih total: OK"
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "workers.dev/greeting"; then
             echo "URL saklar /greeting (bot) di classes3.dex: OK"
           else
