@@ -8,6 +8,17 @@ pindah dari Beranda ke halaman sendiri, permintaan pemilik 2026-12-25:
 masing-masing tombol nav punya halamannya sendiri). Isi kartu sama persis:
 banner + tombol SALIN NO WA (salin 085888801241) + CHAT ADMIN (wa.me).
 
+**Redesign Bottom Navigation Bar (2026-12-30)**: keempat tab (Beranda | Config
+| Config Gratis | Promo WA) masing-masing tetap membuka halamannya sendiri —
+fungsi, ikon, dan navigasi asli TIDAK berubah. Yang baru hanya tampilan:
+container pill penuh mengambang (margin 16dip, radius 32dip, gradien gelap +
+ring neon), **pill indikator neon** (Widget.APTunnel.NavIndicator 56x32dip)
+di belakang ikon tab terpilih, ikon terpilih jadi gelap kontras di atas pill
+(`nav_icon_tint`), label terpilih tetap neon (`nav_item_tint`), ripple
+tekan hijau halus. Perhatian teknis: attr ukuran indikator library Material
+APK ini adalah `android:width`/`android:height` (BUKAN minWidth/minHeight —
+diabaikan parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
+
 ![Promo Jasa WA Business](rebrand/icons/banner_promo_wa.png)
 
 🔍 Nyari Siaran Bisnis

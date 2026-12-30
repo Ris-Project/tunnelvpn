@@ -694,16 +694,16 @@ cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
   xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="30.0dip" />
+            <corners android:radius="32.0dip" />
             <solid android:color="#262fe262" />
             <stroke android:width="5.0dip" android:color="#2e5de87f" />
         </shape>
     </item>
     <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
         <shape android:shape="rectangle">
-            <corners android:radius="27.0dip" />
-            <solid android:color="#ff0c1a10" />
-            <stroke android:width="1.5dip" android:color="#ff4ce87f" />
+            <corners android:radius="29.5dip" />
+            <gradient android:angle="270.0" android:startColor="#ff0e2015" android:endColor="#ff0a130d" />
+            <stroke android:width="1.5dip" android:color="#ff35e05c" />
         </shape>
     </item>
 </layer-list>
@@ -784,6 +784,18 @@ cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
     <item android:color="#ff8fae9c" />
 </selector>
 XML
+# ikon nav (redesign 2026-12-30): terpilih GELAP supaya kontras di atas pill
+# indikator neon; tidak terpilih hijau pudar seperti semula. Label tetap
+# memakai nav_item_tint (terpilih neon) — dua selector terpisah karena
+# ikon berada DI DALAM pill indikator, label DI LUAR pill (di bar gelap).
+cat > "$WORK/src/res/color/nav_icon_tint.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<selector
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#ff0c1a10" android:state_checked="true" />
+    <item android:color="#ff8fae9c" />
+</selector>
+XML
 cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -831,8 +843,10 @@ open(p, "w", encoding="utf-8").write(c)
 print("   styles: stroke Secondary & Chip -> cyan neon")
 PY
 
-#  6) layout activity_main: bottom nav pill mengambang + status putih +
-#     judul app jadi pill neon italic
+#  6) layout activity_main: bottom nav pill mengambang (redesign 2026-12-30:
+#     margin 16dip, indikator pill neon Widget.APTunnel.NavIndicator di
+#     belakang ikon tab terpilih, ikon tint nav_icon_tint, ripple neon halus)
+#     + status putih + judul app jadi pill neon italic
 python3 - "$WORK/src/res/layout/activity_main.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -844,10 +858,11 @@ old_nav = ('<com.google.android.material.bottomnavigation.BottomNavigationView a
            'app:labelVisibilityMode="labeled" app:menu="@menu/bottom_nav" />')
 new_nav = ('<com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/bottomNavigation" '
            'android:background="@drawable/bg_bottom_nav" android:layout_width="fill_parent" android:layout_height="64.0dip" '
-           'android:layout_marginTop="6.0dip" android:layout_marginBottom="10.0dip" android:layout_marginStart="12.0dip" '
-           'android:layout_marginEnd="12.0dip" '
-           'app:itemActiveIndicatorStyle="@null" app:itemBackground="@android:color/transparent" app:itemIconSize="24.0dip" '
-           'app:itemIconTint="@color/nav_item_tint" app:itemRippleColor="@android:color/transparent" '
+           'android:layout_marginTop="8.0dip" android:layout_marginBottom="14.0dip" android:layout_marginStart="16.0dip" '
+           'android:layout_marginEnd="16.0dip" '
+           'app:itemActiveIndicatorStyle="@style/Widget.APTunnel.NavIndicator" '
+           'app:itemBackground="@android:color/transparent" app:itemIconSize="24.0dip" '
+           'app:itemIconTint="@color/nav_icon_tint" app:itemRippleColor="#332fe262" '
            'app:itemTextColor="@color/nav_item_tint" app:labelVisibilityMode="labeled" app:menu="@menu/bottom_nav" />')
 assert c.count(old_nav) == 1, "tag BottomNavigationView tidak persis 1x"
 c = c.replace(old_nav, new_nav)
@@ -972,6 +987,40 @@ b2 = b.replace(old,
 c = c[:m.start()] + b2 + c[m.end():]
 open(p, "w", encoding="utf-8").write(c)
 print("   styles: tombol Primary -> gradien bg_btn_neon")
+PY
+
+#  8e) styles: INDIKATOR AKTIF NAV BAWAH (redesign 2026-12-30, permintaan
+#      pemilik: 'Redesign Bottom Navigation Bar ... Pertahankan fungsi, ikon,
+#      serta navigasi asli setiap tombol') — pill neon di belakang ikon tab
+#      terpilih, digambar library Material (d2/o membaca style ini lewat
+#      itemActiveIndicatorStyle). PENTING terverifikasi dari smali + arsc
+#      binary APK ini: attr ukuran pill adalah android:width (0x1010159,
+#      diparse sebagai LEBAR) dan android:height (0x1010155, TINGGI) —
+#      BUKAN android:minWidth/minHeight (attr itu diabaikan parser, pill
+#      jadi 0x0 tak terlihat). android:color=warna pill (0x10101a5),
+#      marginHorizontal=jarak dari tepi item, shapeAppearance=bentuk.
+#      cornerSize 50% = ujung pill penuh membulat. Idempoten.
+python3 - "$WORK/src/res/values/styles.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if 'name="Widget.APTunnel.NavIndicator"' in c:
+    print("   styles: NavIndicator sudah ada, skip")
+else:
+    add = ('    <style name="Widget.APTunnel.NavIndicator" parent="">\n'
+           '        <item name="android:width">56.0dip</item>\n'
+           '        <item name="android:height">32.0dip</item>\n'
+           '        <item name="marginHorizontal">8.0dip</item>\n'
+           '        <item name="android:color">#ff2fe262</item>\n'
+           '        <item name="shapeAppearance">@style/ShapeAppearance.APTunnel.NavPill</item>\n'
+           '    </style>\n'
+           '    <style name="ShapeAppearance.APTunnel.NavPill" parent="">\n'
+           '        <item name="cornerFamily">rounded</item>\n'
+           '        <item name="cornerSize">50.0%</item>\n'
+           '    </style>\n')
+    assert c.count('</resources>') == 1, "</resources> tidak unik di styles.xml"
+    open(p, "w", encoding="utf-8").write(c.replace('</resources>', add + '</resources>'))
+    print("   styles: indikator pill neon nav bawah (Widget.APTunnel.NavIndicator 56x32dip + NavPill)")
 PY
 
 #  9) smali f4/j: buang setBackgroundTintList runtime agar gradient tetap
@@ -1511,6 +1560,30 @@ grep -q "onOpenAutoConfig" smali/androidx/lifecycle/c0.smali \
   || { echo "ERROR: patch klik nav Config Gratis tidak ada di c0.smali" >&2; exit 1; }
 grep -q "onOpenPromoWa" smali/androidx/lifecycle/c0.smali \
   || { echo "ERROR: patch klik nav Promo WA (0x7f090335) tidak ada di c0.smali" >&2; exit 1; }
+#   6c) verifikasi REDESIGN NAV BAWAH (2026-12-30): pill indikator neon +
+#       container pill penuh — fungsi/ikon/navigasi 4 tab TIDAK boleh berubah
+grep -q 'itemActiveIndicatorStyle="@style/Widget.APTunnel.NavIndicator"' res/layout/activity_main.xml \
+  || { echo "ERROR: nav bawah belum memakai style indikator Widget.APTunnel.NavIndicator" >&2; exit 1; }
+if grep -q 'itemActiveIndicatorStyle="@null"' res/layout/activity_main.xml; then
+  echo "::error::nav bawah masih menonaktifkan indikator (@null)" >&2; exit 1
+fi
+grep -q 'name="Widget.APTunnel.NavIndicator"' res/values/styles.xml \
+  || { echo "ERROR: style Widget.APTunnel.NavIndicator tidak ada di styles.xml" >&2; exit 1; }
+grep -q 'name="ShapeAppearance.APTunnel.NavPill"' res/values/styles.xml \
+  || { echo "ERROR: style ShapeAppearance.APTunnel.NavPill tidak ada di styles.xml" >&2; exit 1; }
+# attr ukuran pill WAJIB android:width/android:height (minWidth/minHeight
+# diabaikan parser d2/o -> pill 0x0 tak terlihat — jebakan silent failure!)
+grep -q 'name="android:width">56.0dip' res/values/styles.xml \
+  || { echo "ERROR: NavIndicator harus pakai android:width (bukan minWidth)" >&2; exit 1; }
+grep -q 'name="android:height">32.0dip' res/values/styles.xml \
+  || { echo "ERROR: NavIndicator harus pakai android:height (bukan minHeight)" >&2; exit 1; }
+test -f res/color/nav_icon_tint.xml \
+  || { echo "ERROR: res/color/nav_icon_tint.xml tidak ada" >&2; exit 1; }
+grep -q 'itemIconTint="@color/nav_icon_tint"' res/layout/activity_main.xml \
+  || { echo "ERROR: ikon nav belum memakai nav_icon_tint" >&2; exit 1; }
+grep -q 'android:radius="32.0dip"' res/drawable/bg_bottom_nav.xml \
+  || { echo "ERROR: bg_bottom_nav belum pill penuh (radius 32dip)" >&2; exit 1; }
+echo "   nav bawah redesign: pill indikator neon 56x32 + container pill penuh (terpasang)"
 echo "   nav bawah 4 tombol: Beranda | Config | Config Gratis | Promo WA (terpasang)"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
 test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
