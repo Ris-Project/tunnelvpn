@@ -14,11 +14,14 @@ import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.content.Context;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -50,13 +53,28 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import com.aptunnel.update.AppUpdater;
 
@@ -159,6 +177,40 @@ public class AutoConfigActivity extends Activity {
     private static final String WA_CHANNEL =
             "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
 
+    // ==== INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30) ====
+    // 3 indikator di SETIAP kartu config: Kestabilan (hijau), Kecepatan
+    // (biru), Status Aktif (hijau terang) — masing-masing progress bar
+    // horizontal + angka persentase. Angka BUKAN acak/statis: dihitung dari
+    // pengujian koneksi nyata (TCP probe ke server config).
+    private static final int C_MET_STAB = 0xFF2EBF5C;    // kestabilan: hijau (tema)
+    private static final int C_MET_SPEED = 0xFF3AA6FF;   // kecepatan: biru neon
+    private static final int C_MET_ACTIVE = 0xFF5CFF7E;  // status aktif: hijau terang
+    private static final int C_MET_OFFLINE = 0xFFFF5A5A; // server tidak bisa dihubungi
+    private static final int C_MET_DIM = 0xFF8FAF9A;     // teks "Belum diuji"/"Menguji..."
+    private static final int C_MET_TRACK = 0x24FFFFFF;   // rel (track) progress bar
+
+    // jumlah probe TCP per config tiap putaran uji
+    private static final int PROBES = 3;
+    // timeout satu probe (ms)
+    private static final int PROBE_TIMEOUT_MS = 4000;
+    // jeda antar probe (ms)
+    private static final int PROBE_GAP_MS = 250;
+    // hasil uji lebih tua dari ini diuji ulang saat pengecekan berkala
+    private static final long RECHECK_MS = 3L * 60L * 1000L;
+    // interval pengecekan server berkala selama layar terbuka
+    private static final long METRIC_TICK_MS = 90L * 1000L;
+    // hasil uji tersimpan lebih tua dari ini dianggap "Belum diuji" lagi
+    private static final long METRIC_FRESH_MS = 12L * 3600L * 1000L;
+
+    // file cache hasil uji (internal storage) — autoconfig_metrics_v1.json
+    private static final String METRICS_FILE = "autoconfig_metrics_v1.json";
+
+    // state indikator
+    private static final int MS_UNTESTED = 0;  // belum pernah diuji
+    private static final int MS_TESTING = 1;    // sedang diuji
+    private static final int MS_OK = 2;         // teruji, server merespons
+    private static final int MS_OFFLINE = 3;    // teruji, server tidak bisa dihubungi
+
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private LinearLayout listContainer;
@@ -182,12 +234,126 @@ public class AutoConfigActivity extends Activity {
     // mirror/cache yang lebih lama tidak menimpa daftar yang lebih baru
     private String shownUpdated = "";
 
+    // ==== state indikator persentase server ====
+    // hasil uji per config (kunci = name|hashCode(link), sama dengan key(Item))
+    private final Map<String, Metrics> metrics = new ConcurrentHashMap<String, Metrics>();
+    // tampilan indikator per kartu yang sedang tampil (thread UI saja)
+    private final Map<String, CardHud> huds = new HashMap<String, CardHud>();
+    // link -> "host:port" hasil ekstraksi ("" = sudah dicoba tapi gagal)
+    private final Map<String, String> epCache = new ConcurrentHashMap<String, String>();
+    // kunci config yang sedang diantrikan/diuji (anti dobel)
+    private final Set<String> inFlight = Collections.synchronizedSet(new HashSet<String>());
+    // 1 thread background untuk semua probe (berurutan — hemat baterai/kuota)
+    private ExecutorService metricsExec;
+
+    // hasil uji satu config — SEMUA angka hasil pengukuran nyata:
+    //   active = tingkat keberhasilan probe (ketersediaan server)
+    //   stab   = tingkat sukses probe x konsistensi latensi (rendah jitter)
+    //   speed  = skor dari rata-rata waktu respons TCP (makin cepat makin tinggi)
+    private static final class Metrics {
+        volatile int state = MS_UNTESTED;
+        volatile int stab;
+        volatile int speed;
+        volatile int active;
+        volatile long testedAt;
+        volatile String ep;      // "host:port" yang diuji
+        volatile int probes;     // jumlah probe dijalankan
+        volatile int ok;        // jumlah probe sukses
+    }
+
+    /** Tampilan indikator satu kartu — dipakai thread UI untuk memasang hasil. */
+    private final class CardHud {
+        TextView cap;                       // keterangan kecil kanan atas blok
+        final TextView[] vals = new TextView[3];
+        final View[] fills = new View[3];
+        final View[] rests = new View[3];
+
+        void apply(Metrics m) {
+            if (m == null) { setAll(MS_UNTESTED, 0, 0, 0, 0); return; }
+            setAll(m.state, m.stab, m.speed, m.active, m.testedAt);
+        }
+
+        private void setAll(int state, int stab, int speed, int active, long testedAt) {
+            int[] colors = {C_MET_STAB, C_MET_SPEED, C_MET_ACTIVE};
+            if (state == MS_OK) {
+                cap.setTextColor(C_MET_DIM);
+                cap.setText("diuji " + timeLabel(testedAt));
+                int[] v = {stab, speed, active};
+                for (int i = 0; i < 3; i++) {
+                    vals[i].setTextColor(colors[i]);
+                    vals[i].setText(v[i] + "%");
+                    setBar(i, v[i]);
+                }
+            } else if (state == MS_OFFLINE) {
+                cap.setTextColor(C_MET_OFFLINE);
+                cap.setText("diuji " + timeLabel(testedAt));
+                // server tidak bisa dihubungi -> tampilkan status OFFLINE
+                vals[0].setTextColor(colors[0]);
+                vals[0].setText("0%");
+                setBar(0, 0);
+                vals[1].setTextColor(colors[1]);
+                vals[1].setText("0%");
+                setBar(1, 0);
+                vals[2].setTextColor(C_MET_OFFLINE);
+                vals[2].setText("OFFLINE");
+                setBar(2, 0);
+            } else if (state == MS_TESTING) {
+                if (testedAt <= 0) {
+                    // belum punya hasil sama sekali: "Menguji..." — bukan 100%
+                    cap.setTextColor(C_MET_DIM);
+                    cap.setText("mohon tunggu");
+                    for (int i = 0; i < 3; i++) {
+                        vals[i].setTextColor(C_MET_DIM);
+                        vals[i].setText("Menguji...");
+                        setBar(i, 0);
+                    }
+                } else {
+                    // sedang menguji ulang: pertahankan angka lama sambil menunggu
+                    cap.setTextColor(C_MET_DIM);
+                    cap.setText("Menguji ulang...");
+                    int[] v = {stab, speed, active};
+                    for (int i = 0; i < 3; i++) {
+                        vals[i].setTextColor(colors[i]);
+                        vals[i].setText(v[i] + "%");
+                        setBar(i, v[i]);
+                    }
+                }
+            } else { // MS_UNTESTED
+                cap.setTextColor(C_MET_DIM);
+                cap.setText(deviceOnline() ? "\u2014" : "butuh internet");
+                for (int i = 0; i < 3; i++) {
+                    vals[i].setTextColor(C_MET_DIM);
+                    vals[i].setText("Belum diuji");
+                    setBar(i, 0);
+                }
+            }
+        }
+
+        /** isi progress bar sesuai persen (0..100). */
+        private void setBar(int i, int pct) {
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            View fill = fills[i];
+            View rest = rests[i];
+            LinearLayout.LayoutParams flp = (LinearLayout.LayoutParams) fill.getLayoutParams();
+            flp.width = 0;
+            flp.weight = pct;
+            fill.setLayoutParams(flp);
+            LinearLayout.LayoutParams rlp = (LinearLayout.LayoutParams) rest.getLayoutParams();
+            rlp.width = 0;
+            rlp.weight = 100 - pct;
+            rest.setLayoutParams(rlp);
+            fill.setVisibility(pct > 0 ? View.VISIBLE : View.INVISIBLE);
+        }
+    }
+
     private static final class Item {
         String name;
         String link;
         String date;
         String note;
     }
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -583,6 +749,17 @@ public class AutoConfigActivity extends Activity {
 
         // LANGSUNG TAMPIL: render daftar bawaan/cache tanpa jaringan.
         // Parsing JSON-nya kecil (beberapa KB), aman di UI thread.
+        // Cache hasil uji indikator dimuat DULU supaya render kartu bisa
+        // langsung memasang angka terakhir (hasil pengukuran nyata).
+        loadMetricsCache();
+        metricsExec = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "aptunnel-metrics");
+                t.setDaemon(true);
+                return t;
+            }
+        });
         showLocalList();
 
         // OTOMATIS: saat layar dibuka online, segarkan daftar dari server
@@ -1115,12 +1292,26 @@ public class AutoConfigActivity extends Activity {
         // baru juga, tetap otomatis tanpa perlu tap Perbarui
         autoRefreshMaybe();
         main.postDelayed(autoTick, 45000L);
+        // pengecekan server berkala untuk indikator persentase: diuji ulang
+        // config yang hasilnya sudah tua (>3 menit) tiap 1,5 menit selama
+        // layar terbuka (permintaan: "pengecekan server secara berkala")
+        main.postDelayed(metricTick, METRIC_TICK_MS);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         main.removeCallbacks(autoTick);
+        main.removeCallbacks(metricTick);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (metricsExec != null) {
+            metricsExec.shutdownNow();
+            metricsExec = null;
+        }
     }
 
     private void fetchList() {
@@ -1319,6 +1510,8 @@ public class AutoConfigActivity extends Activity {
         statusView.setTextColor(C_DIM);
         statusView.setText("");
         listContainer.removeAllViews();
+        // kartu dibangun ulang -> pemetaan tampilan indikator ikut di-reset
+        huds.clear();
 
         if (items.isEmpty()) {
             TextView empty = new TextView(this);
@@ -1367,6 +1560,9 @@ public class AutoConfigActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
+        // uji server SEMUA config secara otomatis (antri berurutan) —
+        // config yang hasilnya masih segar tidak diuji ulang
+        kickServerTests();
     }
 
     /** Teks status "Total: N config ( [badge hijau X baru] ). Tap untuk memasang
@@ -1558,6 +1754,15 @@ public class AutoConfigActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
+        // ==== indikator persentase server (permintaan pemilik 2026-12-30) ====
+        // 3 progress bar kecil (kestabilan/kecepatan/status aktif) di dalam
+        // kartu — angka hasil pengujian koneksi nyata, bukan angka acak.
+        // Tidak menutupi/mengubah fungsi kartu & tombol pemasangan.
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(9);
+        rightCol.addView(buildMetricsBlock(it), mlp);
+
         // ==== tombol pemasangan config: pill neon cyan + panah putih (mockup) ====
         boolean noLink = TextUtils.isEmpty(it.link);
         LinearLayout install = new LinearLayout(this);
@@ -1631,6 +1836,612 @@ public class AutoConfigActivity extends Activity {
         wrap.addView(row);
         listContainer.addView(wrap, lp);
         return wrap;
+    }
+
+    // ---------- indikator persentase server (permintaan pemilik 2026-12-30) ----------
+
+    /** Pengecekan server berkala selama layar terbuka: tiap 1,5 menit uji
+     *  ulang config yang hasilnya sudah tua (lebih dari 3 menit). */
+    private final Runnable metricTick = new Runnable() {
+        @Override
+        public void run() {
+            kickServerTests();
+            main.postDelayed(this, METRIC_TICK_MS);
+        }
+    };
+
+    /** Blok 3 indikator di dalam kartu: judul mini + keterangan waktu uji,
+     *  lalu Kestabilan (hijau), Kecepatan (biru), Status Aktif (hijau
+     *  terang) — masing-masing label + angka persen + progress bar
+     *  horizontal. Kompact (10sp/4dp) supaya kartu tidak jadi besar. */
+    private View buildMetricsBlock(final Item it) {
+        final String k = key(it);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+
+        CardHud hud = new CardHud();
+
+        // baris judul mini: "STATUS SERVER" (kiri) + keterangan waktu uji (kanan)
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("STATUS SERVER");
+        title.setTextColor(C_MET_DIM);
+        title.setTextSize(9f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setLetterSpacing(0.14f);
+        head.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cap = new TextView(this);
+        cap.setTextColor(C_MET_DIM);
+        cap.setTextSize(9f);
+        head.addView(cap, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        wrap.addView(head);
+        hud.cap = cap;
+
+        String[] labels = {
+                "\uD83D\uDFE2 Kestabilan",   // hijau
+                "\uD83D\uDE80 Kecepatan",    // biru
+                "\u26A1 Status Aktif",       // hijau terang
+        };
+        int[] colors = {C_MET_STAB, C_MET_SPEED, C_MET_ACTIVE};
+        int[][] grads = {
+                {0xFF3ED96A, 0xFF1F9C44},
+                {0xFF58B7FF, 0xFF1670E0},
+                {0xFF8CFFAB, 0xFF2BCB52},
+        };
+        for (int i = 0; i < 3; i++) {
+            // baris label + angka persen
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            TextView lab = new TextView(this);
+            lab.setText(labels[i]);
+            lab.setTextColor(colors[i]);
+            lab.setTextSize(10f);
+            lab.setTypeface(Typeface.DEFAULT_BOLD);
+            line.addView(lab, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView val = new TextView(this);
+            val.setText("Belum diuji");
+            val.setTextColor(C_MET_DIM);
+            val.setTextSize(10f);
+            val.setTypeface(Typeface.DEFAULT_BOLD);
+            line.addView(val, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            llp.topMargin = dp(4);
+            wrap.addView(line, llp);
+            hud.vals[i] = val;
+
+            // progress bar horizontal: rel gelap + isi gradien sebesar persen
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            GradientDrawable track = new GradientDrawable();
+            track.setColor(C_MET_TRACK);
+            track.setCornerRadius(dp(3));
+            bar.setBackground(track);
+            View fill = new View(this);
+            GradientDrawable fbg = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT, grads[i]);
+            fbg.setCornerRadius(dp(3));
+            fill.setBackground(fbg);
+            fill.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 0f));
+            fill.setVisibility(View.INVISIBLE);
+            View rest = new View(this);
+            rest.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            bar.addView(fill);
+            bar.addView(rest);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
+            blp.topMargin = dp(2);
+            wrap.addView(bar, blp);
+            hud.fills[i] = fill;
+            hud.rests[i] = rest;
+        }
+
+        huds.put(k, hud);
+        Metrics m = metrics.get(k);
+        if (m != null) hud.apply(m);
+        return wrap;
+    }
+
+    /** Masukkan SEMUA config ke antrian uji server (otomatis untuk semua,
+     *  bukan satu-satu). Config yang sedang diuji atau hasilnya masih segar
+     *  tidak diuji ulang. Kalau HP sedang offline, uji ditunda supaya semua
+     *  server tidak salah ditandai OFFLINE. */
+    private void kickServerTests() {
+        if (metricsExec == null) return;
+        if (!deviceOnline()) return;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < items.size(); i++) {
+            final Item it = items.get(i);
+            final String k = key(it);
+            Metrics m = metrics.get(k);
+            if (m != null && m.state == MS_TESTING) continue;
+            if (m != null && m.state != MS_UNTESTED && now - m.testedAt < RECHECK_MS) continue;
+            // link yang sudah terbukti tak-bisa-diekstrak tidak dicoba lagi
+            String known = epCache.get(it.link);
+            if (known != null && known.length() == 0) continue;
+            enqueueTest(it, k);
+        }
+    }
+
+    /** Antri satu config ke thread tester (satu antrian, berurutan). */
+    private void enqueueTest(final Item it, final String k) {
+        if (metricsExec == null) return;
+        if (!inFlight.add(k)) return;
+        metricsExec.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    runTest(it, k);
+                } catch (Throwable t) {
+                    // jaga-jaga: jangan biarkan kartu nyangkut di "Menguji..."
+                    Metrics cur = metrics.get(k);
+                    if (cur != null && cur.state == MS_TESTING) {
+                        metrics.put(k, new Metrics());
+                        postHud(k);
+                    }
+                } finally {
+                    inFlight.remove(k);
+                }
+            }
+        });
+    }
+
+    /** UJI SERVER SATU CONFIG (di thread background) — sumber angka semua
+     *  indikator. Tiga probe TCP ke host:port server config:
+     *    - Status Aktif  = tingkat keberhasilan probe (ketersediaan).
+     *      0/3 sukses -> OFFLINE.
+     *    - Kestabilan   = tingkat sukses x konsistensi latensi antar probe
+     *      (jitter kecil = stabil).
+     *    - Kecepatan    = skor dari rata-rata waktu respons TCP
+     *      (100% pada <=60 ms, turun linear sampai lantai 5% di ~860 ms).
+     *  Tidak ada angka acak/statis — semuanya hasil pengukuran. */
+    private void runTest(final Item it, final String k) {
+        // tampilkan "Menguji..." (pertahankan angka lama bila sedang menguji ulang)
+        Metrics old = metrics.get(k);
+        Metrics cur = new Metrics();
+        cur.state = MS_TESTING;
+        if (old != null) {
+            cur.stab = old.stab;
+            cur.speed = old.speed;
+            cur.active = old.active;
+            cur.testedAt = old.testedAt;
+            cur.ep = old.ep;
+            cur.probes = old.probes;
+            cur.ok = old.ok;
+        }
+        metrics.put(k, cur);
+        postHud(k);
+
+        String ep = endpointFor(it.link);
+        if (ep == null) {
+            // server tidak terbaca dari link -> kembali ke "Belum diuji"
+            if (old != null) {
+                metrics.put(k, old);
+            } else {
+                metrics.put(k, new Metrics());
+            }
+            postHud(k);
+            return;
+        }
+        int at = ep.lastIndexOf(':');
+        if (at <= 0 || at == ep.length() - 1) {
+            metrics.put(k, old != null ? old : new Metrics());
+            postHud(k);
+            return;
+        }
+        String host = ep.substring(0, at);
+        int port;
+        try {
+            port = Integer.parseInt(ep.substring(at + 1));
+        } catch (Throwable t) {
+            metrics.put(k, old != null ? old : new Metrics());
+            postHud(k);
+            return;
+        }
+
+        // ---- 3 probe TCP ----
+        long[] lat = new long[PROBES];
+        int ok = 0;
+        for (int i = 0; i < PROBES; i++) {
+            if (Thread.interrupted()) { // layar ditutup: batalkan, jangan ubah hasil
+                metrics.put(k, old != null ? old : new Metrics());
+                postHud(k);
+                return;
+            }
+            long ms = -1L;
+            try {
+                long t0 = SystemClock.elapsedRealtime();
+                Socket sock = new Socket();
+                try {
+                    sock.connect(new InetSocketAddress(host, port), PROBE_TIMEOUT_MS);
+                    ms = SystemClock.elapsedRealtime() - t0;
+                } finally {
+                    try { sock.close(); } catch (Throwable ignore) { }
+                }
+            } catch (Throwable ignore) { }
+            if (ms >= 0) {
+                lat[ok] = ms;
+                ok++;
+            }
+            if (i < PROBES - 1) {
+                try {
+                    Thread.sleep(PROBE_GAP_MS);
+                } catch (InterruptedException e) {
+                    metrics.put(k, old != null ? old : new Metrics());
+                    postHud(k);
+                    return;
+                }
+            }
+        }
+
+        // ---- hitung angka dari hasil pengukuran ----
+        Metrics r = new Metrics();
+        r.ep = ep;
+        r.probes = PROBES;
+        r.ok = ok;
+        r.testedAt = System.currentTimeMillis();
+        if (ok <= 0) {
+            r.state = MS_OFFLINE;   // server tidak bisa dihubungi
+            r.active = 0;
+            r.stab = 0;
+            r.speed = 0;
+        } else {
+            r.state = MS_OK;
+            r.active = (int) Math.round(100.0 * ok / PROBES);
+            double sum = 0;
+            for (int i = 0; i < ok; i++) sum += (double) lat[i];
+            double avg = sum / ok;
+            // kecepatan: makin cepat respons server makin tinggi persennya
+            int spd = (int) Math.round(100.0 - (avg - 60.0) / 8.0);
+            if (spd > 100) spd = 100;
+            if (spd < 5) spd = 5;
+            r.speed = spd;
+            // kestabilan: sukses probe x konsistensi latensi (jitter)
+            double success = (double) ok / PROBES;
+            double consist;
+            if (ok >= 2) {
+                double sq = 0;
+                for (int i = 0; i < ok; i++) {
+                    double d = (double) lat[i] - avg;
+                    sq += d * d;
+                }
+                double sd = Math.sqrt(sq / ok);
+                double jitter = avg > 0 ? sd / avg : 1.0;
+                consist = 1.0 - Math.min(1.0, jitter);
+            } else {
+                consist = 0.35; // baru 1 probe sukses — konsistensi belum terukur
+            }
+            int stb = (int) Math.round(100.0 * success * consist);
+            if (stb > 99) stb = 99;
+            if (stb < 1) stb = 1;
+            r.stab = stb;
+        }
+        metrics.put(k, r);
+        saveMetricsCache();
+        postHud(k);
+    }
+
+    /** Pasang hasil uji ke tampilan kartu (thread UI). */
+    private void postHud(final String k) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed()) return;
+                CardHud h = huds.get(k);
+                if (h == null) return;
+                h.apply(metrics.get(k));
+            }
+        });
+    }
+
+    /** Apakah perangkat punya jaringan aktif — supaya server tidak salah
+     *  ditandai OFFLINE hanya karena HP offline/mode pesawat. */
+    private boolean deviceOnline() {
+        try {
+            ConnectivityManager cm =
+                    (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true; // tidak bisa dicek: anggap online
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /** "host:port" server dari link config. Link aptunnel:// dibongkar
+     *  lewat decoder resmi aplikasi; link skema mentah (vless/vmess/trojan/
+     *  ss/ssh) diparse langsung. Null kalau tidak bisa (tampil "Belum diuji").
+     *  Hasil di-cache per link. */
+    private String endpointFor(String link) {
+        if (link == null || link.length() == 0) return null;
+        String cached = epCache.get(link);
+        if (cached != null) return cached.length() == 0 ? null : cached;
+        String ep = null;
+        try {
+            String s = link.trim();
+            String low = s.toLowerCase(Locale.ROOT);
+            if (low.startsWith("aptunnel://") || low.startsWith("1ftunnel://")) {
+                ep = endpointViaAppDecoder(s);
+            } else if (low.indexOf("://") >= 0) {
+                ep = endpointFromRawUri(s);
+            }
+        } catch (Throwable t) {
+            ep = null;
+        }
+        epCache.put(link, ep == null ? "" : ep);
+        return ep;
+    }
+
+    // refleksi ke decoder link bawaan aplikasi (x3.k/x3.h di APK dasar).
+    // Nama kelas internal bisa berubah antar versi aplikasi dasar — semua
+    // kegagalan refleksi ditangani: indikator cukup menampilkan "Belum
+    // diuji", tidak ada fitur lain yang terganggu.
+    private static boolean sDecoderTried = false;
+    private static Constructor<?> sDecoderCtor = null;
+    private static Method sDecoderA = null;
+    private Object decoder = null;
+
+    private void initDecoder() throws Exception {
+        ClassLoader cl = getClassLoader();
+        if (!sDecoderTried) {
+            sDecoderTried = true;
+            Class<?> kClass = Class.forName("x3.k", false, cl);
+            Class<?> hClass = Class.forName("x3.h", false, cl);
+            Constructor<?> hc = hClass.getDeclaredConstructor(kClass);
+            hc.setAccessible(true);
+            Method ma = hClass.getDeclaredMethod("a", String.class, char[].class);
+            ma.setAccessible(true);
+            sDecoderCtor = hc;
+            sDecoderA = ma;
+        }
+        if (sDecoderCtor == null || sDecoderA == null) {
+            throw new IllegalStateException("decoder tidak tersedia");
+        }
+        Class<?> kClass = Class.forName("x3.k", false, cl);
+        Constructor<?> kc = kClass.getDeclaredConstructor(Context.class);
+        kc.setAccessible(true);
+        Object kObj = kc.newInstance(getApplicationContext());
+        decoder = sDecoderCtor.newInstance(kObj);
+    }
+
+    /** Bongkar link aptunnel://c/... menjadi "host:port" lewat decoder
+     *  bawaan aplikasi (TunnelConfig.endpoint()). */
+    private String endpointViaAppDecoder(String link) throws Exception {
+        synchronized (this) {
+            if (decoder == null) {
+                initDecoder();
+            }
+        }
+        if (decoder == null || sDecoderA == null) return null;
+        Object cfg = sDecoderA.invoke(decoder, link, new char[0]);
+        if (cfg == null) return null;
+        Method ep;
+        try {
+            ep = cfg.getClass().getMethod("endpoint");
+        } catch (Throwable t) {
+            ep = cfg.getClass().getDeclaredMethod("endpoint");
+            ep.setAccessible(true);
+        }
+        Object r = ep.invoke(cfg);
+        if (r == null) return null;
+        String s = String.valueOf(r).trim();
+        return s.length() == 0 ? null : s;
+    }
+
+    /** "host:port" dari link skema mentah: vless://, vmess://, trojan://,
+     *  ss://, ssh:// dsb. — tanpa perlu decoder aplikasi. */
+    private static String endpointFromRawUri(String link) {
+        int p = link.indexOf("://");
+        if (p < 0) return null;
+        String scheme = link.substring(0, p).trim().toLowerCase(Locale.ROOT);
+        String body = link.substring(p + 3);
+        int hash = body.indexOf('#');
+        if (hash >= 0) body = body.substring(0, hash);
+        int q = body.indexOf('?');
+        if (q >= 0) body = body.substring(0, q);
+
+        if ("vmess".equals(scheme)) {
+            // vmess://BASE64(JSON) — alamat server di field "add" dan "port"
+            String json = b64DecodeText(body);
+            if (json != null) {
+                try {
+                    JSONObject o = new JSONObject(json);
+                    String host = o.optString("add", "").trim();
+                    int port = o.optInt("port", 0);
+                    if (host.length() > 0 && port >= 1 && port <= 65535) {
+                        return host + ":" + port;
+                    }
+                } catch (Throwable ignore) { }
+            }
+            return null;
+        }
+        if ("ss".equals(scheme)) {
+            // ss://BASE64(metode:pass)@host:port ATAU ss://BASE64(metode:pass@host:port)
+            int at = body.lastIndexOf('@');
+            if (at >= 0) {
+                String hp = hostPortOf(body.substring(at + 1));
+                if (hp != null) return hp;
+            }
+            String dec = b64DecodeText(body);
+            if (dec != null) {
+                String hp = hostPortOf(dec);
+                if (hp != null) return hp;
+                int at2 = dec.lastIndexOf('@');
+                if (at2 >= 0) {
+                    hp = hostPortOf(dec.substring(at2 + 1));
+                    if (hp != null) return hp;
+                }
+            }
+            return null;
+        }
+        // vless://uuid@host:port, trojan://pass@host:port,
+        // ssh://user:pass@server:22@target:443, dsb. — server yang dihubungkan
+        // aplikasi adalah segmen host:port PERTAMA setelah kredensial
+        String[] segs = body.split("@");
+        if (segs.length == 1) return hostPortOf(segs[0]);
+        for (int i = 1; i < segs.length; i++) {
+            String hp = hostPortOf(segs[i]);
+            if (hp != null) return hp;
+        }
+        return null;
+    }
+
+    /** "host:port" dari kandidat teks — null kalau bukan bentuk host:port valid. */
+    private static String hostPortOf(String s) {
+        if (s == null) return null;
+        s = s.trim();
+        int slash = s.indexOf('/');
+        if (slash >= 0) s = s.substring(0, slash);
+        if (s.length() == 0) return null;
+        int colon = s.lastIndexOf(':');
+        if (colon <= 0 || colon == s.length() - 1) return null;
+        String host = s.substring(0, colon).trim();
+        String portS = s.substring(colon + 1).trim();
+        if (host.length() == 0 || portS.length() == 0) return null;
+        for (int i = 0; i < portS.length(); i++) {
+            char c = portS.charAt(i);
+            if (c < '0' || c > '9') return null;
+        }
+        int port;
+        try {
+            port = Integer.parseInt(portS);
+        } catch (Throwable t) {
+            return null;
+        }
+        if (port < 1 || port > 65535) return null;
+        boolean ipv6 = false;
+        if (host.startsWith("[") && host.endsWith("]") && host.length() > 2) {
+            ipv6 = true;
+        }
+        if (!ipv6 && host.indexOf(':') >= 0) return null; // ada ':' lain = bukan host:port
+        if (host.indexOf(' ') >= 0) return null;
+        return host + ":" + port;
+    }
+
+    /** Base64 ke teks (standar + urlsafe, padding boleh absen) — null kalau gagal. */
+    private static String b64DecodeText(String s) {
+        if (s == null) return null;
+        try {
+            String t = s.trim();
+            byte[] raw;
+            try {
+                raw = Base64.decode(t, Base64.DEFAULT);
+            } catch (Throwable e) {
+                raw = Base64.decode(t.replace('-', '+').replace('_', '/'), Base64.DEFAULT);
+            }
+            return new String(raw, StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** "14:02" kalau diuji hari ini, "30/12 14:02" kalau bukan hari ini. */
+    private static String timeLabel(long t) {
+        if (t <= 0) return "-";
+        try {
+            Calendar c = Calendar.getInstance();
+            int nowD = c.get(Calendar.DAY_OF_YEAR);
+            int nowY = c.get(Calendar.YEAR);
+            c.setTimeInMillis(t);
+            boolean sameDay = c.get(Calendar.DAY_OF_YEAR) == nowD
+                    && c.get(Calendar.YEAR) == nowY;
+            SimpleDateFormat f = sameDay
+                    ? new SimpleDateFormat("HH:mm", Locale.getDefault())
+                    : new SimpleDateFormat("d/M HH:mm", Locale.getDefault());
+            return f.format(new Date(t));
+        } catch (Throwable ignore) {
+            return "-";
+        }
+    }
+
+    /** Muat cache hasil uji terakhir (pernah berhasil diuji = hasil nyata,
+     *  boleh ditampilkan lagi; lebih tua dari 12 jam dianggap "Belum diuji"). */
+    private void loadMetricsCache() {
+        try {
+            File f = getFileStreamPath(METRICS_FILE);
+            if (!f.exists() || f.length() == 0) return;
+            FileInputStream in = new FileInputStream(f);
+            String s;
+            try {
+                s = readAll(in);
+            } finally {
+                try { in.close(); } catch (Throwable ignore) { }
+            }
+            JSONObject root = new JSONObject(s);
+            JSONObject es = root.optJSONObject("entries");
+            if (es == null) return;
+            long now = System.currentTimeMillis();
+            Iterator<String> it = es.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                JSONObject e = es.optJSONObject(k);
+                if (e == null) continue;
+                Metrics m = new Metrics();
+                m.state = e.optInt("st", MS_UNTESTED);
+                if (m.state != MS_OK && m.state != MS_OFFLINE) m.state = MS_UNTESTED;
+                m.stab = e.optInt("s", 0);
+                m.speed = e.optInt("v", 0);
+                m.active = e.optInt("a", 0);
+                m.testedAt = e.optLong("t", 0L);
+                String ep = e.optString("ep", "");
+                m.ep = ep.length() == 0 ? null : ep;
+                m.probes = e.optInt("n", 0);
+                m.ok = e.optInt("ok", 0);
+                if (m.state != MS_UNTESTED && now - m.testedAt > METRIC_FRESH_MS) {
+                    m.state = MS_UNTESTED; // terlalu tua: jangan tampilkan angka lama
+                }
+                metrics.put(k, m);
+            }
+        } catch (Throwable ignore) {
+            // cache hanya optimasi — gagal dimuat tidak masalah
+        }
+    }
+
+    /** Simpan hasil uji supaya angka nyata tetap tampil saat layar dibuka lagi. */
+    private void saveMetricsCache() {
+        try {
+            JSONObject es = new JSONObject();
+            long cutoff = System.currentTimeMillis() - METRIC_FRESH_MS;
+            int n = 0;
+            for (Map.Entry<String, Metrics> e : metrics.entrySet()) {
+                Metrics m = e.getValue();
+                if (m == null) continue;
+                if (m.state == MS_TESTING || m.state == MS_UNTESTED) continue;
+                if (m.testedAt < cutoff) continue;
+                JSONObject o = new JSONObject();
+                o.put("st", m.state);
+                o.put("s", m.stab);
+                o.put("v", m.speed);
+                o.put("a", m.active);
+                o.put("t", m.testedAt);
+                o.put("ep", m.ep == null ? "" : m.ep);
+                o.put("n", m.probes);
+                o.put("ok", m.ok);
+                es.put(e.getKey(), o);
+                n++;
+                if (n >= 300) break;
+            }
+            JSONObject root = new JSONObject();
+            root.put("v", 1);
+            root.put("entries", es);
+            OutputStream os = openFileOutput(METRICS_FILE, MODE_PRIVATE);
+            try {
+                os.write(root.toString().getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { os.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) {
+            // cache hanya optimasi — gagal simpan tidak masalah
+        }
     }
 
     /** Footer tagline di bawah daftar (mockup pemilik): garis | pesawat +

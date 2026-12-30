@@ -1160,6 +1160,28 @@ if ! grep -aq "donasi_qris" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat nama aset donasi_qris (source lama?) — compile ulang." >&2
   exit 1
 fi
+# INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30): 3 indikator
+# kestabilan/kecepatan/status aktif di SETIAP kartu config — wajib ada di dex.
+if ! grep -aq "Kestabilan" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat indikator 'Kestabilan' — compile ulang (source lama?)." >&2
+  exit 1
+fi
+if ! grep -aq "Status Aktif" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat indikator 'Status Aktif' — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "Belum diuji" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat teks 'Belum diuji' (indikator persentase) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "OFFLINE" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat status 'OFFLINE' (indikator persentase) — compile ulang." >&2
+  exit 1
+fi
+if ! grep -aq "STATUS SERVER" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat judul 'STATUS SERVER' (blok indikator) — compile ulang." >&2
+  exit 1
+fi
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
 # ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
 # kuota (persen + bar) di kartu config.

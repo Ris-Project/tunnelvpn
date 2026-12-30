@@ -156,6 +156,32 @@ jobs:
             echo "::error::classes3.dex tidak ada — fitur Config Otomatis gagal disisipkan"
             exit 1
           fi
+          # sanity: INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30)
+          # — 3 indikator di setiap kartu config wajib ada di classes3.dex
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Kestabilan"; then
+            echo "Indikator 'Kestabilan' di kartu config: OK"
+          else
+            echo "::error::classes3.dex tidak memuat indikator 'Kestabilan'"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Status Aktif"; then
+            echo "Indikator 'Status Aktif' di kartu config: OK"
+          else
+            echo "::error::classes3.dex tidak memuat indikator 'Status Aktif'"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Belum diuji"; then
+            echo "Teks 'Belum diuji' (belum ada hasil pengujian): OK"
+          else
+            echo "::error::classes3.dex tidak memuat teks 'Belum diuji' (indikator persentase)"
+            exit 1
+          fi
+          if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "OFFLINE"; then
+            echo "Status 'OFFLINE' (server tidak bisa dihubungi): OK"
+          else
+            echo "::error::classes3.dex tidak memuat status 'OFFLINE' (indikator persentase)"
+            exit 1
+          fi
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "AutoConfigActivity"; then
             echo "Aktivitas AutoConfigActivity di classes3.dex: OK"
           else

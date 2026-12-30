@@ -114,6 +114,34 @@ grep -aq "donasi_qris" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
   exit 1
 }
+# INDIKATOR PERSENTASE SERVER (permintaan pemilik 2026-12-30): 3 indikator
+# (kestabilan/kecepatan/status aktif) di SETIAP kartu config — angka hasil
+# pengujian koneksi nyata, "Belum diuji" kalau belum diuji, OFFLINE kalau
+# server tidak bisa dihubungi.
+grep -aq "Kestabilan" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat indikator 'Kestabilan' (source lama?)" >&2
+  exit 1
+}
+grep -aq "Status Aktif" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat indikator 'Status Aktif' (source lama?)" >&2
+  exit 1
+}
+grep -aq "Belum diuji" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat teks 'Belum diuji' (indikator persentase)" >&2
+  exit 1
+}
+grep -aq "OFFLINE" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat status 'OFFLINE' (indikator persentase)" >&2
+  exit 1
+}
+grep -aq "STATUS SERVER" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat judul 'STATUS SERVER' (blok indikator kartu)" >&2
+  exit 1
+}
+grep -aq "aptunnel-metrics" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat thread tester 'aptunnel-metrics' (source lama?)" >&2
+  exit 1
+}
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
 # ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
 # kuota (persen + bar) di kartu config.
