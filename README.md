@@ -1,18 +1,18 @@
 # APTunnel — rebrand & reconstruction of 1FTunnel v0.7.26
 
-## 🚀 OPEN JASA WA BUSINESS
+## Fitur Promo WA — DIHAPUS TOTAL
 
-Promo ini kini punya **halaman sendiri** di APK: tombol ke-4 bar nav bawah
-**"Promo WA"** (Beranda | Config | Config Gratis | Promo WA — kartu promosi
-pindah dari Beranda ke halaman sendiri, permintaan pemilik 2026-12-25:
-masing-masing tombol nav punya halamannya sendiri). Revisi polos
-(2026-12-31): kartu kini TEKS POLOS — pill badge "PROMO JASA TERBATAS",
-judul, fitur, pill harga, nomor WA — **tanpa gambar banner** (banner
-gambar dihapus, permintaan pemilik), plus tombol SALIN NO WA (salin
-085888801241) + CHAT ADMIN (wa.me).
+Permintaan pemilik 2026-12-31 (**"hapus beresihkan promo wa"**): tombol nav
+ke-4 **"Promo WA"**, halaman PromoWaActivity, kartu promosi "OPEN JASA WA
+BUSINESS", nomor WA admin 085888801241 + link wa.me, ikon `ic_nav_promo`,
+id `navPromoWa`, dan semua drawable promosi (`bg_promo_card`,
+`bg_btn_wa_green`, `bg_btn_wa_outline`, `banner_promo_wa`) DIHAPUS dari
+APK. Nav bawah kembali **3 tombol** (Beranda | Config | Config Gratis).
+Source `rebrand/promowa/` sudah tidak ada, dan CI memverifikasi APK bersih
+total dari semua sisa fitur ini (aktivitas, link, judul menu, ikon, aset).
 
-**Redesign Bottom Navigation Bar (2026-12-30)**: keempat tab (Beranda | Config
-| Config Gratis | Promo WA) masing-masing tetap membuka halamannya sendiri —
+**Redesign Bottom Navigation Bar (2026-12-30)**: ketiga tab (Beranda | Config
+| Config Gratis) masing-masing tetap membuka halamannya sendiri —
 fungsi, ikon, dan navigasi asli TIDAK berubah. Yang baru hanya tampilan:
 container pill penuh mengambang (margin 16dip, radius 32dip), **pill
 indikator** (Widget.APTunnel.NavIndicator 56x32dip) di belakang ikon tab
@@ -24,32 +24,15 @@ parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
 
 **Tampilan POLOS (2026-12-31, permintaan pemilik: "ganti tampilan polos" +
 "untuk banner hapus" + "untuk tahun baru hapus juga dan menuju tahun baru
-juga hapus")**: seluruh aplikasi di-reskin jadi flat minimalis — latar gelap
-netral, kartu flat putih/gelap dgn garis tipis, SATU aksen hijau kalem
-#22c55e, tanpa glow/gradien/neon; latar gambar (bg_app/bg_config/autoconfig_bg)
-jadi warna solid; banner gambar Beranda & halaman Promo WA DIHAPUS (diganti
-kartu hero & kartu teks polos); fitur Tahun Baru (greeting "Selamat Menuju
-Tahun Baru" + kembang api/petasan bersuara + banner tahun baru + saklar bot
-/petasan_*/banner_* + endpoint Worker /greeting) DIHAPUS TOTAL. CI memverifikasi
-APK bersih dari semua sisa itu.
-
-🔍 Nyari Siaran Bisnis
-⚡ MetaOne Max Kredit 5.000
-🤖 AI AGENT
-
-| 💰 Rate Jasa | 🛠️ Kerjain Sendiri |
-| :---: | :---: |
-| **Rp500.000** | **Rp650.000** |
-
-📩 Minat?
-✅ Langsung hubungi admin
-💬 Via WhatsApp! **[085888801241](https://wa.me/6285888801241)** — tap untuk chat langsung
-
-Nomor juga bisa disalin langsung di dalam aplikasi APTunnel: halaman
-**Promo WA** → tombol **📋 Salin No WA** (tombol **💬 Chat Admin** membuka
-chat WhatsApp admin). Kartu kini **teks polos** di kartu flat — gambar
-banner promo dihapus (owner's request, 2026-12-31: "ganti tampilan polos"
-+ "untuk banner hapus").
+juga hapus" + "hapus beresihkan promo wa")**: seluruh aplikasi di-reskin
+jadi flat minimalis — latar gelap netral, kartu flat putih/gelap dgn garis
+tipis, SATU aksen hijau kalem #22c55e, tanpa glow/gradien/neon; latar gambar
+(bg_app/bg_config/autoconfig_bg) jadi warna solid; banner gambar Beranda
+DIHAPUS (diganti kartu hero polos); fitur Tahun Baru (greeting "Selamat
+Menuju Tahun Baru" + kembang api/petasan bersuara + banner tahun baru +
+saklar bot /petasan_*/banner_* + endpoint Worker /greeting) DIHAPUS TOTAL;
+fitur Promo WA DIHAPUS TOTAL (lihat di atas). CI memverifikasi APK bersih
+dari semua sisa itu.
 
 ---
 
@@ -220,7 +203,7 @@ newest APK can always be downloaded without logging in.
 
 ## Config Otomatis (v2 — config dari admin via Bot Telegram)
 - APK has a **Config Otomatis** screen reachable via the 3rd bottom-nav tab
-  **"Config Gratis"** (Beranda | Config | Config Gratis | Promo WA — the old
+  **"Config Gratis"** (Beranda | Config | Config Gratis — the old
   big "CONFIG OTOMATIS" button on Beranda was MOVED to this tab):
   offline-first list bundled as `assets/configs_aptunnel.json` (from
   `configs/configs.json`), auto-refreshed online from the admin's

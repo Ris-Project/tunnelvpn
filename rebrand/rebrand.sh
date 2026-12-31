@@ -112,9 +112,11 @@ find "$WORK/src/res" -name 'strings.xml' -path '*/values*' \
   -exec sed -i 's|1ftunnel://|aptunnel://|g' {} \;
 
 echo "==> ganti link situs & channel jadi WhatsApp (permintaan pemilik)"
-# menu drawer yang membuka situs 1forcrkuota.com -> chat WhatsApp pribadi
+# menu drawer yang membuka situs 1forcrkuota.com -> channel WhatsApp resmi
+# APTunnel (dulu wa.me nomor pribadi admin — DIUBAH saat fitur Promo WA
+# dihapus total 2026-12-31; nomor promo tidak dipakai lagi di mana pun)
 grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
-  sed -i 's|https://www\.1forcrkuota\.com|https://wa.me/6285888801241|g'
+  sed -i 's|https://www\.1forcrkuota\.com|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
 # tombol "Gabung Channel" (t.me/OneFTunnel) + link Telegram di About
 # -> channel WhatsApp
 grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \
@@ -1091,12 +1093,15 @@ if grep -aq "autoconfig_bg" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX masih memuat autoconfig_bg — tema polos tanpa gambar latar (compile ulang)." >&2
   exit 1
 fi
-if ! grep -aq "PromoWaActivity" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat PromoWaActivity (halaman tombol Promo WA) — compile ulang." >&2
+# Fitur PROMO WA DIHAPUS TOTAL atas permintaan pemilik 2026-12-31
+# ('hapus beresihkan promo wa') — halaman PromoWaActivity, tombol nav ke-4,
+# kartu promosi, nomor WA admin & link wa.me TIDAK BOLEH ada lagi di dex.
+if grep -aq "PromoWaActivity" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat PromoWaActivity — fitur Promo WA harus sudah dihapus total (compile ulang)." >&2
   exit 1
 fi
-if ! grep -aq "wa.me/6285888801241" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat link wa.me admin (halaman Promo WA) — compile ulang." >&2
+if grep -aq "wa.me/6285888801241" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat link wa.me admin — fitur Promo WA harus sudah dihapus total (compile ulang)." >&2
   exit 1
 fi
 if ! grep -aq "Config ini berisi Password" "$AUTOCONFIG_DEX"; then
@@ -1151,34 +1156,20 @@ if grep -aq "UpdateChecker" "$AUTOCONFIG_DEX"; then
   exit 1
 fi
 echo "   dex aktivitas: $AUTOCONFIG_DEX ($(wc -c < "$AUTOCONFIG_DEX") bytes)"
-#   3) daftarkan KEDUA aktivitas di AndroidManifest (Config Otomatis + Promo WA)
+#   3) daftarkan aktivitas di AndroidManifest
 python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-changed = False
 if "AutoConfigActivity" in c:
-    print("   manifest: AutoConfigActivity sudah terdaftar, skip")
+    print("   manifest: aktivitas sudah terdaftar, skip")
 else:
     act = ('    <activity android:exported="false" '
            'android:name="com.aptunnel.auto.AutoConfigActivity" />\n')
     assert c.count("</application>") == 1, "</application> tidak unik di manifest"
     c = c.replace("</application>", act + "</application>")
-    changed = True
-    print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
-if "PromoWaActivity" in c:
-    print("   manifest: PromoWaActivity sudah terdaftar, skip")
-else:
-    act = ('    <activity android:exported="false" '
-           'android:name="com.aptunnel.promo.PromoWaActivity" />\n')
-    assert c.count("</application>") == 1, "</application> tidak unik di manifest"
-    c = c.replace("</application>", act + "</application>")
-    changed = True
-    print("   manifest: com.aptunnel.promo.PromoWaActivity terdaftar (exported=false)")
-if changed:
     open(p, "w", encoding="utf-8").write(c)
-else:
-    print("   manifest: kedua aktivitas sudah terdaftar, skip")
+    print("   manifest: com.aptunnel.auto.AutoConfigActivity terdaftar (exported=false)")
 PY
 
 #   3b) UPDATE APLIKASI DI DALAM APLIKASI (permintaan pemilik 2026-12-28):
@@ -1296,22 +1287,19 @@ else:
     open(p, "w", encoding="utf-8").write(c + meth)
     print("   MainActivity: metode onOpenAutoConfig ditambahkan")
 PY
-#   5b) NAV BAWAH 4 TOMBOL: Beranda | Config | Config Gratis | Promo WA
-#       (tombol ke-3 'Config Gratis' permintaan pemilik 2026-12-25;
-#       tombol ke-4 'Promo WA' permintaan pemilik 2026-12-25 — kartu
-#       promosi WA Business pindah dari Beranda ke halaman sendiri,
-#       supaya masing-masing tombol punya halaman).
-#       - menu bottom_nav: item ke-3 TANPA android:id (getItemId() = 0,
-#         unik vs nav_home/nav_config) + judul literal 'Config Gratis'
-#         + ikon vector petir ic_nav_free; item ke-4 DENGAN id baru
-#         navPromoWa (0x7f090335, ids.xml + public.xml pola waGroupButton)
-#         + ikon vector gelembung chat ic_nav_promo (ditint nav_item_tint);
-#       - klik keduanya di-dispatch lewat patch smali androidx/lifecycle/c0.smali
+#   5b) NAV BAWAH 3 TOMBOL: Beranda | Config | Config Gratis
+#       (tombol ke-3 'Config Gratis' permintaan pemilik 2026-12-25 — tombol
+#       besar CONFIG OTOMATIS di Beranda pindah ke bar nav bawah).
+#       Fitur PROMO WA DIHAPUS TOTAL atas permintaan pemilik 2026-12-31
+#       ('hapus beresihkan promo wa') — TANPA id navPromoWa, TANPA ikon
+#       ic_nav_promo, TANPA dispatch onOpenPromoWa (kembali ke 3 tombol).
+#       - menu bottom_nav mendapat item ke-3 TANPA android:id (getItemId()
+#         = 0, unik vs nav_home/nav_config) + judul literal 'Config Gratis'
+#         + ikon vector petir baru ic_nav_free (ditint nav_item_tint);
+#       - klik di-dispatch lewat patch smali androidx/lifecycle/c0.smali
 #         (satu-satunya lokasi getItemId() nav_home/nav_config dibandingkan):
-#         id==0 -> MainActivity.onOpenAutoConfig (Config Gratis),
-#         id==0x7f090335 -> MainActivity.onOpenPromoWa (Promo WA);
-#         listener balik false supaya tab sebelumnya tetap terpilih saat
-#         balik dari layar Config Otomatis / halaman Promo WA.
+#         id==0 -> MainActivity.onOpenAutoConfig, listener balik false supaya
+#         tab sebelumnya tetap terpilih saat balik dari layar Config Otomatis.
 python3 - "$WORK/src/res/menu/bottom_nav.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -1326,54 +1314,6 @@ else:
     open(p, "w", encoding="utf-8").write(c)
     print("   bottom_nav: item ke-3 'Config Gratis' ditambahkan (tanpa id)")
 PY
-#   5c) id baru navPromoWa (0x7f090335 = lanjutan id patch) di ids.xml +
-#       public.xml (pola yang sama dengan waGroupButton 0x7f090333 /
-#       marqueeWarningText 0x7f090334) — dipakai item ke-4 menu nav bawah.
-python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
-import sys
-pi, pp = sys.argv[1], sys.argv[2]
-ci = open(pi, encoding="utf-8").read()
-cp = open(pp, encoding="utf-8").read()
-if 'name="navPromoWa"' in ci:
-    print("   ids.xml: navPromoWa sudah ada, skip")
-else:
-    anchor = '<item type="id" name="marqueeWarningText" />'
-    assert anchor in ci, "anchor marqueeWarningText tidak ada di ids.xml"
-    open(pi, "w", encoding="utf-8").write(
-        ci.replace(anchor, anchor + '\n    <item type="id" name="navPromoWa" />', 1))
-if 'name="navPromoWa"' in cp:
-    print("   public.xml: navPromoWa sudah ada, skip")
-else:
-    assert 'id="0x7f090335"' not in cp, "id 0x7f090335 sudah dipakai resource lain!"
-    anchor = '<public type="id" name="marqueeWarningText" id="0x7f090334" />'
-    assert anchor in cp, "anchor marqueeWarningText (public.xml) tidak ada"
-    open(pp, "w", encoding="utf-8").write(
-        cp.replace(anchor, anchor + '\n    <public type="id" name="navPromoWa" id="0x7f090335" />', 1))
-print("   ids.xml + public.xml: navPromoWa = 0x7f090335")
-PY
-python3 - "$WORK/src/res/menu/bottom_nav.xml" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if "ic_nav_promo" in c:
-    print("   bottom_nav: item Promo WA sudah ada, skip")
-else:
-    add = ('    <item android:icon="@drawable/ic_nav_promo" '
-           'android:id="@id/navPromoWa" '
-           'android:title="Promo WA" />\n')
-    assert c.count("</menu>") == 1, "</menu> tidak unik di bottom_nav.xml"
-    c = c.replace("</menu>", add + "</menu>")
-    open(p, "w", encoding="utf-8").write(c)
-    print("   bottom_nav: item ke-4 'Promo WA' ditambahkan (id navPromoWa)")
-PY
-cat > "$WORK/src/res/drawable/ic_nav_promo.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<vector android:height="24.0dip" android:width="24.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="@color/ink" android:pathData="M20,2L4,2C2.9,2 2.01,2.9 2.01,4L2,22l4,-4h14c1.1,0 2,-0.9 2,-2L22,4c0,-1.1 -0.9,-2 -2,-2zM20,16L4,16L4,4h16v12z" />
-    <path android:fillColor="@color/ink" android:pathData="M6,8h12v2L6,10zM6,11.5h12v2L6,13.5z" />
-</vector>
-XML
 cat > "$WORK/src/res/drawable/ic_nav_free.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <vector android:height="24.0dip" android:width="24.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
@@ -1385,8 +1325,8 @@ python3 - "$WORK/src/smali/androidx/lifecycle/c0.smali" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p, encoding="utf-8").read()
-if "onOpenPromoWa" in c:
-    print("   c0.smali: patch nav Config Gratis + Promo WA sudah ada, skip")
+if "onOpenAutoConfig" in c:
+    print("   c0.smali: patch nav Config Gratis sudah ada, skip")
 else:
     old = "\n    :cond_4\n    move p1, v0\n"
     assert c.count(old) == 1, "anchor :cond_4 di c0.smali tidak unik (smali berubah?)"
@@ -1398,17 +1338,10 @@ else:
            "    move p1, v1\n\n"
            "    goto :goto_1\n\n"
            "    :cond_4b\n"
-           "    const v2, 0x7f090335\n\n"
-           "    if-ne p2, v2, :cond_promo_wa\n\n"
-           "    const/4 p2, 0x0\n\n"
-           "    invoke-virtual {p1, p2}, Lcom/oneftunnel/app/MainActivity;->onOpenPromoWa(Landroid/view/View;)V\n\n"
-           "    move p1, v1\n\n"
-           "    goto :goto_1\n\n"
-           "    :cond_promo_wa\n"
            "    move p1, v0\n")
     c = c.replace(old, new, 1)
     open(p, "w", encoding="utf-8").write(c)
-    print("   c0.smali: tab tanpa id (Config Gratis) -> onOpenAutoConfig; tab navPromoWa -> onOpenPromoWa")
+    print("   c0.smali: tab nav tanpa id (Config Gratis) -> onOpenAutoConfig")
 PY
 #   6) verifikasi injeksi Config Otomatis — build gagal kalau ada yang lepas
 if grep -q "btn_auto_config" res/layout/fragment_home.xml; then
@@ -1426,26 +1359,31 @@ grep -q "onOpenAutoConfig" smali/com/oneftunnel/app/MainActivity.smali \
   || { echo "ERROR: metode onOpenAutoConfig tidak ada di MainActivity.smali" >&2; exit 1; }
 grep -q "AutoConfigActivity" AndroidManifest.xml \
   || { echo "ERROR: AutoConfigActivity tidak terdaftar di manifest" >&2; exit 1; }
-#   6b) verifikasi NAV BAWAH 4 TOMBOL (Beranda | Config | Config Gratis | Promo WA)
+#   6b) verifikasi NAV BAWAH 3 TOMBOL (Beranda | Config | Config Gratis)
 NITEMS=$(grep -c "<item" res/menu/bottom_nav.xml || true)
-if [ "$NITEMS" != "4" ]; then
-  echo "ERROR: menu nav bawah harus 4 item (dapat: $NITEMS)" >&2
+if [ "$NITEMS" != "3" ]; then
+  echo "ERROR: menu nav bawah harus 3 item (dapat: $NITEMS)" >&2
   exit 1
 fi
 grep -q "ic_nav_free" res/menu/bottom_nav.xml \
   || { echo "ERROR: item 'Config Gratis' (ic_nav_free) tidak ada di bottom_nav.xml" >&2; exit 1; }
 test -f "$WORK/src/res/drawable/ic_nav_free.xml" \
   || { echo "ERROR: res/drawable/ic_nav_free.xml tidak ada" >&2; exit 1; }
-grep -q "ic_nav_promo" res/menu/bottom_nav.xml \
-  || { echo "ERROR: item 'Promo WA' (ic_nav_promo) tidak ada di bottom_nav.xml" >&2; exit 1; }
-test -f "$WORK/src/res/drawable/ic_nav_promo.xml" \
-  || { echo "ERROR: res/drawable/ic_nav_promo.xml tidak ada" >&2; exit 1; }
-grep -q 'name="navPromoWa" id="0x7f090335"' res/values/public.xml \
-  || { echo "ERROR: id navPromoWa (0x7f090335) tidak ada di public.xml" >&2; exit 1; }
 grep -q "onOpenAutoConfig" smali/androidx/lifecycle/c0.smali \
   || { echo "ERROR: patch klik nav Config Gratis tidak ada di c0.smali" >&2; exit 1; }
-grep -q "onOpenPromoWa" smali/androidx/lifecycle/c0.smali \
-  || { echo "ERROR: patch klik nav Promo WA (0x7f090335) tidak ada di c0.smali" >&2; exit 1; }
+# anti-regresi: sisa tombol/halaman Promo WA TIDAK BOLEH ada (dihapus total)
+if grep -q "ic_nav_promo" res/menu/bottom_nav.xml; then
+  echo "ERROR: sisa tombol 'Promo WA' (ic_nav_promo) masih ada di bottom_nav.xml — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+fi
+if grep -q "navPromoWa" res/values/public.xml || grep -q "navPromoWa" res/values/ids.xml; then
+  echo "ERROR: id navPromoWa masih ada di values — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+fi
+if grep -q "onOpenPromoWa" smali/androidx/lifecycle/c0.smali; then
+  echo "ERROR: dispatch onOpenPromoWa masih ada di c0.smali — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+fi
 #   6c) verifikasi REDESIGN NAV BAWAH (2026-12-30): pill indikator neon +
 #       container pill penuh — fungsi/ikon/navigasi 4 tab TIDAK boleh berubah
 grep -q 'itemActiveIndicatorStyle="@style/Widget.APTunnel.NavIndicator"' res/layout/activity_main.xml \
@@ -1470,7 +1408,7 @@ grep -q 'itemIconTint="@color/nav_icon_tint"' res/layout/activity_main.xml \
 grep -q 'android:radius="32.0dip"' res/drawable/bg_bottom_nav.xml \
   || { echo "ERROR: bg_bottom_nav belum pill penuh (radius 32dip)" >&2; exit 1; }
 echo "   nav bawah redesign: pill indikator polos 56x32 + container pill penuh (terpasang)"
-echo "   nav bawah 4 tombol: Beranda | Config | Config Gratis | Promo WA (terpasang)"
+echo "   nav bawah 3 tombol: Beranda | Config | Config Gratis (terpasang)"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
 if test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png"; then
   echo "ERROR: autoconfig_bg.png masih dipasang — tema polos tanpa gambar latar" >&2
@@ -1486,124 +1424,34 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
 done
 echo "   fitur Config Otomatis v4: terpasang (banner Password + Join Channel + AppUpdater + tombol Donasi)"
 
-echo "==> halaman PROMO WA (tombol ke-4 nav bawah) — kartu promosi pindah dari Beranda"
-# Kartu promosi 'OPEN JASA WA BUSINESS' TIDAK lagi dibuat di Beranda
-# (permintaan pemilik 2026-12-25: pindah jadi halaman sendiri, 4 tombol nav).
-# REVISI POLOS 2026-12-31: banner gambar banner_promo_wa.png TIDAK DIPAKAI
-# LAGI — isi kartu kini TEKS POLOS (pill badge + judul + fitur + pill harga
-# + nomor WA) di PromoWaActivity, tombol SALIN NO WA (ClipboardManager) dan
-# CHAT ADMIN (wa.me) tetap berfungsi sama.
-# Salin nomor & chat ditangani PromoWaActivity sendiri (Java), bukan
-# lagi metode smali MainActivity — MainActivity hanya membuka halamannya.
-# lagi metode smali MainActivity — MainActivity hanya membuka halamannya.
-# Banner gambar promo (banner_promo_wa.png) TIDAK DIPASANG LAGI — kartu promo
-# kini polos: teks + pill harga + nomor WA (PromoWaActivity), tanpa gambar
-# (permintaan pemilik 2026-12-31: 'ganti tampilan polos' + 'banner hapus').
-#  1) drawable kartu + tombol promosi versi POLOS (flat, satu aksen hijau)
-cat > "$WORK/src/res/drawable/bg_promo_card.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<shape
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
-    <corners android:radius="16.0dip" />
-    <padding android:bottom="14.0dip" android:left="14.0dip" android:right="14.0dip" android:top="14.0dip" />
-</shape>
-XML
-cat > "$WORK/src/res/drawable/bg_btn_wa_green.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<shape
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff22c55e" />
-    <corners android:radius="12.0dip" />
-</shape>
-XML
-cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<shape
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#00000000" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
-    <corners android:radius="12.0dip" />
-</shape>
-XML
-#  2) fragment_home BERSIH dari kartu promosi — kartu sudah pindah utuh ke
-#     halaman PromoWaActivity (tombol ke-4 nav bawah). Kalau ada sisa kartu
-#     (banner/tombol/onClick lama), build GAGAL supaya tidak dobel tampil.
-python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-for token in ("banner_promo_wa", "promo_wa_card", "btn_copy_wa", "btn_chat_wa",
-              "onCopyWaAdmin", "onChatWaAdmin"):
-    assert token not in c, (
-        "kartu promosi (%s) masih ada di fragment_home.xml — harus pindah "
-        "ke halaman PromoWaActivity (tombol nav ke-4)" % token)
-print("   fragment_home: bersih dari kartu promosi (pindah ke halaman Promo WA)")
-PY
-#  3) MainActivity.smali: HANYA metode pembuka halaman onOpenPromoWa
-#     (dipanggil patch c0.smali saat tab navPromoWa ditap). Salin nomor &
-#     chat admin kini ditangani PromoWaActivity sendiri — metode lama
-#     onCopyWaAdmin/onChatWaAdmin TIDAK DIBUAT lagi.
-python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if "onOpenPromoWa" in c:
-    print("   MainActivity: metode pembuka halaman Promo WA sudah ada, skip")
-else:
-    meth = (
-        "\n\n"
-        ".method public onOpenPromoWa(Landroid/view/View;)V\n"
-        "    .locals 2\n"
-        "\n"
-        "    new-instance v0, Landroid/content/Intent;\n"
-        "\n"
-        "    const-class v1, Lcom/aptunnel/promo/PromoWaActivity;\n"
-        "\n"
-        "    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V\n"
-        "\n"
-        "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n"
-        "\n"
-        "    return-void\n"
-        ".end method\n")
-    if not c.endswith("\n"):
-        c += "\n"
-    open(p, "w", encoding="utf-8").write(c + meth)
-    print("   MainActivity: metode onOpenPromoWa (buka halaman Promo WA) ditambahkan")
-PY
-#  4) verifikasi halaman promosi — build gagal kalau ada yang lepas
-# fragment_home harus bersih TOTAL dari kartu promosi (sudah pindah halaman):
-for token in banner_promo_wa bg_promo_card promo_wa_card onCopyWaAdmin onChatWaAdmin; do
+# Fitur PROMO WA DIHAPUS TOTAL atas permintaan pemilik 2026-12-31
+# ('hapus beresihkan promo wa') — tombol nav ke-4 'Promo WA', halaman
+# PromoWaActivity (source rebrand/promowa/ DIHAPUS), kartu promosi di
+# Beranda, nomor WA admin 085888801241, link wa.me, dan semua drawable
+# promosi TIDAK dibuat lagi. Anti-regresi: build GAGAL bila ada sisa.
+echo "==> fitur Promo WA dihapus total (permintaan pemilik 2026-12-31)"
+if grep -q "PromoWaActivity" AndroidManifest.xml; then
+  echo "ERROR: PromoWaActivity masih terdaftar di manifest — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+fi
+if grep -q "onOpenPromoWa\|onCopyWaAdmin\|onChatWaAdmin" smali/com/oneftunnel/app/MainActivity.smali; then
+  echo "ERROR: metode promo WA masih ada di MainActivity.smali — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+fi
+for token in banner_promo_wa promo_wa_card btn_copy_wa btn_chat_wa \
+            onCopyWaAdmin onChatWaAdmin "OPEN JASA WA BUSINESS"; do
   if grep -q "$token" res/layout/fragment_home.xml; then
-    echo "ERROR: sisa kartu promosi ($token) masih ada di fragment_home.xml (harus pindah ke halaman Promo WA)" >&2
+    echo "ERROR: sisa kartu promosi ($token) masih ada di fragment_home.xml — fitur Promo WA harus sudah dihapus total" >&2
     exit 1
   fi
 done
-# teks promo panjang juga TIDAK boleh ada di layout (info lengkap sudah di banner):
-if grep -q "OPEN JASA WA BUSINESS&#10;" res/layout/fragment_home.xml; then
-  echo "ERROR: teks promo panjang masih ada di fragment_home.xml (harus disembunyikan — sudah ada di banner)" >&2
-  exit 1
-fi
-# MainActivity hanya membuka halaman: onOpenPromoWa ada, metode lama hilang:
-grep -q "onOpenPromoWa" smali/com/oneftunnel/app/MainActivity.smali \
-  || { echo "ERROR: metode onOpenPromoWa tidak ada di MainActivity.smali" >&2; exit 1; }
-if grep -q "onCopyWaAdmin" smali/com/oneftunnel/app/MainActivity.smali \
-   || grep -q "onChatWaAdmin" smali/com/oneftunnel/app/MainActivity.smali; then
-  echo "ERROR: metode lama onCopyWaAdmin/onChatWaAdmin masih ada di MainActivity.smali (kini di PromoWaActivity)" >&2
-  exit 1
-fi
-grep -q "PromoWaActivity" AndroidManifest.xml \
-  || { echo "ERROR: PromoWaActivity tidak terdaftar di manifest" >&2; exit 1; }
-test -f res/drawable/bg_promo_card.xml \
-  && test -f res/drawable/bg_btn_wa_green.xml \
-  && test -f res/drawable/bg_btn_wa_outline.xml \
-  || { echo "ERROR: drawable promosi hilang" >&2; exit 1; }
-if test -f res/drawable-nodpi/banner_promo_wa.png; then
-  echo "ERROR: banner_promo_wa.png masih dipasang — kartu promo polos tidak pakai gambar banner" >&2
-  exit 1
-fi
-echo "   halaman Promo WA: terpasang (kartu polos teks — tombol nav ke-4 + salin no + chat)"
+for dres in bg_promo_card bg_btn_wa_green bg_btn_wa_outline ic_nav_promo; do
+  if test -f "res/drawable/$dres.xml"; then
+    echo "ERROR: drawable promosi $dres.xml masih ada — fitur Promo WA harus sudah dihapus total" >&2
+    exit 1
+  fi
+done
+echo "   fitur Promo WA: DIHAPUS TOTAL (nav kembali 3 tombol, tanpa halaman/kartu/nomor promo)"
 
 echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 # Akar masalah: default ThemeMode di AppSettings = SYSTEM (ikuti sistem HP),

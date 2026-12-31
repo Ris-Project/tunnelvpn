@@ -21,7 +21,7 @@
 #      backend Bot Telegram, bukan GitHub).
 # v3: + PromoWaActivity — halaman tombol ke-4 nav bawah 'Promo WA'
 #      (kartu promosi WA Business pindah dari Beranda ke halaman sendiri;
-#      permintaan pemilik 2026-12-25).
+#      permintaan pemilik 2026-12-25). [DIHAPUS LAGI di v6]
 # v4: + AppUpdater (com.aptunnel.update) — UPDATE APLIKASI DI DALAM
 #      APLIKASI (permintaan pemilik 2026-12-28): cek version.json dari
 #      branch release-info, banner/dialog update, unduh APK di aplikasi,
@@ -32,6 +32,10 @@
 #      greeting, petasan, banner tahun baru, saklar bot. Modul
 #      rebrand/newyear/ sudah tidak ada. Tema halaman juga ganti POLOS
 #      (flat, satu aksen hijau, tanpa gambar latar/banner).
+# v6 (2026-12-31): - PromoWaActivity DIHAPUS TOTAL (permintaan pemilik:
+#      'hapus beresihkan promo wa') — tombol nav ke-4 'Promo WA', halaman
+#      promo, kartu, nomor WA admin & link wa.me tidak ada lagi; modul
+#      rebrand/promowa/ sudah tidak ada. Nav bawah kembali 3 tombol.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +49,6 @@ trap 'rm -rf "$WORK"' EXIT
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       -d "$WORK/classes" \
       "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
-      "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java"
 
@@ -79,12 +82,15 @@ grep -aq "autoconfig_logo" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat badge kartu (autoconfig_logo) — source lama?" >&2
   exit 1
 }
-grep -aq "PromoWaActivity" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat PromoWaActivity (halaman Promo WA) — source lama?" >&2
+# Fitur PROMO WA DIHAPUS TOTAL (permintaan pemilik 2026-12-31 'hapus
+# beresihkan promo wa') — dex TIDAK BOLEH lagi memuat halaman PromoWaActivity
+# maupun link wa.me admin.
+grep -aq "PromoWaActivity" "$OUT" && {
+  echo "ERROR: dex masih memuat PromoWaActivity — fitur Promo WA harus sudah dihapus total" >&2
   exit 1
 }
-grep -aq "wa.me/6285888801241" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat link wa.me admin (PromoWaActivity lama?)" >&2
+grep -aq "wa.me/6285888801241" "$OUT" && {
+  echo "ERROR: dex masih memuat link wa.me admin — fitur Promo WA harus sudah dihapus total" >&2
   exit 1
 }
 # banner Password + Join Channel WA (foto pemilik 2026-12-28)
