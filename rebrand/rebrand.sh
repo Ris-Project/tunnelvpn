@@ -112,11 +112,12 @@ find "$WORK/src/res" -name 'strings.xml' -path '*/values*' \
   -exec sed -i 's|1ftunnel://|aptunnel://|g' {} \;
 
 echo "==> ganti link situs & channel jadi WhatsApp (permintaan pemilik)"
-# menu drawer yang membuka situs 1forcrkuota.com -> channel WhatsApp resmi
-# APTunnel (dulu wa.me nomor pribadi admin — DIUBAH saat fitur Promo WA
-# dihapus total 2026-12-31; nomor promo tidak dipakai lagi di mana pun)
+# menu drawer "Beli akun VPN premium" yang membuka situs 1forcrkuota.com
+# -> CHAT WA ADMIN wa.me/6285888801241 (permintaan pemilik 2026-12-31 'ko ini
+# menuju ke channel harus nyah menuju ke nomer wa' — kembali ke nomor admin
+# seperti sebelum fitur Promo WA dihapus; wa.me langsung membuka chat WA)
 grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
-  sed -i 's|https://www\.1forcrkuota\.com|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
+  sed -i 's|https://www\.1forcrkuota\.com|https://wa.me/6285888801241|g'
 # tombol "Gabung Channel" (t.me/OneFTunnel) + link Telegram di About
 # -> channel WhatsApp
 grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \

@@ -78,6 +78,10 @@ Two builds live in this repo:
      lines, app-info label) becomes the official WhatsApp channel
      "CHANNEL WA APPTUNNEL" (https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d)
      — `rebrand.sh` fails the build if any of these stop applying;
+     the drawer "Beli akun VPN premium" item opens a WhatsApp CHAT with the
+     admin number (https://wa.me/6285888801241 — owner's request 2026-12-31
+     "menuju ke nomer wa", restored from before the Promo WA removal; the
+     other Telegram-turned-channel links keep pointing at the channel);
    - the "Gabung Grup WA SniffConfig" button was REMOVED (owner's request,
      2026-12-31): the `waGroupButton` id (`0x7f090333`), its MaterialButton in
      `fragment_home.xml`, the `f4/a` selector `0x6` (group URL) and its
