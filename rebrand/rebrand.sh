@@ -687,7 +687,7 @@ cat > "$WORK/src/res/drawable/bg_btn_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff22c55e" />
+    <solid android:color="#ffef4444" />
     <corners android:radius="16.0dip" />
 </shape>
 XML
@@ -904,7 +904,9 @@ print("   fragment_config: latar bg_config + pencarian pill neon")
 PY
 
 #  8d) styles: semua tombol Primary (Buat SSH/Xray, Gunakan Config, dll)
-#      memakai gradien neon bg_btn_neon seperti di foto pemilik
+#      memakai tombol MERAH bg_btn_neon (permintaan pemilik 2026-12-31
+#      'yang tombol hijau jadi tombol merah' — lanjutan tombol connect;
+#      tombol aksi kini merah seragam, aksen tema tetap hijau)
 python3 - "$WORK/src/res/values/styles.xml" <<'PY'
 import re, sys
 p = sys.argv[1]
@@ -992,10 +994,61 @@ open(p, "w", encoding="utf-8").writelines(lines)
 print("   k4/e: tint hijau runtime tombol prompt dibuang (bg_btn_neon permanen)")
 PY
 
-#  9c) smali c4/i1 (KARTU DETAIL CONFIG di layar Config): tombol utama
-#      'Gunakan Config' dibuat programatik dgn tint @color/teal. Patch lama
-#      (teal -> MERAH) DIHAPUS 2026-12-31 — tema polos memakai hijau kalem
-#      #22c55e (@color/teal) untuk tombol utama, seragam dengan tombol lain.
+#  9c) smali c4/i1 (kartu config di layar Config): tombol utama 'Gunakan
+#      Config' pada kartu dibuat PROGRAMATIK lewat AdaptiveButtonRow dgn
+#      RUNTIME TINT @color/teal (hijau #22c55e) — tint ini menimpa drawable
+#      apapun sehingga ganti bg_btn_neon saja tidak menjangkaunya. Permintaan
+#      pemilik 2026-12-31 'yang tombol hijau jadi tombol merah': tambah
+#      color BARU btn_red #ef4444 (id dipin 0x7f060326 di public.xml, pola
+#      pinning sama seperti navPromoWa/waGroupButton dulu) lalu tunjuk const
+#      tint tombol ke btn_red. @color/teal TIDAK diubah — dipakai label nav,
+#      badge, ikon & teks aksen di seluruh app (yang bukan tombol).
+python3 - "$WORK/src/res/values/public.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if 'name="btn_red"' in c:
+    print("   public.xml: btn_red sudah ada, skip")
+else:
+    assert 'id="0x7f060326"' not in c, "id 0x7f060326 sudah dipakai resource lain!"
+    anchor = '<public type="color" name="zxing_viewfinder_mask" id="0x7f060325" />'
+    assert anchor in c, "anchor zxing_viewfinder_mask (public.xml) tidak ada"
+    open(p, "w", encoding="utf-8").write(c.replace(
+        anchor, anchor + '\n    <public type="color" name="btn_red" id="0x7f060326" />', 1))
+    print("   public.xml: btn_red = 0x7f060326")
+PY
+python3 - "$WORK/src/res/values/colors.xml" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if 'name="btn_red"' in c:
+    print("   colors.xml: btn_red sudah ada, skip")
+else:
+    anchor = '<color name="zxing_viewfinder_mask">#60000000</color>'
+    assert anchor in c, "anchor zxing_viewfinder_mask (colors.xml) tidak ada"
+    # cukup di values/ — tanpa override night, mode gelap pakai nilai sama
+    open(p, "w", encoding="utf-8").write(c.replace(
+        anchor, anchor + '\n    <color name="btn_red">#ffef4444</color>', 1))
+    print("   colors.xml: btn_red #ffef4444 ditambahkan")
+PY
+python3 - "$WORK/src/smali/c4/i1.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+MSTART = (".method public final L([Lp4/f;Ljava/lang/Integer;)"
+          "Lcom/oneftunnel/app/ui/common/AdaptiveButtonRow;")
+i = c.find(MSTART)
+assert i != -1, "method L (AdaptiveButtonRow) tidak ditemukan di c4/i1.smali"
+j = c.find(".end method", i)
+assert j != -1, ".end method untuk method L tidak ditemukan"
+seg = c[i:j]
+old = "    const v15, 0x7f060315\n"
+n = seg.count(old)
+assert n == 1, "const v15 teal di method L c4/i1: %dx (harus 1x)" % n
+seg = seg.replace(old, "    const v15, 0x7f060326\n", 1)
+open(p, "w", encoding="utf-8").write(c[:i] + seg + c[j:])
+print("   c4/i1: tombol utama AdaptiveButtonRow ('Gunakan Config' kartu) -> btn_red")
+PY
 
 #  10) sanity: semua aset tema baru harus ada
 for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
@@ -1004,6 +1057,24 @@ for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
   test -f "$WORK/src/res/drawable/$f" || { echo "ERROR: res/drawable/$f hilang" >&2; exit 1; }
 done
 test -f "$WORK/src/res/color/nav_item_tint.xml" || { echo "ERROR: nav_item_tint.xml hilang" >&2; exit 1; }
+# tombol merah: color btn_red terpasang + tint kartu menunjuk btn_red
+grep -q 'name="btn_red" id="0x7f060326"' res/values/public.xml \
+  || { echo "ERROR: id btn_red (0x7f060326) tidak ada di public.xml" >&2; exit 1; }
+grep -q 'name="btn_red">#ffef4444' res/values/colors.xml \
+  || { echo "ERROR: warna btn_red (#ffef4444) tidak ada di colors.xml" >&2; exit 1; }
+python3 - "$WORK/src/smali/c4/i1.smali" <<'PY'
+import sys
+c = open(sys.argv[1], encoding="utf-8").read()
+MSTART = (".method public final L([Lp4/f;Ljava/lang/Integer;)"
+          "Lcom/oneftunnel/app/ui/common/AdaptiveButtonRow;")
+i = c.find(MSTART)
+assert i != -1, "method L (AdaptiveButtonRow) tidak ditemukan di sanity"
+j = c.find(".end method", i)
+seg = c[i:j]
+assert "0x7f060326" in seg, "tint tombol kartu (method L) belum btn_red"
+assert "0x7f060315" not in seg, "tint teal masih di method L (harus btn_red)"
+print("   sanity: tombol kartu (AdaptiveButtonRow) memakai btn_red")
+PY
 for png in bg_app bg_config; do
   test -f "$WORK/src/res/drawable-nodpi/$png.png" || { echo "ERROR: drawable-nodpi/$png.png hilang" >&2; exit 1; }
 done

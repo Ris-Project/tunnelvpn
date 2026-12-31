@@ -139,11 +139,11 @@ public class AutoConfigActivity extends Activity {
     private static final int C_BADGE = 0xFF22C55E;   // pill BARU hijau polos
     private static final int C_GREEN = 0xFF22C55E;   // badge hijau "N baru" di bar status
     private static final int C_CYAN = 0xFF22C55E;    // aksen (judul/tanggal/petir)
-    private static final int C_CYAN_HI = 0xFF4ADE80; // aksen terang (tombol pasang)
-    private static final int C_BTN_FILL_A = 0xFF22C55E; // tombol Perbarui: hijau polos
-    private static final int C_BTN_FILL_B = 0xFF16A34A;
+    private static final int C_CYAN_HI = 0xFFF87171; // aksen terang (tombol pasang) — merah
+    private static final int C_BTN_FILL_A = 0xFFEF4444; // tombol Perbarui: merah polos (permintaan pemilik 2026-12-31)
+    private static final int C_BTN_FILL_B = 0xFFDC2626;
     private static final int C_PILL_FILL = 0xE6182019; // pill info/status
-    private static final int C_INSTALL_FILL = 0x2422C55E; // tombol pasang: hijau lembut
+    private static final int C_INSTALL_FILL = 0x24EF4444; // tombol pasang: merah lembut
 
     // Donasi (permintaan pemilik 2026-12-29): EMAS — beda dari Perbarui hijau
     private static final int C_DONASI_A = 0xFFFFD34D; // gradien FAB Donasi: emas terang
@@ -152,8 +152,8 @@ public class AutoConfigActivity extends Activity {
     // banner Password (foto pemilik): kuning SOFT polos + hijau WA
     private static final int C_WARN = 0xFFE7C26A;      // kuning lembut border/teks
     private static final int C_WARN_CARD = 0xE6182019; // latar kartu panel polos
-    private static final int C_WA_GREEN = 0xFF22C55E;  // gradien tombol WA
-    private static final int C_WA_GREEN_DK = 0xFF16A34A;
+    private static final int C_WA_BTN_A = 0xFFEF4444;   // gradien tombol WA (merah — permintaan pemilik 2026-12-31)
+    private static final int C_WA_BTN_DK = 0xFFDC2626;
 
     // Channel WhatsApp resmi APTunnel (senada tombol "Gabung Channel" Beranda)
     private static final String WA_CHANNEL =
@@ -316,7 +316,7 @@ public class AutoConfigActivity extends Activity {
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
         rbg.setCornerRadius(dp(24));
-        rbg.setStroke(dp(2), 0xFF4ADE80);
+        rbg.setStroke(dp(2), 0xFFFCA5A5);
         refreshCard.setBackground(rbg);
         refreshCard.setPadding(dp(14), dp(12), dp(14), dp(12));
 
@@ -488,7 +488,7 @@ public class AutoConfigActivity extends Activity {
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
         fabBg.setShape(GradientDrawable.OVAL);
-        fabBg.setStroke(dp(2), 0xFF4ADE80);
+        fabBg.setStroke(dp(2), 0xFFFCA5A5);
         fabWrap.setBackground(fabBg);
         fabWrap.setClickable(true);
         fabWrap.setFocusable(true);
@@ -669,9 +669,9 @@ public class AutoConfigActivity extends Activity {
         join.setGravity(Gravity.CENTER);
         GradientDrawable jbg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_WA_GREEN, C_WA_GREEN_DK});
+                new int[]{C_WA_BTN_A, C_WA_BTN_DK});
         jbg.setCornerRadius(dp(16));
-        jbg.setStroke(dp(1), 0xFF4ADE80);
+        jbg.setStroke(dp(1), 0xFFFCA5A5);
         join.setBackground(jbg);
         join.setPadding(dp(9), dp(7), dp(9), dp(7));
         join.setClickable(true);
@@ -819,7 +819,7 @@ public class AutoConfigActivity extends Activity {
             GradientDrawable cbg = new GradientDrawable();
             cbg.setCornerRadius(dp(20));
             cbg.setColor(C_INSTALL_FILL);
-            cbg.setStroke(dp(1), 0x9922C55E);
+            cbg.setStroke(dp(1), 0x99EF4444);
             close.setBackground(cbg);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
@@ -1553,7 +1553,7 @@ public class AutoConfigActivity extends Activity {
         GradientDrawable ibg = new GradientDrawable();
         ibg.setColor(C_INSTALL_FILL);
         ibg.setCornerRadius(dp(22));
-        ibg.setStroke(dp(1), noLink ? 0x338FA098 : 0x9922C55E);
+        ibg.setStroke(dp(1), noLink ? 0x338FA098 : 0x99EF4444);
         install.setBackground(ibg);
         install.setPadding(dp(12), dp(8), dp(12), dp(8));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
@@ -1576,7 +1576,7 @@ public class AutoConfigActivity extends Activity {
             FrameLayout arrow = new FrameLayout(this);
             GradientDrawable abg = new GradientDrawable();
             abg.setShape(GradientDrawable.OVAL);
-            abg.setColor(0x3322C55E);
+            abg.setColor(0x33EF4444);
             abg.setStroke(dp(1), 0xDDFFFFFF);
             arrow.setBackground(abg);
             TextView at = new TextView(this);

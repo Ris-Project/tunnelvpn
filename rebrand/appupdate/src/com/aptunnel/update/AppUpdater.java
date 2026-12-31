@@ -301,12 +301,14 @@ public final class AppUpdater {
         return g;
     }
 
-    private static GradientDrawable greenGradient(float radiusPx) {
+    private static GradientDrawable redGradient(float radiusPx) {
+        // tombol update MERAH (permintaan pemilik 2026-12-31 'yang tombol hijau
+        // jadi tombol merah') — judul banner/dialog tetap aksen hijau C_GREEN
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{C_GREEN, C_GREEN_DK});
+                new int[]{0xFFEF4444, 0xFFDC2626});
         g.setCornerRadius(radiusPx);
-        g.setStroke(2, 0xFF5CFF9D);
+        g.setStroke(2, 0xFFFCA5A5);
         return g;
     }
 
@@ -370,7 +372,7 @@ public final class AppUpdater {
         go.setTypeface(Typeface.DEFAULT_BOLD);
         go.setAllCaps(false);
         go.setBackgroundTintList(null);
-        go.setBackground(greenGradient(dp(act, 20)));
+        go.setBackground(redGradient(dp(act, 20)));
         row.addView(go, new LinearLayout.LayoutParams(0, dp(act, 44), 1f));
         go.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -441,7 +443,7 @@ public final class AppUpdater {
             go.setTypeface(Typeface.DEFAULT_BOLD);
             go.setAllCaps(false);
             go.setBackgroundTintList(null);
-            go.setBackground(greenGradient(dp(act, 20)));
+            go.setBackground(redGradient(dp(act, 20)));
             LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, dp(act, 44), 1f);
             gl.leftMargin = dp(act, 8);
             row.addView(go, gl);

@@ -120,9 +120,15 @@ Two builds live in this repo:
     polos")**: the whole app is reskinned to a flat minimalist look in BOTH
     system modes (the `values` and `values-night` palettes are forced
     identical): neutral dark background + white flat cards with thin borders
-    (`bg_panel`, `bg_input`, popups), a solid **red connect button**
-    (`bg_connect_neon` `#ef4444` — owner's request 2026-12-31: "yang tombol
-    hijau jadi tombol merah"), a flat status pill (`bg_status`), a floating rounded
+    (`bg_panel`, `bg_input`, popups), **red action buttons** (owner's request
+    2026-12-31: "yang tombol hijau jadi tombol merah" — the big connect
+    button `bg_connect_neon`, all Primary buttons `bg_btn_neon` (Buat SSH,
+    Buat Xray, Gunakan Config, dialog prompts), the config-card "Gunakan
+    Config" pill (runtime tint repointed to a new pinned `btn_red` `#ef4444`
+    color resource in `c4/i1`'s AdaptiveButtonRow), the Config Otomatis
+    FAB Perbarui / install pill / Join Channel / "Tutup" pill and the
+    AppUpdater download buttons — all `#ef4444`; non-button accents like the
+    nav indicator, badges, labels and icons stay green), a flat status pill (`bg_status`), a floating rounded
     bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
     `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
     outline icons next to the Profil/Catatan labels (`ic_neon_person`,
