@@ -78,13 +78,11 @@ Two builds live in this repo:
      lines, app-info label) becomes the official WhatsApp channel
      "CHANNEL WA APPTUNNEL" (https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d)
      — `rebrand.sh` fails the build if any of these stop applying;
-   - a "Gabung Grup WA SniffConfig" button is added right below the existing
-     "Gabung Channel" button on Beranda (owner's request): new id
-     `waGroupButton` (`0x7f090333`, ids.xml + public.xml), a new MaterialButton
-     in `fragment_home.xml`, and the home click listener `f4/a` gains selector
-     `0x6` opening https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3 via the
-     fragment's `P(url)` helper (same graceful error handling as the channel
-     button; selector `0x5` keeps opening the channel);
+   - the "Gabung Grup WA SniffConfig" button was REMOVED (owner's request,
+     2026-12-31): the `waGroupButton` id (`0x7f090333`), its MaterialButton in
+     `fragment_home.xml`, the `f4/a` selector `0x6` (group URL) and its
+     listener in `f4/j` are all gone from `rebrand.sh` — the home screen now
+     shows no WhatsApp group button at all;
    - a scrolling warning line ("Gunakan dengan bijak, resiko ditanggung
      sendiri!") sits between the plain hero card and the profile panel on
      Beranda (owner's request): a marquee TextView (new id
@@ -127,7 +125,11 @@ Two builds live in this repo:
     Config" pill (runtime tint repointed to a new pinned `btn_red` `#ef4444`
     color resource in `c4/i1`'s AdaptiveButtonRow), the Config Otomatis
     FAB Perbarui / install pill / Join Channel / "Tutup" pill and the
-    AppUpdater download buttons — all `#ef4444`; non-button accents like the
+    AppUpdater download buttons — all `#ef4444`; the status Snackbar popup
+    ("APTunnel Tersambung" on connect) is red too (owner's request
+    2026-12-31: "bagian ini juga pake merah" — the `k4/e` popup tint now
+    points at `btn_red` and the Material `design_snackbar_background_color`
+    fallback is `#ef4444` as well); non-button accents like the
     nav indicator, badges, labels and icons stay green), a flat status pill (`bg_status`), a floating rounded
     bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
     `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),

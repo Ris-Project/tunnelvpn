@@ -228,126 +228,6 @@ else:
     print("   fragment_home: kartu hero polos (logo + nama + tagline) di atas panel profil")
 PY
 
-echo "==> tombol 'Gabung Grup WA SniffConfig' di bawah 'Gabung Channel' (permintaan pemilik)"
-# 1) id baru waGroupButton (0x7f090333 = max id type=id + 1) di ids.xml + public.xml
-python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
-import sys
-ids_p, pub_p = sys.argv[1], sys.argv[2]
-c = open(ids_p).read()
-if 'name="waGroupButton"' in c:
-    print("   ids.xml: waGroupButton sudah ada, skip")
-else:
-    anchor = '<item type="id" name="telegramChannelButton" />'
-    assert anchor in c, "anchor telegramChannelButton tidak ada di ids.xml"
-    open(ids_p, "w").write(c.replace(
-        anchor,
-        anchor + '\n    <item type="id" name="waGroupButton" />', 1))
-p = open(pub_p).read()
-if 'name="waGroupButton"' in p:
-    print("   public.xml: waGroupButton sudah ada, skip")
-else:
-    assert 'id="0x7f090333"' not in p, "id 0x7f090333 sudah dipakai resource lain!"
-    anchor = '<public type="id" name="telegramChannelButton" id="0x7f090294" />'
-    assert anchor in p, "anchor telegramChannelButton tidak ada di public.xml"
-    open(pub_p, "w").write(p.replace(
-        anchor,
-        anchor + '\n    <public type="id" name="waGroupButton" id="0x7f090333" />', 1))
-print("   ids.xml + public.xml: waGroupButton = 0x7f090333")
-PY
-# 2) tombol baru di fragment_home.xml, tepat di bawah tombol Gabung Channel
-python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
-import re, sys
-p = sys.argv[1]
-c = open(p).read()
-if "waGroupButton" in c:
-    print("   fragment_home: tombol grup WA sudah ada, skip")
-else:
-    m = re.search(
-        r'<com\.google\.android\.material\.button\.MaterialButton [^>]*'
-        r'android:id="@id/telegramChannelButton"[^>]*>',
-        c)
-    assert m, "elemen tombol Gabung Channel tidak ditemukan di fragment_home.xml"
-    btn = ('\n                <com.google.android.material.button.MaterialButton android:textSize="13.0sp"'
-           ' android:id="@id/waGroupButton"'
-           ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
-           ' android:layout_marginTop="8.0dip"'
-           ' android:text="Gabung Grup WA SniffConfig" app:icon="@drawable/ic_link_action"'
-           ' app:iconSize="18.0dip" style="@style/Widget.OneFTunnel.Button.Secondary" />')
-    c = c.replace(m.group(0), m.group(0) + btn, 1)
-    open(p, "w").write(c)
-    print("   fragment_home: tombol 'Gabung Grup WA SniffConfig' ditambahkan")
-PY
-# 3) f4/a.smali: selector 0x6 -> URL grup WA; selector 0x5 (channel) tetap URL channel
-#    (blok default packed-switch memegang kasus channel; selector lain >=5 juga
-#    jatuh ke sini, jadi dibedakan lewat if-ne)
-python3 - "$WORK/src/smali/f4/a.smali" <<'PY'
-import re, sys
-p = sys.argv[1]
-c = open(p).read()
-if "chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3" in c:
-    print("   f4/a: URL grup WA sudah ada, skip")
-else:
-    pat = (r'sget-object v0, Lf4/j;->E0:Ll5/p;\s*\n\s*'
-           r'const-string v0, "https://whatsapp\.com/channel/0029Vb96X3y3gvWdvI5MmU3d"\s*\n\s*'
-           r'invoke-virtual \{v5, v0\}, Lf4/j;->P\(Ljava/lang/String;\)V')
-    new = ('    const/4 v6, 0x6\n\n'
-           '    if-ne v0, v6, :cond_apt_chnl\n\n'
-           '    const-string v0, "https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3?s=cl&p=a&iam=2"\n\n'
-           '    goto :goto_apt_open\n\n'
-           '    :cond_apt_chnl\n'
-           '    sget-object v0, Lf4/j;->E0:Ll5/p;\n\n'
-           '    const-string v0, "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"\n\n'
-           '    :goto_apt_open\n'
-           '    invoke-virtual {v5, v0}, Lf4/j;->P(Ljava/lang/String;)V')
-    c2, n = re.subn(pat, lambda _: new, c, count=1)
-    assert n == 1, "blok default f4/a (URL channel) tidak unik"
-    open(p, "w").write(c2)
-    print("   f4/a: selector 0x6 -> grup WA SniffConfig (0x5 tetap channel)")
-PY
-# 4) f4/j.smali: pasang listener tombol baru (findViewById root binding + selector 0x6)
-python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
-import re, sys
-p = sys.argv[1]
-c = open(p).read()
-if "0x7f090333" in c:
-    print("   f4/j: listener grup WA sudah dipasang, skip")
-else:
-    pat = (r'iget-object v0, v0, Lv3/f;->x:Lcom/google/android/material/button/MaterialButton;\s*\n\s*'
-           r'new-instance v2, Lf4/a;\s*\n\s*'
-           r'const/4 v3, 0x5\s*\n\s*'
-           r'invoke-direct \{v2, v1, v3\}, Lf4/a;-><init>\(Lf4/j;I\)V\s*\n\s*'
-           r'invoke-virtual \{v0, v2\}, Landroid/view/View;->setOnClickListener\(Landroid/view/View\$OnClickListener;\)V')
-    m = re.search(pat, c)
-    assert m, "blok attach tombol channel (field x) tidak ditemukan di f4/j.smali"
-    add = ('\n\n'
-           '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
-           '    move-result-object v0\n\n'
-           '    iget-object v0, v0, Lv3/f;->a:Landroidx/core/widget/NestedScrollView;\n\n'
-           '    const v3, 0x7f090333\n\n'
-           '    invoke-static {v0, v3}, Lh/a;->t(Landroid/view/View;I)Landroid/view/View;\n\n'
-           '    move-result-object v0\n\n'
-           '    check-cast v0, Lcom/google/android/material/button/MaterialButton;\n\n'
-           '    new-instance v2, Lf4/a;\n\n'
-           '    const/4 v3, 0x6\n\n'
-           '    invoke-direct {v2, v1, v3}, Lf4/a;-><init>(Lf4/j;I)V\n\n'
-           '    invoke-virtual {v0, v2}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V')
-    c = c.replace(m.group(0), m.group(0) + add, 1)
-    open(p, "w").write(c)
-    print("   f4/j: tombol grup WA (0x7f090333) -> listener selector 0x6")
-PY
-# verifikasi tombol grup WA: id, layout, listener smali, URL — build gagal kalau tidak lengkap
-grep -q 'name="waGroupButton" id="0x7f090333"' res/values/public.xml \
-  || { echo "ERROR: id waGroupButton tidak ada di public.xml" >&2; exit 1; }
-grep -q "waGroupButton" res/values/ids.xml \
-  || { echo "ERROR: item waGroupButton tidak ada di ids.xml" >&2; exit 1; }
-grep -q "Gabung Grup WA SniffConfig" res/layout/fragment_home.xml \
-  || { echo "ERROR: tombol 'Gabung Grup WA SniffConfig' tidak ada di fragment_home.xml" >&2; exit 1; }
-grep -q "chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3" smali/f4/a.smali \
-  || { echo "ERROR: URL grup WA tidak ada di smali/f4/a.smali" >&2; exit 1; }
-grep -q "0x7f090333" smali/f4/j.smali \
-  || { echo "ERROR: listener tombol grup WA (0x7f090333) tidak dipasang di f4/j.smali" >&2; exit 1; }
-echo "   tombol grup WA SniffConfig: terpasang"
-
 echo "==> sembunyikan tombol 'Gabung Channel' di Beranda (permintaan pemilik 2026-12-28)"
 # Tombol telegramChannelButton ('Gabung Channel' / 'Join Channel') pada panel
 # profil Beranda disembunyikan TOTAL: ukuran 0dip + visibility gone — view
@@ -381,6 +261,8 @@ echo "   tombol 'Gabung Channel' Beranda: tersembunyi"
 
 echo "==> teks berjalan pelangi 'DILARANG KERAS' di bawah banner (permintaan pemilik)"
 # 1) id baru marqueeWarningText (0x7f090334) di ids.xml + public.xml
+#    (anchor = telegramChannelButton BAWAAN base APK — id tombol WA SniffConfig
+#    sudah DIHAPUS permintaan pemilik 2026-12-31, lihat commit penghapusnya)
 python3 - "$WORK/src/res/values/ids.xml" "$WORK/src/res/values/public.xml" <<'PY'
 import sys
 ids_p, pub_p = sys.argv[1], sys.argv[2]
@@ -388,8 +270,8 @@ c = open(ids_p).read()
 if 'name="marqueeWarningText"' in c:
     print("   ids.xml: marqueeWarningText sudah ada, skip")
 else:
-    anchor = '<item type="id" name="waGroupButton" />'
-    assert anchor in c, "anchor waGroupButton tidak ada di ids.xml"
+    anchor = '<item type="id" name="telegramChannelButton" />'
+    assert anchor in c, "anchor telegramChannelButton tidak ada di ids.xml"
     open(ids_p, "w").write(c.replace(
         anchor,
         anchor + '\n    <item type="id" name="marqueeWarningText" />', 1))
@@ -398,8 +280,8 @@ if 'name="marqueeWarningText"' in p:
     print("   public.xml: marqueeWarningText sudah ada, skip")
 else:
     assert 'id="0x7f090334"' not in p, "id 0x7f090334 sudah dipakai resource lain!"
-    anchor = '<public type="id" name="waGroupButton" id="0x7f090333" />'
-    assert anchor in p, "anchor waGroupButton tidak ada di public.xml"
+    anchor = '<public type="id" name="telegramChannelButton" id="0x7f090294" />'
+    assert anchor in p, "anchor telegramChannelButton tidak ada di public.xml"
     open(pub_p, "w").write(p.replace(
         anchor,
         anchor + '\n    <public type="id" name="marqueeWarningText" id="0x7f090334" />', 1))
@@ -430,6 +312,8 @@ else:
     print("   fragment_home: TextView berjalan ditambahkan di atas panel profil")
 PY
 # 3) f4/j.smali: isi teks pelangi (Html.fromHtml) + setSelected(true) agar marquee benar jalan
+#    (anchor = blok attach tombol channel BAWAAN, field x + selector 0x5 — bukan
+#    tombol WA SniffConfig yang sudah dihapus 2026-12-31)
 python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
 import re, sys
 p = sys.argv[1]
@@ -437,16 +321,13 @@ c = open(p).read()
 if "0x7f090334" in c:
     print("   f4/j: teks pelangi sudah dipasang, skip")
 else:
-    pat = (r'const v3, 0x7f090333\s*\n\s*'
-           r'invoke-static \{v0, v3\}, Lh/a;->t\(Landroid/view/View;I\)Landroid/view/View;\s*\n\s*'
-           r'move-result-object v0\s*\n\s*'
-           r'check-cast v0, Lcom/google/android/material/button/MaterialButton;\s*\n\s*'
+    pat = (r'iget-object v0, v0, Lv3/f;->x:Lcom/google/android/material/button/MaterialButton;\s*\n\s*'
            r'new-instance v2, Lf4/a;\s*\n\s*'
-           r'const/4 v3, 0x6\s*\n\s*'
+           r'const/4 v3, 0x5\s*\n\s*'
            r'invoke-direct \{v2, v1, v3\}, Lf4/a;-><init>\(Lf4/j;I\)V\s*\n\s*'
            r'invoke-virtual \{v0, v2\}, Landroid/view/View;->setOnClickListener\(Landroid/view/View\$OnClickListener;\)V')
     m = re.search(pat, c)
-    assert m, "blok tombol grup WA tidak ditemukan di f4/j.smali"
+    assert m, "blok attach tombol channel (field x, selector 0x5) tidak ditemukan di f4/j.smali"
     html = ("\U0001F4E2  Gunakan dengan bijak, "
             "<font color='#22c55e'>resiko ditanggung sendiri!</font>  \u203A")
     add = ('\n\n'
@@ -589,6 +470,10 @@ PAL = {
     "amber": "#ffe7c26a",
     "warning_background": "#ff2a2314",
     "warning_line": "#ff6b561f",
+    # popup Snackbar status ('APTunnel Tersambung'/'Terputus') -> latar merah
+    # (permintaan pemilik 2026-12-31 'bagian ini juga pake merah'); merah jenuh
+    # #ef4444 senada tombol & tidak dibalik smart dark mode HP pemilik
+    "design_snackbar_background_color": "#ffef4444",
 }
 # CATATAN: form_input_stroke / form_toggle_* ada sebagai file selector di
 # res/color/ (bukan values) dan merujuk palet (teal/line/ink/panel) — ikut
@@ -974,25 +859,41 @@ open(p, "w", encoding="utf-8").writelines(lines)
 print("   f4/j: runtime tint connect dibuang (gradient permanen)")
 PY
 
-#  9b) smali k4/e (dialog prompt — tombol besar "Gunakan Config" / "Hubungkan"
-#      di dialog detail config): buang JUGA setBackgroundTintList runtime yang
-#      mewarnai tombol @color/green (#ff37e37e hijau menyala) — tint ini
-#      MENIMPA drawable bg_btn_neon sehingga tombol tetap tampak hijau solid
-#      walau drawable sudah diganti gelap+neon (permintaan pemilik 2026-12-29:
-#      'di bagian ini juga'). Tint tanpa syarat -> aman dibuang; tombol
-#      kembali tampil dgn bg_btn_neon (panel gelap + garis neon).
+#  9b) smali k4/e: popup Snackbar status (muncul saat konek -> "APTunnel
+#      Tersambung", saat putus -> popup status lain) — tint runtime di blok
+#      popup menunjuk @color/green (0x7f060064). PERMINTAAN PEMILIK
+#      2026-12-31 'bagian ini juga pake merah': tunjuk const ke btn_red
+#      (0x7f060326, #ffef4444 — merah jenuh senada tombol; merah jenuh tidak
+#      dibalik smart dark mode HP pemilik, abu-abu gelap fallback style
+#      #323232 sebelumnya terbalik jadi abu terang di HP pemilik).
+#      Catatan: ini SATU-SATUNYA setBackgroundTintList k2/h di k4/e (tint
+#      popup, bukan tombol dialog prompt seperti dulu disangka).
 python3 - "$WORK/src/smali/k4/e.smali" <<'PY'
-import sys
+import re, sys
 p = sys.argv[1]
-needle = ("invoke-virtual {v3, v0}, Lk2/h;->setBackgroundTintList("
-          "Landroid/content/res/ColorStateList;)V")
-lines = open(p, encoding="utf-8").readlines()
-hits = [i for i, ln in enumerate(lines) if needle in ln]
-assert len(hits) == 1, f"setBackgroundTintList k2/h di k4/e: {len(hits)}x (harus 1x)"
-del lines[hits[0]]
-open(p, "w", encoding="utf-8").writelines(lines)
-print("   k4/e: tint hijau runtime tombol prompt dibuang (bg_btn_neon permanen)")
+c = open(p, encoding="utf-8").read()
+if "const v3, 0x7f060326" in c:
+    print("   k4/e: tint popup sudah merah, skip")
+else:
+    pat = (r'const v3, 0x7f060064\s*\n\s*'
+           r'invoke-static \{v0, v3\}, Lv/b;->a\(Landroid/content/Context;I\)I\s*\n\s*'
+           r'move-result v0\s*\n\s*'
+           r'invoke-static \{v0\}, Landroid/content/res/ColorStateList;->valueOf\(I\)Landroid/content/res/ColorStateList;\s*\n\s*'
+           r'move-result-object v0\s*\n\s*'
+           r'iget-object v3, v12, Lk2/i;->i:Lk2/h;\s*\n\s*'
+           r'invoke-virtual \{v3, v0\}, Lk2/h;->setBackgroundTintList\(Landroid/content/res/ColorStateList;\)V')
+    m = re.search(pat, c)
+    assert m, "blok tint popup snackbar (green) tidak ditemukan di k4/e.smali"
+    c = c.replace(m.group(0), m.group(0).replace("0x7f060064", "0x7f060326"), 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   k4/e: tint popup status 'APTunnel Tersambung' -> btn_red #ffef4444")
 PY
+# verifikasi popup merah: const btn_red dipasang + fallback drawable snackbar merah
+grep -q "const v3, 0x7f060326" "$WORK/src/smali/k4/e.smali" \
+  || { echo "ERROR: tint popup btn_red (0x7f060326) tidak dipasang di k4/e.smali" >&2; exit 1; }
+grep -q 'name="design_snackbar_background_color">#ffef4444' "$WORK/src/res/values/colors.xml" \
+  || { echo "ERROR: design_snackbar_background_color tidak merah di colors.xml" >&2; exit 1; }
+echo "   popup status 'APTunnel Tersambung': MERAH"
 
 #  9c) smali c4/i1 (kartu config di layar Config): tombol utama 'Gunakan
 #      Config' pada kartu dibuat PROGRAMATIK lewat AdaptiveButtonRow dgn
@@ -1000,7 +901,7 @@ PY
 #      apapun sehingga ganti bg_btn_neon saja tidak menjangkaunya. Permintaan
 #      pemilik 2026-12-31 'yang tombol hijau jadi tombol merah': tambah
 #      color BARU btn_red #ef4444 (id dipin 0x7f060326 di public.xml, pola
-#      pinning sama seperti navPromoWa/waGroupButton dulu) lalu tunjuk const
+#      pinning sama seperti navPromoWa dulu) lalu tunjuk const
 #      tint tombol ke btn_red. @color/teal TIDAK diubah — dipakai label nav,
 #      badge, ikon & teks aksen di seluruh app (yang bukan tombol).
 python3 - "$WORK/src/res/values/public.xml" <<'PY'
