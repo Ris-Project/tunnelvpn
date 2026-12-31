@@ -117,10 +117,11 @@ echo "==> ganti link situs & channel jadi WhatsApp (permintaan pemilik)"
 # menuju ke channel harus nyah menuju ke nomer wa' — kembali ke nomor admin
 # seperti sebelum fitur Promo WA dihapus; wa.me langsung membuka chat WA)
 # + PESAN OTOMATIS (permintaan pemilik 2026-12-31 'saat ke ke wa beri kata
-# otomatis jadi orang tinggal langsung kirim tanpa mengetik'): parameter
-# ?text= URL-encoded -> chat langsung terisi, customer tinggal tekan kirim
+# otomatis jadi orang tinggal langsung kirim tanpa mengetik', teks final
+# pilihan pemilik): parameter ?text= URL-encoded -> chat langsung terisi,
+# customer tinggal tekan kirim (koma=%2C spasi=%20 tanda tanya=%3F)
 grep -rl "1forcrkuota\.com" "$WORK/src"/smali* 2>/dev/null | xargs -r \
-  sed -i 's|https://www\.1forcrkuota\.com|https://wa.me/6285888801241?text=Halo%20admin%2C%20saya%20mau%20beli%20akun%20VPN%20premium%20APTunnel.|g'
+  sed -i 's|https://www\.1forcrkuota\.com|https://wa.me/6285888801241?text=Halo%20Admin%2C%20saya%20berminat%20membeli%20akun%20VPN%20Premium%20APTunnel.%20Apakah%20masih%20tersedia%3F|g'
 # tombol "Gabung Channel" (t.me/OneFTunnel) + link Telegram di About
 # -> channel WhatsApp
 grep -rl "t\.me/OneFTunnel" "$WORK/src"/smali* 2>/dev/null | xargs -r \
