@@ -114,7 +114,7 @@ Format file `.json` (sama dengan yang dibaca APK):
 
 ## D. Sisi pengguna (APK)
 
-1. Buka APTunnel → **Config Otomatis** (tombol di Beranda / tap banner).
+1. Buka APTunnel → tab **Config Gratis** di nav bawah.
 2. Layar otomatis mengambil daftar terbaru dari worker ini saat online.
 3. Tap salah satu config → dialog impor bawaan aplikasi terbuka → config
    masuk seperti impor biasa.
@@ -131,22 +131,13 @@ HP, dan daftar bawaan ikut tertanam di APK saat build
   dibatasi, set secret `FETCH_KEY` lalu APK perlu diminta memuat `?key=`.
 - Sebaiknya BOT_TOKEN disimpan sebagai Secret (lihat bagian A), bukan vars.
 
-## F. Saklar Petasan / Greeting Tahun Baru (via Bot)
+## F. Saklar Petasan / Greeting Tahun Baru (DIHAPUS TOTAL)
 
-Greeting "Selamat Menuju Tahun Baru" + animasi petasan **bersuara** tampil di
-Beranda APK **setiap kali aplikasi dibuka** (build yang sudah mendukung fitur
-ini). ON/OFF diatur admin lewat Bot Telegram:
-
-| Perintah Bot   | Efek                                                        |
-|----------------|-------------------------------------------------------------|
-| `/petasan_on`  | greeting + petasan **NYALA** (default)                       |
-| `/petasan_off` | greeting + petasan **MATI** (tidak tampil lagi di Beranda)   |
-| `/petasan`     | lihat status sekarang                                        |
-
-Secara teknis: perintah bot menyimpan flag di KV (`greeting`), endpoint
-`GET /greeting` menyajikannya (`{"petasan": true|false, "updated": "..."}`),
-dan APK membacanya setiap aplikasi dibuka. Kalau HP pengguna offline, APK
-memakai status terakhir yang pernah terlihat (default NYALA).
+Fitur greeting "Selamat Menuju Tahun Baru" + petasan bersuara + banner tahun
+baru **DIHAPUS TOTAL** (permintaan pemilik 2026-12-31: "untuk tahun baru
+hapus juga dan menuju tahun baru juga hapus"). Perintah bot `/petasan_*` dan
+`/banner_*`, endpoint `GET /greeting`, dan KV `greeting` sudah tidak ada lagi
+di `src/worker.js`. (Deploy ulang worker agar versi lama benar-benar tertimpa.)
 
 Setelah mengubah `src/worker.js`, deploy ulang worker supaya perintah &
 endpoint baru aktif:

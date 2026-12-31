@@ -5,21 +5,33 @@
 Promo ini kini punya **halaman sendiri** di APK: tombol ke-4 bar nav bawah
 **"Promo WA"** (Beranda | Config | Config Gratis | Promo WA — kartu promosi
 pindah dari Beranda ke halaman sendiri, permintaan pemilik 2026-12-25:
-masing-masing tombol nav punya halamannya sendiri). Isi kartu sama persis:
-banner + tombol SALIN NO WA (salin 085888801241) + CHAT ADMIN (wa.me).
+masing-masing tombol nav punya halamannya sendiri). Revisi polos
+(2026-12-31): kartu kini TEKS POLOS — pill badge "PROMO JASA TERBATAS",
+judul, fitur, pill harga, nomor WA — **tanpa gambar banner** (banner
+gambar dihapus, permintaan pemilik), plus tombol SALIN NO WA (salin
+085888801241) + CHAT ADMIN (wa.me).
 
 **Redesign Bottom Navigation Bar (2026-12-30)**: keempat tab (Beranda | Config
 | Config Gratis | Promo WA) masing-masing tetap membuka halamannya sendiri —
 fungsi, ikon, dan navigasi asli TIDAK berubah. Yang baru hanya tampilan:
-container pill penuh mengambang (margin 16dip, radius 32dip, gradien gelap +
-ring neon), **pill indikator neon** (Widget.APTunnel.NavIndicator 56x32dip)
-di belakang ikon tab terpilih, ikon terpilih jadi gelap kontras di atas pill
-(`nav_icon_tint`), label terpilih tetap neon (`nav_item_tint`), ripple
-tekan hijau halus. Perhatian teknis: attr ukuran indikator library Material
-APK ini adalah `android:width`/`android:height` (BUKAN minWidth/minHeight —
-diabaikan parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
+container pill penuh mengambang (margin 16dip, radius 32dip), **pill
+indikator** (Widget.APTunnel.NavIndicator 56x32dip) di belakang ikon tab
+terpilih, ikon terpilih jadi gelap kontras di atas pill (`nav_icon_tint`),
+label terpilih tetap hijau (`nav_item_tint`), ripple tekan halus. Perhatian
+teknis: attr ukuran indikator library Material APK ini adalah
+`android:width`/`android:height` (BUKAN minWidth/minHeight — diabaikan
+parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
 
-![Promo Jasa WA Business](rebrand/icons/banner_promo_wa.png)
+**Tampilan POLOS (2026-12-31, permintaan pemilik: "ganti tampilan polos" +
+"untuk banner hapus" + "untuk tahun baru hapus juga dan menuju tahun baru
+juga hapus")**: seluruh aplikasi di-reskin jadi flat minimalis — latar gelap
+netral, kartu flat putih/gelap dgn garis tipis, SATU aksen hijau kalem
+#22c55e, tanpa glow/gradien/neon; latar gambar (bg_app/bg_config/autoconfig_bg)
+jadi warna solid; banner gambar Beranda & halaman Promo WA DIHAPUS (diganti
+kartu hero & kartu teks polos); fitur Tahun Baru (greeting "Selamat Menuju
+Tahun Baru" + kembang api/petasan bersuara + banner tahun baru + saklar bot
+/petasan_*/banner_* + endpoint Worker /greeting) DIHAPUS TOTAL. CI memverifikasi
+APK bersih dari semua sisa itu.
 
 🔍 Nyari Siaran Bisnis
 ⚡ MetaOne Max Kredit 5.000
@@ -33,11 +45,11 @@ diabaikan parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
 ✅ Langsung hubungi admin
 💬 Via WhatsApp! **[085888801241](https://wa.me/6285888801241)** — tap untuk chat langsung
 
-Nomor juga bisa disalin langsung di dalam aplikasi APTunnel: kartu promo di
-**Beranda** → tombol **📋 SALIN NO WA** (tombol **💬 CHAT ADMIN** membuka chat
-WhatsApp admin). Kartu kini menampilkan **banner saja** — teks promo panjang
-disembunyikan karena seluruh isi promo sudah ada di dalam gambar banner
-(owner's request, 2026-12-25).
+Nomor juga bisa disalin langsung di dalam aplikasi APTunnel: halaman
+**Promo WA** → tombol **📋 Salin No WA** (tombol **💬 Chat Admin** membuka
+chat WhatsApp admin). Kartu kini **teks polos** di kartu flat — gambar
+banner promo dihapus (owner's request, 2026-12-31: "ganti tampilan polos"
++ "untuk banner hapus").
 
 ---
 
@@ -90,20 +102,22 @@ Two builds live in this repo:
      `0x6` opening https://chat.whatsapp.com/EBhiLCEwVouDILGPO3fdH3 via the
      fragment's `P(url)` helper (same graceful error handling as the channel
      button; selector `0x5` keeps opening the channel);
-   - a scrolling rainbow warning line ("DILARANG KERAS: Menjual /
-     memperdagangkan config dan akun tanpa izin pemilik…") sits between the
-     banner and the profile panel on Beranda (owner's request): a marquee
-     TextView (new id `marqueeWarningText`, `0x7f090334`) is inserted below
-     the banner in `fragment_home.xml`, and the home fragment hook
+   - a scrolling warning line ("Gunakan dengan bijak, resiko ditanggung
+     sendiri!") sits between the plain hero card and the profile panel on
+     Beranda (owner's request): a marquee TextView (new id
+     `marqueeWarningText`, `0x7f090334`) is inserted above the profile
+     panel in `fragment_home.xml` (the old image banner was removed), and
+     the home fragment hook
      (`f4/j`) sets the rainbow HTML via `Html.fromHtml` (7 font colors),
      forces `setEllipsize(MARQUEE)` at runtime (aapt drops the XML
      `ellipsize` attribute during build) and `setSelected(true)` so the
      text actually scrolls forever;
-  - the Beranda page gets a branded banner above the profile panel — the
-    neon sci-fi frame version ("A" ring logo + shield, globe, italic
-    "APTunnel", "Fast • Secure • Reliable" tagline), cropped from the
-    owner's design photo into `rebrand/icons/banner_aptunnel.png` and
-    inserted into `fragment_home.xml`;
+  - the Beranda page gets a **plain hero card** above the profile panel
+    (owner's request 2026-12-31: "untuk banner hapus" + tampilan polos) —
+    the old image banner (`banner_aptunnel.png`, 1225×477) is REMOVED and
+    replaced by a flat card: round "A" logo + "APTunnel" + "Fast · Secure ·
+    Reliable" tagline, no glow; CI sanity-checks the APK ships **without**
+    any banner image;
    - the config-note HTML template ("Config by 1FTunnel") becomes the plain
     `Config by APTunnel` — no version suffix, no copyright line (owner's
     request); CI sanity-checks that the long variant never reappears;
@@ -114,19 +128,19 @@ Two builds live in this repo:
      density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
      fallback) — if a phone still shows the old icon after updating, uninstall
      the app first and reinstall (launcher icon cache), or reboot;
-  - **neon dark theme (matches the owner's design photo)**: the whole app is
-    reskinned to a black + neon-cyan sci-fi look in BOTH system modes (the
-    `values` and `values-night` palettes are forced identical):
-    glowing cyan panel frames (`bg_panel`, `bg_input`, popups), a green→blue
-    gradient connect button (`bg_connect_neon`, with the runtime red/teal
-    background tint in `f4/j.smali` removed so the gradient always shows), a
-    green glowing status pill (`bg_status`), a floating rounded bottom
-    navigation pill with a cyan active state (`bg_bottom_nav` +
+  - **plain ("polos") dark theme (owner's request 2026-12-31: "ganti tampilan
+    polos")**: the whole app is reskinned to a flat minimalist look in BOTH
+    system modes (the `values` and `values-night` palettes are forced
+    identical): neutral dark background + white flat cards with thin borders
+    (`bg_panel`, `bg_input`, popups), a solid soft-green connect button
+    (`bg_connect_neon`), a flat status pill (`bg_status`), a floating rounded
+    bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
     `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
-    neon icons next to the Profil/Catatan labels (`ic_neon_person`,
-    `ic_neon_bars`), and outlined buttons/chips restyled with cyan strokes.
-    CI sanity-checks that all six new theme resources plus the banner
-    (1225×477) ship inside the APK;
+    outline icons next to the Profil/Catatan labels (`ic_neon_person`,
+    `ic_neon_bars`), flat backgrounds (`bg_app`/`bg_config`, solid color via
+    `scripts/gen_bg_polos.py`), and one accent green `#22c55e` everywhere —
+    no glow, no gradients, no neon frames. CI sanity-checks that all nine
+    theme resources ship inside the APK;
    - **dark mode on first launch (owner's request)**: the app now opens in
      DARK mode out of the box — no more light look on phones whose system
      mode is light. The `AppSettings` default `ThemeMode` used to be
@@ -207,11 +221,10 @@ newest APK can always be downloaded without logging in.
 ## Config Otomatis (v2 — config dari admin via Bot Telegram)
 - APK has a **Config Otomatis** screen reachable via the 3rd bottom-nav tab
   **"Config Gratis"** (Beranda | Config | Config Gratis | Promo WA — the old
-  big "CONFIG OTOMATIS" button on Beranda was MOVED to this tab) and
-  the tappable Beranda banner:
+  big "CONFIG OTOMATIS" button on Beranda was MOVED to this tab):
   offline-first list bundled as `assets/configs_aptunnel.json` (from
   `configs/configs.json`), auto-refreshed online from the admin's
-  **Cloudflare Worker** `.../config`, plus a manual **Perbarui** button.
+  **Cloudflare Worker** `.../config`, plus a manual **Perbarui** FAB button.
 - The admin pushes configs to a **Telegram bot** whose webhook runs on the
   worker (`wrangler.toml` + `src/worker.js` at repo root, deployed
   automatically by the Cloudflare Workers Builds integration on every push):
@@ -220,28 +233,23 @@ newest APK can always be downloaded without logging in.
   format: `configs/PANDUAN-ADMIN.md`.
 - Tapping a config opens the app's own import dialog via `aptunnel://` link
   (or ACTION_SEND for raw `vless://`/`vmess://`/`trojan://`/`ss://`/`ssh://`).
-- **Redesigned UI v4 (owner's reference photo, 2026-12-25)**: big circular
-  APTunnel logo + two-tone title, bright 4-line description with cyan
-  "tap Perbarui", glowing BLUE "Perbarui" card (big refresh icon + divider +
-  subtitle + white chevron), info pill "Sumber: ... | Diperbarui admin: ..."
-  (date cyan), status pill with an inline GREEN "N baru" badge drawn as a
-  bitmap, config cards in two columns (logo + lightning bolt left; orange
-  bar-chart icon + name + BARU badge, calendar date + green shield-check
-  note, neon install pill "Tap untuk memasang config ini" + white arrow
-  right), footer "APTunnel — Koneksi Stabil, Akses Tanpa Batas" with the
-  paper-plane logo, and a darker cyber background (neon diagonals, dot
-  matrix, HUD corner frame — `autoconfig_bg.png`). New theme icons:
-  `autoconfig_bars/calendar/shieldcheck/plane.png` (generated by
-  `scripts/gen_autoconfig_assets.py`). Layout stays vertical on every
-  screen size.
+- **Restyled UI v5 — polos (owner's request 2026-12-31: "ganti tampilan
+  polos")**: the screen is now flat minimalist — solid dark background
+  (no `autoconfig_bg.png` artwork anymore), soft-green accents instead of
+  neon, flat info pills ("Sumber: ... | Diperbarui admin: ..."), flat config
+  cards (logo + bolt left; bar-chart icon + name + soft-green BARU badge,
+  calendar date + shield-check note, soft install pill "Tap untuk memasang
+  config ini"), and a footer "APTunnel — Koneksi Stabil, Akses Tanpa Batas".
+  Theme icons stay: `autoconfig_bars/calendar/shieldcheck/plane.png`
+  (generated by `scripts/gen_autoconfig_assets.py`). Layout stays vertical
+  on every screen size.
 - The activity source is `rebrand/autoconfig/` (compiled to `classes3.dex` in
-  CI). v4 (2026-12-28) adds the **"Config ini berisi Password"** banner
-  exactly like the owner's photo (gold padlock over hazard stripes,
-  yellow neon border + glow, "Password" and "update password" highlighted
-  yellow, green **Join Channel** WhatsApp button opening the WA channel,
-  spark + pointing-hand accents) plus the `AppUpdater` update banner at
-  the top of the screen. New icons: `autoconfig_wa/lockwarn/spark.png`
-  (generated by `scripts/gen_autoconfig_assets2.py`). The class name
+  CI). It keeps the **"Config ini berisi Password"** banner (restyled soft
+  amber on flat dark card, "Password" and "update password" highlighted,
+  green **Join Channel** WhatsApp button opening the WA channel) plus the
+  `AppUpdater` update banner at the top of the screen. Icons:
+  `autoconfig_wa/lockwarn/spark.png` (generated by
+  `scripts/gen_autoconfig_assets2.py`). The class name
   `UpdateChecker` stays forbidden by the CI sanity check.
 
 ## Source APK fingerprint

@@ -33,47 +33,39 @@ import android.widget.Toast;
  * (Beranda | Config | Config Gratis | Promo WA) masing-masing membuka
  * halamannya sendiri.
  *
- * Isi halaman = kartu promosi yang SAMA PERSIS dengan tampilan lama
- * (foto referensi pemilik):
- *   - banner_promo_wa.png  — SEMUA info promo (jasa, rate, nomor WA)
- *     sudah ada di dalam gambar banner;
- *   - tombol SALIN NO WA   -> nomor 085888801241 ke clipboard;
- *   - tombol CHAT ADMIN    -> buka https://wa.me/6285888801241
- * Teks promo panjang sengaja TIDAK ditulis ulang di halaman ini — semua
- * sudah ada di banner (permintaan pemilik, senada kartu Beranda lama).
+ * Isi halaman = kartu promosi POLOS (revisi pemilik 2026-12-31 'ganti
+ * tampilan polos' + 'untuk banner hapus'):
+ *   - kartu teks polos: pill badge "PROMO JASA TERBATAS", judul
+ *     "OPEN JASA WA BUSINESS", fitur, pill harga, nomor WA admin
+ *     (gambar banner_promo_wa TIDAK DIPAKAI LAGI);
+ *   - tombol Salin No WA -> nomor ke clipboard;
+ *   - tombol Chat Admin  -> buka link wa.me admin.
  *
- * Tema: navy cyber senada aplikasi + aksen hijau WA pada kartu, tampilan
- * tetap VERTIKAL (scroll) — tidak melebar.
+ * Tema: polos gelap (flat, satu aksen hijau #22c55e, tanpa glow/neon),
+ * tampilan tetap VERTIKAL (scroll) — tidak melebar.
  */
 public class PromoWaActivity extends Activity {
 
     private static final String NO_WA = "085888801241";
     private static final String LINK_WA = "https://wa.me/6285888801241";
 
-    // tema navy neon cyber senada aplikasi; aksen hijau WA untuk kartu promosi
-    private static final int C_BG = 0xFF0A0F1E;
-    private static final int C_TEXT = 0xFFF2F4F8;
-    private static final int C_DIM = 0xFF93A6C9;
-    private static final int C_GREEN = 0xFF37D97A;
+    // tema POLOS (flat minimalis — latar netral, kartu flat, satu aksen hijau)
+    private static final int C_BG = 0xFF0F1512;
+    private static final int C_TEXT = 0xFFE7EDE9;
+    private static final int C_DIM = 0xFF8FA098;
+    private static final int C_GREEN = 0xFF22C55E;
+    private static final int C_PANEL = 0xF2182019;
+    private static final int C_LINE = 0xFF2A342D;
+    private static final int C_GREEN_SOFT = 0x2422C55E; // pill badge lembut
+    private static final int C_PANEL_STROKE = 0x5522C55E; // garis badge tipis
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // ==== latar cyber navy (gambar tema di belakang, warna dasar di bawahnya) ====
+        // ==== latar POLOS: warna solid flat, TANPA gambar latar ====
         FrameLayout rootF = new FrameLayout(this);
         rootF.setBackgroundColor(C_BG);
-        try {
-            int bgRid = rid("autoconfig_bg");
-            if (bgRid != 0) {
-                ImageView bg = new ImageView(this);
-                bg.setImageResource(bgRid);
-                bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                rootF.addView(bg, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT));
-            }
-        } catch (Throwable ignore) { /* tanpa gambar latar pun halaman tetap jalan */ }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -120,8 +112,7 @@ public class PromoWaActivity extends Activity {
         title.setText(tt);
         title.setTextSize(20f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        // glow neon hijau di belakang judul, senada gaya layar utama
-        title.setShadowLayer(16f, 0f, 0f, C_GREEN);
+        // tema polos: tanpa glow di belakang judul
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.leftMargin = dp(12);
@@ -135,60 +126,183 @@ public class PromoWaActivity extends Activity {
         sub.setPadding(dp(60), dp(6), 0, dp(4));
         root.addView(sub);
 
-        // ==== kartu promosi (persis kartu lama di Beranda — dipindah utuh) ====
+        // ==== kartu promosi POLOS (banner gambar DIHAPUS — permintaan pemilik
+        // 2026-12-31 'untuk banner hapus' + 'ganti tampilan polos'): isi kartu
+        // kini teks polos — pill badge, judul, fitur, pill harga, nomor WA.
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         int cardRid = rid("bg_promo_card");
         if (cardRid != 0) {
-            // border hijau neon ganda + padding 12dip sudah di dalam drawable
+            // kartu panel flat + garis tipis + padding 14dip ada di drawable
             card.setBackgroundResource(cardRid);
         } else {
             GradientDrawable fb = new GradientDrawable();
-            fb.setCornerRadius(dp(18));
-            fb.setColor(0xFF0B1F14);
-            fb.setStroke(dp(2), C_GREEN);
+            fb.setCornerRadius(dp(16));
+            fb.setColor(C_PANEL);
+            fb.setStroke(dp(1), C_LINE);
             card.setBackground(fb);
-            card.setPadding(dp(12), dp(12), dp(12), dp(12));
+            card.setPadding(dp(14), dp(14), dp(14), dp(14));
         }
-
-        // banner promosi — SEMUA info promo (jasa, rate, nomor) sudah di gambar.
-        // Pakai background stretch persis seperti kartu lama di Beranda (150dip).
-        ImageView banner = new ImageView(this);
-        int bannerRid = rid("banner_promo_wa");
-        if (bannerRid != 0) {
-            banner.setBackgroundResource(bannerRid);
-        }
-        banner.setContentDescription("Promo Jasa WA Business");
-        banner.setOnClickListener(new View.OnClickListener() {
+        card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openWa();
             }
         });
-        card.addView(banner, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
 
-        // ==== tombol aksi: SALIN NO WA (hijau) + CHAT ADMIN (outline biru) ====
+        // pill badge "PROMO JASA TERBATAS" (hijau lembut, tanpa glow)
+        TextView badge = new TextView(this);
+        badge.setText("PROMO JASA TERBATAS");
+        badge.setTextColor(C_GREEN);
+        badge.setTextSize(10f);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setLetterSpacing(0.08f);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dp(999));
+        badgeBg.setColor(C_GREEN_SOFT);
+        badgeBg.setStroke(dp(1), C_PANEL_STROKE);
+        badge.setBackground(badgeBg);
+        badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        card.addView(badge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // judul besar polos
+        TextView h1 = new TextView(this);
+        h1.setText("OPEN JASA WA BUSINESS");
+        h1.setTextColor(C_TEXT);
+        h1.setTextSize(18f);
+        h1.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams h1lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        h1lp.topMargin = dp(10);
+        card.addView(h1, h1lp);
+
+        // fitur promo satu baris polos
+        TextView feats = new TextView(this);
+        feats.setText("AI Agent \u00b7 Nyari Siaran Bisnis \u00b7 MetaOne Max Kredit 5.000");
+        feats.setTextColor(C_DIM);
+        feats.setTextSize(11.5f);
+        card.addView(feats, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // pill harga: Rate Jasa & Kerjain Sendiri
+        LinearLayout prices = new LinearLayout(this);
+        prices.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams prlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        prlp.topMargin = dp(12);
+        prices.setLayoutParams(prlp);
+        card.addView(prices);
+        String[] priceTexts = {"Rate Jasa: Rp500.000", "Kerjain Sendiri: Rp650.000"};
+        for (int i = 0; i < priceTexts.length; i++) {
+            TextView price = new TextView(this);
+            price.setText(priceTexts[i]);
+            price.setTextColor(C_TEXT);
+            price.setTextSize(11.5f);
+            price.setTypeface(Typeface.DEFAULT_BOLD);
+            GradientDrawable pbg = new GradientDrawable();
+            pbg.setCornerRadius(dp(999));
+            pbg.setColor(C_BG);
+            pbg.setStroke(dp(1), C_LINE);
+            price.setBackground(pbg);
+            price.setPadding(dp(10), dp(6), dp(10), dp(6));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) plp.leftMargin = dp(8);
+            prices.addView(price, plp);
+        }
+
+        // baris nomor WA: lingkaran hijau lembut + label WHATSAPP + nomor besar
+        LinearLayout waRow = new LinearLayout(this);
+        waRow.setOrientation(LinearLayout.HORIZONTAL);
+        waRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams wrlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        wrlp.topMargin = dp(14);
+        waRow.setLayoutParams(wrlp);
+        card.addView(waRow);
+
+        FrameLayout waBadge = new FrameLayout(this);
+        GradientDrawable waBg = new GradientDrawable();
+        waBg.setShape(GradientDrawable.OVAL);
+        waBg.setColor(C_GREEN_SOFT);
+        waBadge.setBackground(waBg);
+        ImageView waIcon = iconView("autoconfig_wa", dp(20), dp(20));
+        if (waIcon != null) {
+            waBadge.addView(waIcon, new FrameLayout.LayoutParams(
+                    dp(20), dp(20), Gravity.CENTER));
+        } else {
+            TextView waTxt = new TextView(this);
+            waTxt.setText("\uD83D\uDCAC");
+            waTxt.setGravity(Gravity.CENTER);
+            waTxt.setTextSize(15f);
+            waBadge.addView(waTxt, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+        waRow.addView(waBadge, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        LinearLayout waCol = new LinearLayout(this);
+        waCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams wclp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        wclp.leftMargin = dp(12);
+        waCol.setLayoutParams(wclp);
+        TextView waLabel = new TextView(this);
+        waLabel.setText("WHATSAPP");
+        waLabel.setTextColor(C_DIM);
+        waLabel.setTextSize(9.5f);
+        waLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        waLabel.setLetterSpacing(0.12f);
+        waCol.addView(waLabel);
+        TextView waNumber = new TextView(this);
+        waNumber.setText(NO_WA);
+        waNumber.setTextColor(C_TEXT);
+        waNumber.setTextSize(16f);
+        waNumber.setTypeface(Typeface.DEFAULT_BOLD);
+        waCol.addView(waNumber);
+        waRow.addView(waCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // catatan penutup kartu
+        TextView note = new TextView(this);
+        note.setText("Minat? Langsung hubungi admin via WhatsApp!");
+        note.setTextColor(C_DIM);
+        note.setTextSize(11f);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = dp(12);
+        card.addView(note, nlp);
+
+        // ==== tombol aksi: Salin No WA (hijau polos) + Chat Admin (outline) ====
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.topMargin = dp(12);
-        card.addView(row, rowLp);
+        root.addView(row, rowLp);
 
         Button bCopy = new Button(this);
-        bCopy.setText("\uD83D\uDCCB SALIN NO WA");
+        bCopy.setText("\uD83D\uDCCB Salin No WA");
         bCopy.setTextColor(0xFFFFFFFF);
         bCopy.setTextSize(13f);
         bCopy.setTypeface(Typeface.DEFAULT_BOLD);
+        bCopy.setAllCaps(false);
         int greenRid = rid("bg_btn_wa_green");
         if (greenRid != 0) {
             bCopy.setBackgroundResource(greenRid);
         } else {
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{0xFF19D75E, 0xFF0F9E46});
-            g.setCornerRadius(dp(21));
-            g.setStroke(dp(1), 0xFF5CFF9D);
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(12));
+            g.setColor(C_GREEN);
             bCopy.setBackground(g);
         }
         // jangan ditint tema — sama seperti app:backgroundTint="@null" di layout lama
@@ -204,18 +318,19 @@ public class PromoWaActivity extends Activity {
         row.addView(bCopy, clp);
 
         Button bChat = new Button(this);
-        bChat.setText("\uD83D\uDCAC CHAT ADMIN");
-        bChat.setTextColor(0xFF8DEEFF);
+        bChat.setText("\uD83D\uDCAC Chat Admin");
+        bChat.setTextColor(C_TEXT);
         bChat.setTextSize(13f);
         bChat.setTypeface(Typeface.DEFAULT_BOLD);
+        bChat.setAllCaps(false);
         int outRid = rid("bg_btn_wa_outline");
         if (outRid != 0) {
             bChat.setBackgroundResource(outRid);
         } else {
             GradientDrawable o = new GradientDrawable();
-            o.setCornerRadius(dp(21));
-            o.setColor(0xFF0C1730);
-            o.setStroke(dp(2), 0xFF3E7BFF);
+            o.setCornerRadius(dp(12));
+            o.setColor(0x00000000);
+            o.setStroke(dp(1), C_LINE);
             bChat.setBackground(o);
         }
         bChat.setBackgroundTintList(null);

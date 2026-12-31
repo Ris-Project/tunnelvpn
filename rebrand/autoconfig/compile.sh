@@ -27,6 +27,11 @@
 #      branch release-info, banner/dialog update, unduh APK di aplikasi,
 #      lalu dialog pemasangan. Kelas bernama AppUpdater — BUKAN
 #      "UpdateChecker" (nama fitur lama yang dulu dihapus).
+# v5 (2026-12-31): - NewYearGreeting DIHAPUS TOTAL (permintaan pemilik:
+#      'untuk tahun baru hapus juga dan menuju tahun baru juga hapus') —
+#      greeting, petasan, banner tahun baru, saklar bot. Modul
+#      rebrand/newyear/ sudah tidak ada. Tema halaman juga ganti POLOS
+#      (flat, satu aksen hijau, tanpa gambar latar/banner).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -42,8 +47,7 @@ javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
       "$HERE/../promowa/src/com/aptunnel/promo/PromoWaActivity.java" \
       "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
-      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java" \
-      "$HERE/../newyear/src/com/aptunnel/newyear/NewYearGreeting.java"
+      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -63,8 +67,8 @@ grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL Worker admin (source salah?)" >&2
   exit 1
 }
-grep -aq "autoconfig_bg" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat tema autoconfig_bg (source lama?)" >&2
+grep -aq "autoconfig_bg" "$OUT" && {
+  echo "ERROR: dex masih memuat autoconfig_bg — tema polos tanpa gambar latar (source lama?)" >&2
   exit 1
 }
 grep -aq "autoconfig_shield" "$OUT" || {
@@ -136,11 +140,17 @@ for MARK in "Kestabilan" "STATUS SERVER" "Belum diuji" "OFFLINE" \
     exit 1
   }
 done
-# NewYearGreeting: greeting tahun baru + petasan bersuara (saklar lewat bot)
-grep -aq "NewYearGreeting" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat NewYearGreeting (greeting tahun baru)" >&2
-  exit 1
-}
+# FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik 2026-12-31: 'untuk tahun
+# baru hapus juga dan menuju tahun baru juga hapus') — greeting "Selamat
+# Menuju Tahun Baru", kembang api/petasan bersuara, banner tahun baru, dan
+# saklar botnya. Dex TIDAK BOLEH lagi memuat sisa-sisanya.
+for MARK in "NewYearGreeting" "workers.dev/greeting" "banner_tahunbaru" \
+            "lagu.ogg" "petasan.ogg"; do
+  grep -aq "$MARK" "$OUT" && {
+    echo "ERROR: dex masih memuat sisa fitur tahun baru ('$MARK') — harus sudah dihapus total" >&2
+    exit 1
+  }
+done
 # Fitur pengumuman admin (/announce) DIHAPUS TOTAL atas permintaan
 # pemilik 2026-12-29 — dex TIDAK BOLEH lagi memuat sisa-sisanya.
 grep -aq "aptunnel_announce" "$OUT" && {
@@ -153,22 +163,6 @@ grep -aq "aptunnel_pengumuman2" "$OUT" && {
 }
 grep -aq "Announcer" "$OUT" && {
   echo "ERROR: dex masih memuat kelas Announcer — fitur /announce harus sudah dihapus" >&2
-  exit 1
-}
-grep -aq "workers.dev/greeting" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat URL saklar /greeting (bot)" >&2
-  exit 1
-}
-grep -aq "banner_tahunbaru" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat banner tahun baru (saklar /banner, source lama?)" >&2
-  exit 1
-}
-grep -aq "lagu.ogg" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat nama aset lagu.ogg" >&2
-  exit 1
-}
-grep -aq "petasan.ogg" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat nama aset suara petasan.ogg" >&2
   exit 1
 }
 if grep -aq "UpdateChecker" "$OUT"; then

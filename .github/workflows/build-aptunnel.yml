@@ -188,12 +188,12 @@ jobs:
             echo "::error::assets/configs_aptunnel.json tidak ada di APK"
             exit 1
           fi
+          # sanity: tema POLOS — latar gambar autoconfig_bg TIDAK BOLEH ada lagi
           if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/autoconfig_bg.png"; then
-            echo "Tema neon Config Otomatis (autoconfig_bg): OK"
-          else
-            echo "::error::res/drawable-nodpi/autoconfig_bg.png tidak ada di APK"
+            echo "::error::autoconfig_bg.png masih ada di APK — tema polos tanpa gambar latar"
             exit 1
           fi
+          echo "Tema polos Config Otomatis (tanpa autoconfig_bg): OK"
           for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
                      autoconfig_person autoconfig_bolt autoconfig_logo \
                      autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane; do
@@ -253,11 +253,11 @@ jobs:
             echo "::error::Kartu promosi masih ada di fragment_home (harus pindah ke halaman Promo WA)"
             exit 1
           fi
-          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/banner_promo_wa.png" \
-            && unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/bg_promo_card.xml"; then
-            echo "Aset halaman Promo WA (banner + kartu): OK"
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/bg_promo_card.xml" \
+            && ! unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/banner_promo_wa.png"; then
+            echo "Aset halaman Promo WA (kartu polos, tanpa banner gambar): OK"
           else
-            echo "::error::Aset halaman Promo WA hilang (banner_promo_wa.png / bg_promo_card.xml)"
+            echo "::error::Aset halaman Promo WA salah (bg_promo_card.xml wajib, banner_promo_wa.png harus SUDAH DIHAPUS)"
             exit 1
           fi
           if unzip -p rebrand/APTunnel.apk classes.dex classes2.dex classes3.dex | grep -aq "UpdateChecker"; then
@@ -300,11 +300,11 @@ jobs:
             echo "::error::classes3.dex tidak memuat URL version.json"
             exit 1
           fi
-          # sanity: GREETING TAHUN BARU + PETASAN (saklar lewat Bot)
+          # sanity: FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik
+          # 2026-12-31 'untuk tahun baru hapus juga dan menuju tahun baru juga
+          # hapus') — APK TIDAK BOLEH lagi memuat greeting/petasan/banner:
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "NewYearGreeting"; then
-            echo "NewYearGreeting (greeting + petasan) di classes3.dex: OK"
-          else
-            echo "::error::classes3.dex tidak memuat NewYearGreeting"
+            echo "::error::classes3.dex masih memuat NewYearGreeting — fitur tahun baru harus sudah dihapus total"
             exit 1
           fi
           # sanity: FITUR PENGUMUMAN (/announce) DIHAPUS TOTAL (permintaan
@@ -338,17 +338,18 @@ jobs:
           fi
           echo "Fitur indikator persentase bersih total: OK"
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "workers.dev/greeting"; then
-            echo "URL saklar /greeting (bot) di classes3.dex: OK"
-          else
-            echo "::error::classes3.dex tidak memuat URL /greeting"
+            echo "::error::classes3.dex masih memuat URL saklar /greeting — fitur tahun baru harus sudah dihapus total"
             exit 1
           fi
           if unzip -l rebrand/APTunnel.apk | grep -q "assets/petasan.ogg"; then
-            echo "Suara petasan (assets/petasan.ogg): OK"
-          else
-            echo "::error::assets/petasan.ogg tidak ada di APK"
+            echo "::error::assets/petasan.ogg masih ada di APK — fitur tahun baru harus sudah dihapus total"
             exit 1
           fi
+          if unzip -l rebrand/APTunnel.apk | grep -q "assets/lagu.ogg"; then
+            echo "::error::assets/lagu.ogg masih ada di APK — fitur tahun baru harus sudah dihapus total"
+            exit 1
+          fi
+          echo "Fitur tahun baru (greeting + petasan + banner): DIHAPUS TOTAL"
           # sanity: banner 'Config ini berisi Password' + Join Channel WA (foto pemilik)
           if unzip -p rebrand/APTunnel.apk classes3.dex | grep -aq "Config ini berisi Password"; then
             echo "Banner 'Config ini berisi Password' di classes3.dex: OK"
@@ -389,14 +390,18 @@ jobs:
               exit 1
             fi
           done
-          echo "Latar tema navy (bg_app + bg_config): OK"
-          # sanity: banner neon beranda (crop dari foto pemilik) terpasang
-          if [ "$(png_dims "res/drawable-nodpi/banner_aptunnel.png")" = "1225x477" ]; then
-            echo "Banner neon beranda: OK (1225x477)"
-          else
-            echo "::error::Banner beranda salah (harap 1225x477, dapat: $(png_dims res/drawable-nodpi/banner_aptunnel.png))"
+          echo "Latar tema polos (bg_app + bg_config): OK"
+          # sanity: banner gambar beranda TIDAK BOLEH ada lagi (permintaan
+          # pemilik 2026-12-31 'untuk banner hapus' — diganti kartu hero polos)
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/banner_aptunnel.png"; then
+            echo "::error::banner_aptunnel.png masih ada di APK — banner beranda harus sudah dihapus"
             exit 1
           fi
+          if unzip -p rebrand/APTunnel.apk res/layout/fragment_home.xml | grep -aq "banner_aptunnel"; then
+            echo "::error::fragment_home masih memakai banner_aptunnel — banner beranda harus sudah dihapus"
+            exit 1
+          fi
+          echo "Banner beranda: DIHAPUS (kartu hero polos terpasang)"
           ls -la rebrand/APTunnel.apk
 
       - name: Upload APK (artifact Actions)

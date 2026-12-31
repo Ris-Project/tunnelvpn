@@ -25,7 +25,6 @@
  */
 
 const KV_KEY = "configs";
-const GREET_KEY = "greeting";   // saklar greeting tahun baru (petasan)
 const DEFAULT_ADMIN_ID = "7545471466";
 
 // ---------- util ----------
@@ -136,35 +135,9 @@ async function putList(env, list) {
   await env.CONFIG_KV.put(KV_KEY, JSON.stringify(list));
 }
 
-// ---------- saklar greeting tahun baru (petasan) ----------
-
-async function getGreeting(env) {
-  try {
-    const raw = await env.CONFIG_KV.get(GREET_KEY);
-    if (raw) {
-      const o = JSON.parse(raw);
-      if (o && typeof o.petasan === "boolean") {
-        if (typeof o.banner !== "boolean") o.banner = true;
-        return o;
-      }
-    }
-  } catch (e) { /* KV rusak -> pakai default */ }
-  // default: petasan & banner ON
-  return { petasan: true, banner: true, updated: null };
-}
-
-// field yang tidak diubah (null) dipertahankan dari nilai lama
-async function putGreeting(env, petasan, banner) {
-  const t = nowJakarta();
-  const old = await getGreeting(env);
-  const o = {
-    petasan: petasan === null ? old.petasan : !!petasan,
-    banner: banner === null ? old.banner : !!banner,
-    updated: `${t.date} ${t.time}`,
-  };
-  await env.CONFIG_KV.put(GREET_KEY, JSON.stringify(o));
-  return o;
-}
+// FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik 2026-12-31):
+// saklar greeting/petasan/banner tahun baru + endpoint /greeting + perintah
+// bot /petasan_* & /banner_* semuanya dibuang.
 
 
 // ---------- pengolahan config ----------
@@ -356,10 +329,6 @@ const HELP = [
   "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
   "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini (link ditampilkan <b>PENUH</b> &amp; bisa disalin — tap link di dalam kotak; kalau daftar panjang, pindah halaman dengan tombol ⬅️ ➡️).",
   "&#8226; <code>/hapus</code> -&gt; kosongkan daftar.",
-  "&#8226; <code>/petasan_on</code> / <code>/petasan_off</code> -&gt; NYALAKAN/MATIKAN greeting Tahun Baru + petasan di Beranda APK.",
-  "&#8226; <code>/petasan</code> -&gt; lihat status petasan.",
-  "&#8226; <code>/banner_on</code> / <code>/banner_off</code> -&gt; NYALAKAN/MATIKAN banner Tahun Baru di Beranda (OFF = banner kembali semula).",
-  "&#8226; <code>/banner</code> -&gt; lihat status banner Tahun Baru.",
   "&#8226; <code>/status</code> -&gt; cek webhook &amp; jumlah config.",
   "&#8226; <code>/setup</code> -&gt; pasang webhook otomatis (sekali saja setelah deploy).",
 ].join("\n");
@@ -387,48 +356,6 @@ async function handleAdminCommand(env, request, chatId, msg) {
       await reply(env, chatId, r.ok
         ? `Webhook terpasang otomatis:\n<code>${esc(r.result.url ?? origin + "/telegram")}</code>`
         : `Gagal setWebhook: ${esc(r.description || "?")}`);
-      return;
-    }
-
-    case "/petasan_on": {
-      const o = await putGreeting(env, true, null);
-      await reply(env, chatId,
-        `\uD83C\uDF86 Petasan &amp; greeting <b>Tahun Baru</b>: <b>NYALA</b>.\nGreeting tampil di Beranda setiap aplikasi dibuka.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
-      return;
-    }
-
-    case "/petasan_off": {
-      const o = await putGreeting(env, false, null);
-      await reply(env, chatId,
-        `\uD83D\uDD07 Petasan &amp; greeting <b>Tahun Baru</b>: <b>MATI</b>.\nGreeting tidak akan tampil lagi di Beranda.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
-      return;
-    }
-
-    case "/petasan": {
-      const o = await getGreeting(env);
-      await reply(env, chatId,
-        `Status petasan/greeting Tahun Baru: <b>${o.petasan ? "NYALA \uD83C\uDF86" : "MATI \uD83D\uDD07"}</b>${o.updated ? `\nTerakhir diubah: ${esc(o.updated)}` : ""}\n\nGanti dengan /petasan_on atau /petasan_off`);
-      return;
-    }
-
-    case "/banner_on": {
-      const o = await putGreeting(env, null, true);
-      await reply(env, chatId,
-        `\uD83C\uDF86 Banner <b>Tahun Baru</b> di Beranda: <b>NYALA</b>.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
-      return;
-    }
-
-    case "/banner_off": {
-      const o = await putGreeting(env, null, false);
-      await reply(env, chatId,
-        `\uD83D\uDD07 Banner <b>Tahun Baru</b> di Beranda: <b>MATI</b>.\nBanner Beranda kembali ke semula.\n(berlaku untuk build APK yang sudah mendukung fitur ini; diubah: ${esc(o.updated)})`);
-      return;
-    }
-
-    case "/banner": {
-      const o = await getGreeting(env);
-      await reply(env, chatId,
-        `Status banner Tahun Baru: <b>${o.banner ? "NYALA \uD83C\uDF86" : "MATI \uD83D\uDD07"}</b>${o.updated ? `\nTerakhir diubah: ${esc(o.updated)}` : ""}\n\nGanti dengan /banner_on atau /banner_off`);
       return;
     }
 
@@ -624,16 +551,8 @@ export default {
       return jsonResp(list);
     }
 
-    // ---- endpoint APK: saklar greeting tahun baru (petasan) ----
-    // dibaca NewYearGreeting setiap aplikasi dibuka:
-    //   {"petasan": true|false, "updated": "YYYY-MM-DD HH:mm"|null}
-    if (path === "/greeting" && request.method === "GET") {
-      if (env.FETCH_KEY && url.searchParams.get("key") !== env.FETCH_KEY) {
-        return jsonResp({ error: "key tidak valid" }, 403);
-      }
-      const g = await getGreeting(env);
-      return jsonResp(g);
-    }
+    // endpoint /greeting (saklar tahun baru) DIHAPUS TOTAL 2026-12-31 —
+    // fitur greeting/petasan/banner tahun baru sudah dihapus dari APK.
 
     // ---- setWebhook otomatis ----
     if (path === "/setup" && request.method === "GET") {

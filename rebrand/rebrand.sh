@@ -194,28 +194,36 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   cp "$ROOT/rebrand/icons/ic_stat_aptunnel-$d.png" "$WORK/src/res/drawable-$d/ic_stat_aptunnel.png"
 done
 
-echo "==> pasang banner beranda APTunnel (logo + tagline, seperti desain pemilik)"
-cp "$ROOT/rebrand/icons/banner_aptunnel.png" "$WORK/src/res/drawable-nodpi/banner_aptunnel.png"
-# Banner TAHUN BARU (permintaan pemilik 2026-12-28): digambar kode saat
-# saklar /banner_on lewat Bot; OFF -> banner Beranda kembali semula.
-test -f "$ROOT/rebrand/assets/banner_tahunbaru.png" \
-  || { echo "ERROR: rebrand/assets/banner_tahunbaru.png tidak ada (jalankan scripts/gen_banner_tahunbaru.py)" >&2; exit 1; }
-cp "$ROOT/rebrand/assets/banner_tahunbaru.png" "$WORK/src/res/drawable-nodpi/banner_tahunbaru.png"
+echo "==> kartu hero POLOS Beranda (logo + nama + tagline — banner gambar DIHAPUS, permintaan pemilik 2026-12-31 'untuk banner hapus' + tampilan polos)"
+# Banner beranda (banner_aptunnel.png) TIDAK DIPASANG LAGI — diganti kartu
+# hero flat polos: logo bulat A + nama APTunnel + tagline, tanpa glow.
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import sys
 p = sys.argv[1]
 c = open(p).read()
-if "banner_aptunnel" in c:
-    print("   fragment_home: banner sudah terpasang, skip")
+if 'android:text="Fast' in c:
+    print("   fragment_home: kartu hero polos sudah terpasang, skip")
 else:
-    banner = ('        <ImageView android:layout_width="fill_parent" android:layout_height="140.0dip"'
-              ' android:layout_marginBottom="12.0dip" android:background="@drawable/banner_aptunnel"'
-              ' android:contentDescription="@string/app_name" />\n')
+    hero = ('        <LinearLayout android:orientation="horizontal" android:background="@drawable/bg_panel"'
+            ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
+            ' android:layout_marginBottom="12.0dip" android:gravity="center_vertical">\n'
+            '            <ImageView android:layout_width="46.0dip" android:layout_height="46.0dip"'
+            ' android:src="@drawable/logo_aptunnel" android:contentDescription="@string/app_name" />\n'
+            '            <LinearLayout android:orientation="vertical" android:layout_width="wrap_content"'
+            ' android:layout_height="wrap_content" android:layout_marginStart="12.0dip">\n'
+            '                <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/ink"'
+            ' android:layout_width="wrap_content" android:layout_height="wrap_content"'
+            ' android:text="@string/app_name" />\n'
+            '                <TextView android:textSize="11.0sp" android:textColor="@color/muted"'
+            ' android:layout_width="wrap_content" android:layout_height="wrap_content"'
+            ' android:text="Fast \u00b7 Secure \u00b7 Reliable" />\n'
+            '            </LinearLayout>\n'
+            '        </LinearLayout>\n')
     anchor = '        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_panel"'
     assert anchor in c, "anchor panel profil tidak ditemukan di fragment_home.xml"
-    c = c.replace(anchor, banner + anchor, 1)
+    c = c.replace(anchor, hero + anchor, 1)
     open(p, "w").write(c)
-    print("   fragment_home: ImageView banner disisipkan di atas panel profil")
+    print("   fragment_home: kartu hero polos (logo + nama + tagline) di atas panel profil")
 PY
 
 echo "==> tombol 'Gabung Grup WA SniffConfig' di bawah 'Gabung Channel' (permintaan pemilik)"
@@ -395,7 +403,8 @@ else:
         anchor + '\n    <public type="id" name="marqueeWarningText" id="0x7f090334" />', 1))
 print("   ids.xml + public.xml: marqueeWarningText = 0x7f090334")
 PY
-# 2) TextView berjalan di fragment_home.xml, tepat di bawah banner / di atas panel profil
+# 2) TextView berjalan di fragment_home.xml — di bawah kartu hero polos,
+#    di atas panel profil (anchor panel: banner sudah DIHAPUS 2026-12-31)
 python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
 import re, sys
 p = sys.argv[1]
@@ -403,8 +412,6 @@ c = open(p).read()
 if "marqueeWarningText" in c:
     print("   fragment_home: teks berjalan sudah ada, skip")
 else:
-    m = re.search(r'<ImageView [^>]*banner_aptunnel[^>]*/>', c)
-    assert m, "banner tidak ditemukan di fragment_home.xml"
     tv = ('\n        <TextView android:textSize="13.0sp" android:textStyle="bold"'
           ' android:id="@id/marqueeWarningText"'
           ' android:layout_width="fill_parent" android:layout_height="wrap_content"'
@@ -414,9 +421,11 @@ else:
           ' android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true"'
           ' android:gravity="center"'
           ' android:text="\U0001F4E2 Gunakan dengan bijak, resiko ditanggung sendiri! \u203A" />')
-    c = c.replace(m.group(0), m.group(0) + tv, 1)
+    anchor = '        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_panel"'
+    assert anchor in c, "anchor panel profil tidak ditemukan di fragment_home.xml"
+    c = c.replace(anchor, tv + anchor, 1)
     open(p, "w").write(c)
-    print("   fragment_home: TextView berjalan ditambahkan di bawah banner")
+    print("   fragment_home: TextView berjalan ditambahkan di atas panel profil")
 PY
 # 3) f4/j.smali: isi teks pelangi (Html.fromHtml) + setSelected(true) agar marquee benar jalan
 python3 - "$WORK/src/smali/f4/j.smali" <<'PY'
@@ -437,7 +446,7 @@ else:
     m = re.search(pat, c)
     assert m, "blok tombol grup WA tidak ditemukan di f4/j.smali"
     html = ("\U0001F4E2  Gunakan dengan bijak, "
-            "<font color='#33ccff'>resiko ditanggung sendiri!</font>  \u203A")
+            "<font color='#22c55e'>resiko ditanggung sendiri!</font>  \u203A")
     add = ('\n\n'
            '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
            '    move-result-object v0\n\n'
@@ -547,39 +556,37 @@ assert patched >= 1, "f4/j.smali tidak ditemukan"
 print("   f4/j: catatan kosong/null di Beranda -> fallback 'Config by APTunnel'")
 PY
 
-echo "==> tema navy-biru APTunnel (tampilan & tema kaya di foto pemilik)"
-# Reskin penuh v2: navy gelap + panel neon biru ala sci-fi (frame glow), tombol
-# connect gradient cyan->biru, pill status hijau neon, bottom nav pill
-# mengambang, judul header pill, latar gambar neon (bg_app/bg_config) di
-# seluruh halaman — senada layar Config Otomatis (foto pemilik).
+echo "==> tema POLOS APTunnel (flat minimalis — permintaan pemilik 2026-12-31 'ganti tampilan polos')"
+# Reskin v3 POLOS: latar gelap netral + kartu flat + SATU aksen hijau kalem
+# (#22c55e), TANPA glow/frame neon/gradien — senada mockup tampilan polos
+# yang disetujui pemilik (aptunnel-polos). Struktur & nama aset sama persis
+# dengan tema sebelumnya, jadi semua patch & sanity check tetap valid.
 #  1) palet warna — values (mode terang) & values-night (mode gelap) dibuat
-#     SAMA, aplikasi selalu tampil neon gelap apa pun mode sistem
+#     SAMA, aplikasi selalu tampil polos gelap apa pun mode sistem
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
 PAL = {
-    "surface": "#ff070b08",
-    "panel": "#ff0c1a10",
-    "panel_soft": "#ff122b18",
-    "teal": "#ff2fe262",
-    "teal_dark": "#ff9dffab",
-    "teal_soft": "#ff14301c",
-    "ink": "#ffeefcff",
-    "muted": "#ff8fb49e",
-    "line": "#ff2e7a4e",
+    "surface": "#ff0f1512",
+    "panel": "#ff182019",
+    "panel_soft": "#ff1f2a23",
+    "teal": "#ff22c55e",
+    "teal_dark": "#ff4ade80",
+    "teal_soft": "#ff1a2b20",
+    "ink": "#ffe7ede9",
+    "muted": "#ff8fa098",
+    "line": "#ff2a342d",
     # status_background/line = latar pill status "APTunnel Tersambung"
-    # (bg_status). PILIHAN BARU 2026-12-29 (permintaan pemilik: 'jangan
-    # warna hijau solid, poin tidak jelas'): panel gelap + garis neon —
-    # senada kartu Config Otomatis, teks putih jadi jelas terbaca
-    "status_background": "#f20d1710",
-    "status_line": "#ff35e05c",
+    # (bg_status): panel gelap flat + garis aksen tipis
+    "status_background": "#f2182019",
+    "status_line": "#ff2a342d",
     "red": "#ffff6b61",
     "red_soft": "#ff3a1d1b",
-    "green": "#ff37e37e",
-    "blue": "#ff3e7bff",
-    "amber": "#fff0b449",
-    "warning_background": "#ff3b2f14",
-    "warning_line": "#ff8a6d1f",
+    "green": "#ff22c55e",
+    "blue": "#ff5b8def",
+    "amber": "#ffe7c26a",
+    "warning_background": "#ff2a2314",
+    "warning_line": "#ff6b561f",
 }
 # CATATAN: form_input_stroke / form_toggle_* ada sebagai file selector di
 # res/color/ (bukan values) dan merujuk palet (teal/line/ink/panel) — ikut
@@ -607,143 +614,87 @@ PY
 #  2) ikon status bar/system bar putih (latap hitam) di kedua mode
 sed -i 's|<bool name="light_system_bars">true</bool>|<bool name="light_system_bars">false</bool>|' "$WORK/src/res/values/bools.xml"
 
-#  3) drawable panel, input, status pill, popup menu -> versi neon
+#  3) drawable panel, input, status pill, popup menu -> versi POLOS (flat,
+#     tanpa layer glow & gradien — kartu solid + garis tepi tipis)
 cat > "$WORK/src/res/drawable/bg_panel.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="20.0dip" />
-            <solid android:color="#142fe262" />
-            <stroke android:width="5.0dip" android:color="#265de87f" />
-        </shape>
-    </item>
-    <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="16.0dip" />
-            <gradient android:angle="270.0" android:endColor="#ff071309" android:startColor="#ff0e2a1c" />
-            <stroke android:width="1.5dip" android:color="#ff4ce87f" />
-            <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="16.0dip" />
+    <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_input.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1a10" />
-    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
-    <corners android:radius="10.0dip" />
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="12.0dip" />
     <padding android:bottom="8.0dip" android:left="12.0dip" android:right="12.0dip" android:top="8.0dip" />
 </shape>
 XML
 cat > "$WORK/src/res/drawable/bg_status.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="20.0dip" />
-            <solid android:color="#3337ff8c" />
-            <stroke android:width="4.0dip" android:color="#2647ff9d" />
-        </shape>
-    </item>
-    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="18.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff0f9e46" android:startColor="#ff19d75e" />
-            <stroke android:width="1.0dip" android:color="#ff5cff9d" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#f2182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="20.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_action_menu.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1a10" />
-    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
     <corners android:radius="18.0dip" />
 </shape>
 XML
 cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="27.0dip" />
-            <solid android:color="#262fe262" />
-            <stroke android:width="5.0dip" android:color="#335de87f" />
-        </shape>
-    </item>
-    <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="25.0dip" />
-            <solid android:color="#f20d1710" />
-            <stroke android:width="2.0dip" android:color="#ff35e05c" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff22c55e" />
+    <corners android:radius="27.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="32.0dip" />
-            <solid android:color="#262fe262" />
-            <stroke android:width="5.0dip" android:color="#2e5de87f" />
-        </shape>
-    </item>
-    <item android:bottom="2.5dip" android:left="2.5dip" android:right="2.5dip" android:top="2.5dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="29.5dip" />
-            <gradient android:angle="270.0" android:startColor="#ff0e2015" android:endColor="#ff0a130d" />
-            <stroke android:width="1.5dip" android:color="#ff35e05c" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="32.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_title_pill.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1a10" />
-    <stroke android:width="1.0dip" android:color="#ff2e7a4e" />
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
     <corners android:radius="16.0dip" />
     <padding android:bottom="8.0dip" android:left="16.0dip" android:right="16.0dip" android:top="8.0dip" />
 </shape>
 XML
 cat > "$WORK/src/res/drawable/bg_btn_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="16.0dip" />
-            <solid android:color="#1a2fe262" />
-            <stroke android:width="4.0dip" android:color="#265de87f" />
-        </shape>
-    </item>
-    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="14.0dip" />
-            <solid android:color="#4d1e8f38" />
-            <stroke android:width="1.5dip" android:color="#ff2fe262" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff22c55e" />
+    <corners android:radius="16.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_search_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1a10" />
-    <stroke android:width="1.5dip" android:color="#ff2fe262" />
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
     <corners android:radius="24.0dip" />
     <padding android:bottom="10.0dip" android:left="14.0dip" android:right="12.0dip" android:top="10.0dip" />
 </shape>
@@ -753,7 +704,7 @@ cat > "$WORK/src/res/drawable/ic_neon_search.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18.0dip" android:height="18.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff9dffab"
+    <path android:fillColor="#ff8fa098"
         android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" />
 </vector>
 XML
@@ -762,7 +713,7 @@ cat > "$WORK/src/res/drawable/ic_neon_person.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff2fe262"
+    <path android:fillColor="#ff22c55e"
         android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
 </vector>
 XML
@@ -771,7 +722,7 @@ cat > "$WORK/src/res/drawable/ic_neon_bars.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff2fe262"
+    <path android:fillColor="#ff22c55e"
         android:pathData="M4,13h4v7h-4z M10,7h4v13h-4z M16,1h4v19h-4z" />
 </vector>
 XML
@@ -780,20 +731,20 @@ cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="#ff2fe262" android:state_checked="true" />
-    <item android:color="#ff8fae9c" />
+    <item android:color="#ff22c55e" android:state_checked="true" />
+    <item android:color="#ff8fa098" />
 </selector>
 XML
 # ikon nav (redesign 2026-12-30): terpilih GELAP supaya kontras di atas pill
-# indikator neon; tidak terpilih hijau pudar seperti semula. Label tetap
-# memakai nav_item_tint (terpilih neon) — dua selector terpisah karena
-# ikon berada DI DALAM pill indikator, label DI LUAR pill (di bar gelap).
+# indikator; tidak terpilih abu netral. Label tetap memakai nav_item_tint
+# (terpilih hijau polos) — dua selector terpisah karena ikon berada DI DALAM
+# pill indikator, label DI LUAR pill (di bar gelap).
 cat > "$WORK/src/res/color/nav_icon_tint.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="#ff0c1a10" android:state_checked="true" />
-    <item android:color="#ff8fae9c" />
+    <item android:color="#ff0f1512" android:state_checked="true" />
+    <item android:color="#ff8fa098" />
 </selector>
 XML
 cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
@@ -801,52 +752,32 @@ cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="20.0dip" android:height="20.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff2fe262"
+    <path android:fillColor="#ff22c55e"
         android:pathData="M11,21h-1l1,-7L7.5,14c-0.58,0 -0.57,-0.32 -0.38,-0.66 0.19,-0.34 0.05,-0.08 0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12,17.5 11,21 11,21z" />
 </vector>
 XML
-#  3b) latar gambar tema navy (bg_app utk seluruh aplikasi, bg_config khusus
-#      halaman Config dgn beam neon + watermark logo + peta dunia) — hasil
-#      scripts/gen_bg2.py
+#  3b) latar gambar tema POLOS (bg_app utk seluruh aplikasi, bg_config utk
+#      halaman Config) — warna solid flat polos, hasil scripts/gen_bg_polos.py
 for png in bg_app bg_config; do
   test -f "$ROOT/rebrand/icons/$png.png" \
-    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_bg2.py)" >&2; exit 1; }
+    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_bg_polos.py)" >&2; exit 1; }
   cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
 done
-echo "   drawable-nodpi/bg_app.png + bg_config.png terpasang"
-#  4) item popup/dropdown yang masih hard-code putih -> navy gelap
+echo "   drawable-nodpi/bg_app.png + bg_config.png terpasang (flat polos)"
+#  4) item popup/dropdown yang masih hard-code putih -> panel gelap polos
 for f in bg_action_menu_item.xml bg_dropdown_option.xml; do
   p="$WORK/src/res/drawable/$f"
   assert_cnt=$(grep -c '#ffffffff' "$p" || true)
   if [ "$assert_cnt" -ge 1 ]; then
-    sed -i 's|#ffffffff|#ff0a140e|g' "$p"
-    echo "   $f: solid putih -> navy gelap ($assert_cnt tempat)"
+    sed -i 's|#ffffffff|#ff182019|g' "$p"
+    echo "   $f: solid putih -> panel polos ($assert_cnt tempat)"
   fi
 done
 
-#  5) styles tombol: stroke outlined -> neon cyan (Secondary & Chip)
-python3 - "$WORK/src/res/values/styles.xml" <<'PY'
-import re, sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-def patch_style(c, style, old, new):
-    m = re.search(r'<style name="%s".*?</style>' % re.escape(style), c, re.S)
-    assert m, f"style {style} tidak ditemukan"
-    b = m.group(0)
-    assert old in b, f"{style}: {old!r} tidak ada di blok style"
-    return c[:m.start()] + b.replace(old, new, 1) + c[m.end():]
-c = patch_style(c, "Widget.OneFTunnel.Button.Secondary",
-                'strokeColor">@color/line', 'strokeColor">@color/teal')
-c = patch_style(c, "Widget.OneFTunnel.Button.Chip",
-                'strokeColor">@color/line', 'strokeColor">@color/teal')
-open(p, "w", encoding="utf-8").write(c)
-print("   styles: stroke Secondary & Chip -> cyan neon")
-PY
-
 #  6) layout activity_main: bottom nav pill mengambang (redesign 2026-12-30:
-#     margin 16dip, indikator pill neon Widget.APTunnel.NavIndicator di
-#     belakang ikon tab terpilih, ikon tint nav_icon_tint, ripple neon halus)
-#     + status putih + judul app jadi pill neon italic
+#     margin 16dip, indikator pill Widget.APTunnel.NavIndicator di
+#     belakang ikon tab terpilih, ikon tint nav_icon_tint, ripple halus)
+#     + status putih + judul app jadi pill polos
 python3 - "$WORK/src/res/layout/activity_main.xml" <<'PY'
 import sys
 p = sys.argv[1]
@@ -862,7 +793,7 @@ new_nav = ('<com.google.android.material.bottomnavigation.BottomNavigationView a
            'android:layout_marginEnd="16.0dip" '
            'app:itemActiveIndicatorStyle="@style/Widget.APTunnel.NavIndicator" '
            'app:itemBackground="@android:color/transparent" app:itemIconSize="24.0dip" '
-           'app:itemIconTint="@color/nav_icon_tint" app:itemRippleColor="#332fe262" '
+           'app:itemIconTint="@color/nav_icon_tint" app:itemRippleColor="#3322c55e" '
            'app:itemTextColor="@color/nav_item_tint" app:labelVisibilityMode="labeled" app:menu="@menu/bottom_nav" />')
 assert c.count(old_nav) == 1, "tag BottomNavigationView tidak persis 1x"
 c = c.replace(old_nav, new_nav)
@@ -874,7 +805,7 @@ old_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" andro
              'android:ellipsize="end" android:gravity="center_vertical" android:layout_width="0.0dip" '
              'android:layout_height="wrap_content" android:text="@string/app_name" android:maxLines="1" '
              'android:includeFontPadding="false" android:layout_weight="1.0" android:layout_marginStart="8.0dip" />')
-new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold|italic" android:textColor="#ffffffff" '
+new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="#ffffffff" '
              'android:ellipsize="end" android:gravity="center_vertical" android:background="@drawable/bg_title_pill" '
              'android:drawableStart="@drawable/ic_title_bolt" android:drawablePadding="8.0dip" '
              'android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="@string/app_name" '
@@ -883,7 +814,7 @@ new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold|italic
 assert c.count(old_title) == 1, "tag judul app tidak persis 1x"
 c = c.replace(old_title, new_title)
 open(p, "w", encoding="utf-8").write(c)
-print("   activity_main: bottom nav pill, status putih, judul pill italic")
+print("   activity_main: bottom nav pill, status putih, judul pill polos")
 PY
 #  7) drawer: pill versi -> teks putih
 sed -i 's|android:textColor="@color/teal_dark" android:id="@id/drawerVersionText"|android:textColor="#ffffffff" android:id="@id/drawerVersionText"|' "$WORK/src/res/layout/drawer_header.xml"
@@ -1011,7 +942,7 @@ else:
            '        <item name="android:width">56.0dip</item>\n'
            '        <item name="android:height">32.0dip</item>\n'
            '        <item name="marginHorizontal">8.0dip</item>\n'
-           '        <item name="android:color">#ff2fe262</item>\n'
+           '        <item name="android:color">#ff22c55e</item>\n'
            '        <item name="shapeAppearance">@style/ShapeAppearance.APTunnel.NavPill</item>\n'
            '    </style>\n'
            '    <style name="ShapeAppearance.APTunnel.NavPill" parent="">\n'
@@ -1059,25 +990,10 @@ open(p, "w", encoding="utf-8").writelines(lines)
 print("   k4/e: tint hijau runtime tombol prompt dibuang (bg_btn_neon permanen)")
 PY
 
-#  9c) smali c4/i1 (KARTU DETAIL CONFIG di layar Config, judul mis.
-#      'SSH / Server terkunci / 7 kolom terkunci'): tombol 'Gunakan Config' di
-#      sini DIBUAT PROGRAMATIK oleh method L([Lp4/f;Integer) -> bukan dari
-#      style Primary dan bukan dialog k4/e, jadi patch 8d/9b tidak kena.
-#      Tombol utama (index == highlight) diberi tint @color/teal (#ff2fe262
-#      hijau menyala solid). v15 dipakai utk tint DAN strokeColor -> diganti
-#      @color/red (0x7f060304, #ff6b61): isi + garis tepi MERAH, teks putih
-#      (permintaan pemilik 2026-12-29: 'merah aja jgn hitam').
-python3 - "$WORK/src/smali/c4/i1.smali" <<'PY'
-import sys
-p = sys.argv[1]
-needle = "const v15, 0x7f060315"
-lines = open(p, encoding="utf-8").readlines()
-hits = [i for i, ln in enumerate(lines) if needle in ln]
-assert len(hits) == 1, f"const teal (v15) di c4/i1: {len(hits)}x (harus 1x)"
-lines[hits[0]] = lines[hits[0]].replace("0x7f060315", "0x7f060304")
-open(p, "w", encoding="utf-8").writelines(lines)
-print("   c4/i1: tombol utama kartu config teal -> MERAH (isi + garis)")
-PY
+#  9c) smali c4/i1 (KARTU DETAIL CONFIG di layar Config): tombol utama
+#      'Gunakan Config' dibuat programatik dgn tint @color/teal. Patch lama
+#      (teal -> MERAH) DIHAPUS 2026-12-31 — tema polos memakai hijau kalem
+#      #22c55e (@color/teal) untuk tombol utama, seragam dengan tombol lain.
 
 #  10) sanity: semua aset tema baru harus ada
 for f in bg_connect_neon.xml bg_bottom_nav.xml bg_title_pill.xml \
@@ -1119,10 +1035,9 @@ cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_aptunnel.json"
 echo "   assets/configs_aptunnel.json: $(wc -c < "$WORK/src/assets/configs_aptunnel.json") bytes (bawaan offline)"
 #   1b) latar tema layar Config Otomatis (perisai + gembok + peta dunia, senada
 #       tema neon gelap aplikasi) — dibaca AutoConfigActivity via getIdentifier
-test -f "$ROOT/rebrand/icons/autoconfig_bg.png" \
-  || { echo "ERROR: rebrand/icons/autoconfig_bg.png tidak ada (jalankan scripts/gen_autoconfig_assets.py)" >&2; exit 1; }
-cp "$ROOT/rebrand/icons/autoconfig_bg.png" "$WORK/src/res/drawable-nodpi/autoconfig_bg.png"
-echo "   res/drawable-nodpi/autoconfig_bg.png: $(wc -c < "$WORK/src/res/drawable-nodpi/autoconfig_bg.png") bytes (tema Config Otomatis)"
+# Latar gambar autoconfig_bg.png TIDAK DIPASANG LAGI — tema polos: halaman
+# Config Gratis memakai warna solid flat (AutoConfigActivity C_BG), tanpa
+# gambar latar (permintaan pemilik 2026-12-31 'ganti tampilan polos').
 #   1c) ikon-ikon tema Config Otomatis (hasil scripts/gen_autoconfig_assets.py):
 #       perisai header, garis diagonal, ikon segarkan, orang, petir, badge logo,
 #       bar-chart, kalender, perisai centang, pesawat footer — dibaca
@@ -1172,8 +1087,8 @@ if ! grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$AUTOCONFIG
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL Worker admin — compile ulang." >&2
   exit 1
 fi
-if ! grep -aq "autoconfig_bg" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat tema autoconfig_bg — compile ulang (source lama?)." >&2
+if grep -aq "autoconfig_bg" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat autoconfig_bg — tema polos tanpa gambar latar (compile ulang)." >&2
   exit 1
 fi
 if ! grep -aq "PromoWaActivity" "$AUTOCONFIG_DEX"; then
@@ -1330,12 +1245,10 @@ else:
     new = (old + "\n"
            "    move-object/from16 v0, p0\n\n"
            "    invoke-static {v0}, "
-           "Lcom/aptunnel/update/AppUpdater;->onAppStart(Landroid/app/Activity;)V\n\n"
-           "    invoke-static {v0}, "
-           "Lcom/aptunnel/newyear/NewYearGreeting;->onAppStart(Landroid/app/Activity;)V\n")
+           "Lcom/aptunnel/update/AppUpdater;->onAppStart(Landroid/app/Activity;)V\n")
     c = c.replace(old, new, 1)
     open(p, "w", encoding="utf-8").write(c)
-    print("   MainActivity: AppUpdater.onAppStart + NewYearGreeting.onAppStart dipasang di onCreate")
+    print("   MainActivity: AppUpdater.onAppStart dipasang di onCreate")
 PY
 # verifikasi fitur update aplikasi
 grep -q "REQUEST_INSTALL_PACKAGES" "$WORK/src/AndroidManifest.xml" \
@@ -1346,54 +1259,22 @@ grep -q "com.oneftunnel.app.apupdate" "$WORK/src/AndroidManifest.xml" \
   || { echo "ERROR: authority apupdate tidak ada di manifest" >&2; exit 1; }
 grep -q "AppUpdater;->onAppStart" "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" \
   || { echo "ERROR: hook AppUpdater.onAppStart tidak ada di MainActivity.smali" >&2; exit 1; }
-grep -q "NewYearGreeting;->onAppStart" "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" \
-  || { echo "ERROR: hook NewYearGreeting.onAppStart tidak ada di MainActivity.smali" >&2; exit 1; }
 echo "   fitur update aplikasi: terpasang (permission + provider APK + hook onCreate)"
 
-echo "==> greeting TAHUN BARU + petasan bersuara (permintaan pemilik 2026-12-28)"
-# Overlay "Selamat Menuju Tahun Baru <tahun>!" + animasi kembang api/petasan
-# + SUARA PETASAN (assets/petasan.ogg) tampil setiap aplikasi DIBUKA.
-# Saklar ON/OFF dikelola admin lewat Bot Telegram (/petasan_on, /petasan_off,
-# /petasan) -> endpoint Worker /greeting -> dibaca NewYearGreeting saat buka.
-test -f "$ROOT/rebrand/assets/petasan.ogg" \
-  || { echo "ERROR: rebrand/assets/petasan.ogg tidak ada (jalankan scripts/gen_fireworks_sound.py)" >&2; exit 1; }
-test -f "$ROOT/rebrand/assets/lagu.ogg" \
-  || { echo "ERROR: rebrand/assets/lagu.ogg tidak ada (jalankan scripts/gen_lagu_tahunbaru.py)" >&2; exit 1; }
-mkdir -p "$WORK/src/assets"
-cp "$ROOT/rebrand/assets/petasan.ogg" "$WORK/src/assets/petasan.ogg"
-cp "$ROOT/rebrand/assets/lagu.ogg" "$WORK/src/assets/lagu.ogg"
-echo "   assets/petasan.ogg: $(wc -c < "$WORK/src/assets/petasan.ogg") bytes (suara kembang api)"
-echo "   assets/lagu.ogg: $(wc -c < "$WORK/src/assets/lagu.ogg") bytes (lagu tahun baru 1 menit)"
-if ! grep -aq "NewYearGreeting" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat NewYearGreeting — compile ulang." >&2
+# FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik 2026-12-31: 'untuk tahun
+# baru hapus juga dan menuju tahun baru juga hapus') — overlay greeting
+# "Selamat Menuju Tahun Baru" + kembang api/petasan bersuara + banner tahun
+# baru + saklar bot (/petasan_*, /banner_*) + endpoint Worker /greeting
+# semuanya dibuang. Dex TIDAK BOLEH lagi memuat sisa-sisanya.
+if grep -aq "NewYearGreeting" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat NewYearGreeting — fitur tahun baru harus sudah dihapus total" >&2
   exit 1
 fi
-if ! grep -aq "workers.dev/greeting" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL saklar /greeting — compile ulang." >&2
+if grep -aq "workers.dev/greeting" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat URL saklar /greeting — fitur tahun baru harus sudah dihapus total" >&2
   exit 1
 fi
-echo "   greeting tahun baru + petasan: terpasang (setiap buka app, saklar lewat bot)"
-
-#   4) beranda: banner jadi clickable + tombol 'Config Otomatis' di bawah
-#      teks berjalan 'DILARANG KERAS' (di atas panel profil)
-# CATATAN v5: tombol besar 'CONFIG OTOMATIS (CONFIG TERBARU DARI ADMIN)' TIDAK
-# DIBUAT lagi di Beranda — pemilik pindahkan ke BAR NAV BAWAH sebagai tab ke-3
-# 'Config Gratis' (langkah 5b). Banner beranda tetap bisa di-tap.
-python3 - "$WORK/src/res/layout/fragment_home.xml" <<'PY'
-import re, sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-if 'android:onClick="onOpenAutoConfig"' in c:
-    print("   fragment_home: banner sudah clickable, skip")
-else:
-    m = re.search(r'<ImageView [^>]*banner_aptunnel[^>]*/>', c)
-    assert m, "banner beranda tidak ditemukan di fragment_home.xml"
-    banner = m.group(0)
-    banner2 = banner.replace('/>', ' android:clickable="true" android:focusable="true" android:onClick="onOpenAutoConfig" />', 1)
-    c = c.replace(banner, banner2, 1)
-    open(p, "w", encoding="utf-8").write(c)
-    print("   fragment_home: banner jadi clickable (buka Config Otomatis)")
-PY
+echo "   fitur tahun baru (greeting + petasan + banner): DIHAPUS TOTAL"
 #   5) metode pembuka aktivitas di MainActivity (dipanggil android:onClick)
 python3 - "$WORK/src/smali/com/oneftunnel/app/MainActivity.smali" <<'PY'
 import sys
@@ -1534,8 +1415,13 @@ if grep -q "btn_auto_config" res/layout/fragment_home.xml; then
   echo "ERROR: tombol besar btn_auto_config masih ada di fragment_home (sudah dipindah ke nav bawah)" >&2
   exit 1
 fi
-grep -q "onOpenAutoConfig" res/layout/fragment_home.xml \
-  || { echo "ERROR: onClick banner Config Otomatis tidak ada di fragment_home.xml" >&2; exit 1; }
+# Banner beranda (jalur klik lama ke Config Otomatis) SUDAH DIHAPUS —
+# fragment_home TIDAK BOLEH lagi memuat onClick onOpenAutoConfig; pembuka
+# halaman kini hanya tab 'Config Gratis' di nav bawah (patch c0.smali di atas).
+if grep -q "onOpenAutoConfig" res/layout/fragment_home.xml; then
+  echo "ERROR: onClick banner Config Otomatis masih ada di fragment_home.xml — banner beranda harus sudah dihapus" >&2
+  exit 1
+fi
 grep -q "onOpenAutoConfig" smali/com/oneftunnel/app/MainActivity.smali \
   || { echo "ERROR: metode onOpenAutoConfig tidak ada di MainActivity.smali" >&2; exit 1; }
 grep -q "AutoConfigActivity" AndroidManifest.xml \
@@ -1583,11 +1469,13 @@ grep -q 'itemIconTint="@color/nav_icon_tint"' res/layout/activity_main.xml \
   || { echo "ERROR: ikon nav belum memakai nav_icon_tint" >&2; exit 1; }
 grep -q 'android:radius="32.0dip"' res/drawable/bg_bottom_nav.xml \
   || { echo "ERROR: bg_bottom_nav belum pill penuh (radius 32dip)" >&2; exit 1; }
-echo "   nav bawah redesign: pill indikator neon 56x32 + container pill penuh (terpasang)"
+echo "   nav bawah redesign: pill indikator polos 56x32 + container pill penuh (terpasang)"
 echo "   nav bawah 4 tombol: Beranda | Config | Config Gratis | Promo WA (terpasang)"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_aptunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_aptunnel.json"
-test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png" \
-  || { echo "ERROR: autoconfig_bg.png tidak masuk ke res/drawable-nodpi APK" >&2; exit 1; }
+if test -f "$WORK/src/res/drawable-nodpi/autoconfig_bg.png"; then
+  echo "ERROR: autoconfig_bg.png masih dipasang — tema polos tanpa gambar latar" >&2
+  exit 1
+fi
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
            autoconfig_person autoconfig_bolt autoconfig_logo \
            autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane \
@@ -1600,70 +1488,43 @@ echo "   fitur Config Otomatis v4: terpasang (banner Password + Join Channel + A
 
 echo "==> halaman PROMO WA (tombol ke-4 nav bawah) — kartu promosi pindah dari Beranda"
 # Kartu promosi 'OPEN JASA WA BUSINESS' TIDAK lagi dibuat di Beranda
-# (permintaan pemilik 2026-12-25: "bagian ini pindahkan jadi di tombol
-# promosi wa, agar masing2 punya halaman, jadi 4 tombol"). Seluruh kartu
-# (banner + tombol SALIN NO WA + CHAT ADMIN) kini jadi isi HALAMAN SENDIRI
-# PromoWaActivity (classes3.dex, source rebrand/promowa/), dibuka lewat
-# tombol ke-4 bar nav bawah 'Promo WA' (langkah 5c di atas).
-# Isi kartu tidak berubah — sama persis tampilan lama:
-#   - banner_promo_wa.png  (SEMUA info promo sudah ada di gambar banner —
-#     teks promo panjang tetap tidak ditulis ulang)
-#   - SALIN NO WA  -> ClipboardManager (nomor 085888801241 bisa disalin)
-#   - CHAT ADMIN   -> buka https://wa.me/6285888801241
-# Salin nomor & chat kini ditangani PromoWaActivity sendiri (Java), bukan
+# (permintaan pemilik 2026-12-25: pindah jadi halaman sendiri, 4 tombol nav).
+# REVISI POLOS 2026-12-31: banner gambar banner_promo_wa.png TIDAK DIPAKAI
+# LAGI — isi kartu kini TEKS POLOS (pill badge + judul + fitur + pill harga
+# + nomor WA) di PromoWaActivity, tombol SALIN NO WA (ClipboardManager) dan
+# CHAT ADMIN (wa.me) tetap berfungsi sama.
+# Salin nomor & chat ditangani PromoWaActivity sendiri (Java), bukan
 # lagi metode smali MainActivity — MainActivity hanya membuka halamannya.
-test -f "$ROOT/rebrand/icons/banner_promo_wa.png" \
-  || { echo "ERROR: rebrand/icons/banner_promo_wa.png tidak ada (jalankan scripts/gen_promo_banner.py)" >&2; exit 1; }
-cp "$ROOT/rebrand/icons/banner_promo_wa.png" "$WORK/src/res/drawable-nodpi/banner_promo_wa.png"
-#  1) drawable kartu + tombol promosi (hijau WA + outline biru, senada tema)
+# lagi metode smali MainActivity — MainActivity hanya membuka halamannya.
+# Banner gambar promo (banner_promo_wa.png) TIDAK DIPASANG LAGI — kartu promo
+# kini polos: teks + pill harga + nomor WA (PromoWaActivity), tanpa gambar
+# (permintaan pemilik 2026-12-31: 'ganti tampilan polos' + 'banner hapus').
+#  1) drawable kartu + tombol promosi versi POLOS (flat, satu aksen hijau)
 cat > "$WORK/src/res/drawable/bg_promo_card.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="22.0dip" />
-            <solid android:color="#1422d97a" />
-            <stroke android:width="5.0dip" android:color="#2637d97a" />
-        </shape>
-    </item>
-    <item android:bottom="3.0dip" android:left="3.0dip" android:right="3.0dip" android:top="3.0dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="18.0dip" />
-            <gradient android:angle="270.0" android:startColor="#ff0d1a2e" android:endColor="#ff0b1f14" />
-            <stroke android:width="1.5dip" android:color="#ff37d97a" />
-            <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff182019" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="16.0dip" />
+    <padding android:bottom="14.0dip" android:left="14.0dip" android:right="14.0dip" android:top="14.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_btn_wa_green.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list
+<shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="23.0dip" />
-            <solid android:color="#3319d75e" />
-            <stroke android:width="4.0dip" android:color="#2647ff9d" />
-        </shape>
-    </item>
-    <item android:bottom="2.0dip" android:left="2.0dip" android:right="2.0dip" android:top="2.0dip">
-        <shape android:shape="rectangle">
-            <corners android:radius="21.0dip" />
-            <gradient android:angle="0.0" android:endColor="#ff0f9e46" android:startColor="#ff19d75e" />
-            <stroke android:width="1.0dip" android:color="#ff5cff9d" />
-        </shape>
-    </item>
-</layer-list>
+    <solid android:color="#ff22c55e" />
+    <corners android:radius="12.0dip" />
+</shape>
 XML
 cat > "$WORK/src/res/drawable/bg_btn_wa_outline.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff0c1a10" />
-    <stroke android:width="1.5dip" android:color="#ff2fe262" />
-    <corners android:radius="23.0dip" />
+    <solid android:color="#00000000" />
+    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <corners android:radius="12.0dip" />
 </shape>
 XML
 #  2) fragment_home BERSIH dari kartu promosi — kartu sudah pindah utuh ke
@@ -1738,9 +1599,11 @@ test -f res/drawable/bg_promo_card.xml \
   && test -f res/drawable/bg_btn_wa_green.xml \
   && test -f res/drawable/bg_btn_wa_outline.xml \
   || { echo "ERROR: drawable promosi hilang" >&2; exit 1; }
-test -f res/drawable-nodpi/banner_promo_wa.png \
-  || { echo "ERROR: banner_promo_wa.png tidak masuk drawable-nodpi" >&2; exit 1; }
-echo "   halaman Promo WA: terpasang (kartu utuh pindah dari Beranda — tombol nav ke-4 + salin no + chat)"
+if test -f res/drawable-nodpi/banner_promo_wa.png; then
+  echo "ERROR: banner_promo_wa.png masih dipasang — kartu promo polos tidak pakai gambar banner" >&2
+  exit 1
+fi
+echo "   halaman Promo WA: terpasang (kartu polos teks — tombol nav ke-4 + salin no + chat)"
 
 echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 # Akar masalah: default ThemeMode di AppSettings = SYSTEM (ikuti sistem HP),

@@ -126,34 +126,34 @@ public class AutoConfigActivity extends Activity {
     // tidak akan pernah menimpa daftar bawaan lagi.
     private static final String CACHE_FILE = "autoconfig_cache_v2.json";
 
-    // tema navy neon cyber (senada layar utama APTunnel — neon biru + cyan)
-    private static final int C_BG = 0xFF0A0F0C;
-    private static final int C_PANEL = 0xF20D1710;   // kartu navy gelap (foto pemilik)
-    private static final int C_PANEL_STROKE = 0x6635E05C; // garis neon lebih jelas (foto pemilik)
-    private static final int C_TEXT = 0xFFF2F4F8;
-    private static final int C_DIM = 0xFF93C9A4;
-    private static final int C_BRIGHT = 0xFFDDFAD9;  // deskripsi header terang (foto pemilik)
-    private static final int C_ACCENT = 0xFF2EBF5C;
-    private static final int C_ACCENT_HI = 0xFF3EE760;
-    private static final int C_ACCENT_LO = 0xFF1F8F38;
-    private static final int C_BADGE = 0xFF2ED25C;   // pill BARU biru (foto pemilik)
-    private static final int C_GREEN = 0xFF2FBF5F;   // badge hijau "N baru" di bar status (foto pemilik)
-    private static final int C_CYAN = 0xFF35E05C;    // aksen cyan (judul/tanggal/petir, foto pemilik)
-    private static final int C_CYAN_HI = 0xFF5FF07C; // cyan lebih terang (tombol pasang, foto pemilik)
-    private static final int C_BTN_FILL_A = 0xFF2BB44E; // tombol Perbarui: gradien biru TERANG (foto pemilik)
-    private static final int C_BTN_FILL_B = 0xFF0D5B2A;
-    private static final int C_PILL_FILL = 0xE60C1A10; // pill info/status
-    private static final int C_INSTALL_FILL = 0x4D1E8F38; // tombol pasang: biru transparan (foto pemilik)
+    // tema POLOS (flat minimalis — satu aksen hijau kalem, tanpa glow/neon)
+    private static final int C_BG = 0xFF0F1512;
+    private static final int C_PANEL = 0xF2182019;   // kartu gelap flat polos
+    private static final int C_PANEL_STROKE = 0x4022C55E; // garis aksen tipis
+    private static final int C_TEXT = 0xFFE7EDE9;
+    private static final int C_DIM = 0xFF8FA098;
+    private static final int C_BRIGHT = 0xFFD9E2DC;  // deskripsi header terang
+    private static final int C_ACCENT = 0xFF22C55E;
+    private static final int C_ACCENT_HI = 0xFF34D868;
+    private static final int C_ACCENT_LO = 0xFF15803D;
+    private static final int C_BADGE = 0xFF22C55E;   // pill BARU hijau polos
+    private static final int C_GREEN = 0xFF22C55E;   // badge hijau "N baru" di bar status
+    private static final int C_CYAN = 0xFF22C55E;    // aksen (judul/tanggal/petir)
+    private static final int C_CYAN_HI = 0xFF4ADE80; // aksen terang (tombol pasang)
+    private static final int C_BTN_FILL_A = 0xFF22C55E; // tombol Perbarui: hijau polos
+    private static final int C_BTN_FILL_B = 0xFF16A34A;
+    private static final int C_PILL_FILL = 0xE6182019; // pill info/status
+    private static final int C_INSTALL_FILL = 0x2422C55E; // tombol pasang: hijau lembut
 
     // Donasi (permintaan pemilik 2026-12-29): EMAS — beda dari Perbarui hijau
     private static final int C_DONASI_A = 0xFFFFD34D; // gradien FAB Donasi: emas terang
     private static final int C_DONASI_B = 0xFFE8A312; // gradien FAB Donasi: emas gelap
 
-    // banner Password (foto pemilik): kuning neon + hijau WA
-    private static final int C_WARN = 0xFFFFE14D;      // kuning neon border/teks
-    private static final int C_WARN_CARD = 0xE6101408; // latar kartu gelap kemerah-hijauan
-    private static final int C_WA_GREEN = 0xFF19D75E;  // gradien tombol WA
-    private static final int C_WA_GREEN_DK = 0xFF0F9E46;
+    // banner Password (foto pemilik): kuning SOFT polos + hijau WA
+    private static final int C_WARN = 0xFFE7C26A;      // kuning lembut border/teks
+    private static final int C_WARN_CARD = 0xE6182019; // latar kartu panel polos
+    private static final int C_WA_GREEN = 0xFF22C55E;  // gradien tombol WA
+    private static final int C_WA_GREEN_DK = 0xFF16A34A;
 
     // Channel WhatsApp resmi APTunnel (senada tombol "Gabung Channel" Beranda)
     private static final String WA_CHANNEL =
@@ -193,23 +193,11 @@ public class AutoConfigActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // ==== tema neon: gambar latar (perisai + gembok + peta dunia) di belakang ====
-        // aset autoconfig_bg.png dipasang rebrand.sh ke res/drawable-nodpi saat build.
+        // ==== tema POLOS: latar warna solid flat, TANPA gambar latar ====
+        // (autoconfig_bg.png tidak dipasang lagi — permintaan pemilik
+        // 2026-12-31 'ganti tampilan polos')
         FrameLayout rootF = new FrameLayout(this);
         rootF.setBackgroundColor(C_BG);
-        try {
-            int rid = getResources().getIdentifier("autoconfig_bg", "drawable", getPackageName());
-            if (rid != 0) {
-                ImageView bg = new ImageView(this);
-                bg.setImageResource(rid);
-                bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                rootF.addView(bg, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            }
-        } catch (Throwable ignore) { /* tanpa gambar latar pun layar tetap jalan */ }
-
-        // dekorasi garis diagonal di pojok kanan atas tidak dipakai lagi —
-        // background cyber baru sudah memuat sorot neon diagonal sendiri
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -280,8 +268,7 @@ public class AutoConfigActivity extends Activity {
         title.setText(tt);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        // glow neon di belakang judul, seperti gaya layar utama
-        title.setShadowLayer(18f, 0f, 0f, C_ACCENT);
+        // tema polos: tanpa glow di belakang judul
         headCol.addView(title);
 
         headerRow.addView(headCol, new LinearLayout.LayoutParams(
@@ -329,7 +316,7 @@ public class AutoConfigActivity extends Activity {
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
         rbg.setCornerRadius(dp(24));
-        rbg.setStroke(dp(2), 0xFF6FE88C);
+        rbg.setStroke(dp(2), 0xFF4ADE80);
         refreshCard.setBackground(rbg);
         refreshCard.setPadding(dp(14), dp(12), dp(14), dp(12));
 
@@ -361,7 +348,7 @@ public class AutoConfigActivity extends Activity {
 
         TextView refreshSub = new TextView(this);
         refreshSub.setText("Klik untuk mendapatkan config terbaru");
-        refreshSub.setTextColor(0xFFBFFFC9);
+        refreshSub.setTextColor(0xFFC2D6C9);
         refreshSub.setTextSize(12f);
         rtxtCol.addView(refreshSub);
 
@@ -440,14 +427,14 @@ public class AutoConfigActivity extends Activity {
         GradientDrawable spBg = new GradientDrawable();
         spBg.setColor(C_PILL_FILL);
         spBg.setCornerRadius(dp(14));
-        spBg.setStroke(dp(1), 0x3D35E05C);
+        spBg.setStroke(dp(1), 0x4022C55E);
         statusPill.setBackground(spBg);
         statusPill.setPadding(dp(12), dp(7), dp(12), dp(7));
         // ikon bar-chart biru kecil di depan teks status (mockup pemilik)
         ImageView barsIcon = iconView("autoconfig_bars", dp(14), dp(14));
         if (barsIcon != null) {
             // oranye -> biru neon (SRC_IN mengganti warna, bentuk tetap)
-            barsIcon.setColorFilter(0xFF6FE88C, PorterDuff.Mode.SRC_IN);
+            barsIcon.setColorFilter(0xFF4ADE80, PorterDuff.Mode.SRC_IN);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(14), dp(14));
             blp.rightMargin = dp(6);
             statusPill.addView(barsIcon, blp);
@@ -501,7 +488,7 @@ public class AutoConfigActivity extends Activity {
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
         fabBg.setShape(GradientDrawable.OVAL);
-        fabBg.setStroke(dp(2), 0xFF6FE88C);
+        fabBg.setStroke(dp(2), 0xFF4ADE80);
         fabWrap.setBackground(fabBg);
         fabWrap.setClickable(true);
         fabWrap.setFocusable(true);
@@ -600,7 +587,7 @@ public class AutoConfigActivity extends Activity {
         FrameLayout glow = new FrameLayout(this);
         GradientDrawable halo = new GradientDrawable();
         halo.setCornerRadius(dp(24));
-        halo.setColor(0x30FFE14D);
+        halo.setColor(0x1AE7C26A);
         glow.setBackground(halo);
         glow.setClickable(true);
         glow.setFocusable(true);
@@ -669,7 +656,7 @@ public class AutoConfigActivity extends Activity {
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         t2.setText(ss2);
-        t2.setTextColor(0xFFE8EEF8);
+        t2.setTextColor(0xFFD9E2DC);
         t2.setTextSize(11f);
         t2.setLineSpacing(dp(1), 1f);
         col.addView(t2);
@@ -684,7 +671,7 @@ public class AutoConfigActivity extends Activity {
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{C_WA_GREEN, C_WA_GREEN_DK});
         jbg.setCornerRadius(dp(16));
-        jbg.setStroke(dp(1), 0xFF5CFF9D);
+        jbg.setStroke(dp(1), 0xFF4ADE80);
         join.setBackground(jbg);
         join.setPadding(dp(9), dp(7), dp(9), dp(7));
         join.setClickable(true);
@@ -776,7 +763,7 @@ public class AutoConfigActivity extends Activity {
             title.setText(ts);
             title.setTextSize(18f);
             title.setTypeface(Typeface.DEFAULT_BOLD);
-            title.setShadowLayer(14f, 0f, 0f, C_DONASI_A);
+            // tema polos: tanpa glow
             title.setGravity(Gravity.CENTER);
             panel.addView(title);
 
@@ -832,7 +819,7 @@ public class AutoConfigActivity extends Activity {
             GradientDrawable cbg = new GradientDrawable();
             cbg.setCornerRadius(dp(20));
             cbg.setColor(C_INSTALL_FILL);
-            cbg.setStroke(dp(1), 0x9935E05C);
+            cbg.setStroke(dp(1), 0x9922C55E);
             close.setBackground(cbg);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
@@ -1178,7 +1165,7 @@ public class AutoConfigActivity extends Activity {
                                 // warna amber: semua sumber gagal — daftar tersimpan
                                 // tetap tampil; detail per sumber memudahkan diagnosa
                                 // (mis. WiFi berhasil, data kuota diblokir operator)
-                                statusView.setTextColor(0xFFFFC46B);
+                                statusView.setTextColor(0xFFE7C26A);
                                 statusView.setText("Tidak bisa menghubungi server admin \u2014 config tersimpan tetap tampil di bawah. Coba WiFi / buka lagi layar ini nanti / matikan VPN sementara. Detail: " + fErr);
                             } else {
                                 statusView.setText("Gagal mengambil daftar (" + SOURCES.length
@@ -1355,7 +1342,7 @@ public class AutoConfigActivity extends Activity {
                 } catch (Throwable t) { /* lanjut ke config berikutnya */ }
             }
             if (fresh > 0) {
-                statusView.setTextColor(0xFFE9F1FF);
+                statusView.setTextColor(0xFFE7EDE9);
                 statusView.setText(totalText(items.size(), fresh));
             } else {
                 statusView.setTextColor(C_DIM);
@@ -1484,7 +1471,7 @@ public class AutoConfigActivity extends Activity {
                     GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{C_ACCENT_HI, C_BADGE});
             b.setCornerRadius(dp(11));
-            b.setStroke(dp(1), 0x55BFFFC9);
+            b.setStroke(dp(1), 0x554ADE80);
             badge.setBackground(b);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1498,7 +1485,7 @@ public class AutoConfigActivity extends Activity {
             TextView dup = new TextView(this);
             dup.setText("Link sama persis dengan config lain (" + dupCount
                     + "x) \u2014 dipasang hanya jadi 1 config. Ganti link salah satunya.");
-            dup.setTextColor(0xFFFFB74D);
+            dup.setTextColor(0xFFE7C26A);
             dup.setTextSize(11f);
             dup.setPadding(0, dp(5), 0, 0);
             rightCol.addView(dup, new LinearLayout.LayoutParams(
@@ -1547,7 +1534,7 @@ public class AutoConfigActivity extends Activity {
                 }
                 TextView note = new TextView(this);
                 note.setText(it.note);
-                note.setTextColor(0xFFC8F0D4);
+                note.setTextColor(0xFFBFD4C6);
                 note.setTextSize(12f);
                 note.setMaxLines(2);
                 note.setEllipsize(TextUtils.TruncateAt.END);
@@ -1566,7 +1553,7 @@ public class AutoConfigActivity extends Activity {
         GradientDrawable ibg = new GradientDrawable();
         ibg.setColor(C_INSTALL_FILL);
         ibg.setCornerRadius(dp(22));
-        ibg.setStroke(dp(1), noLink ? 0x3393C9A4 : 0x9935E05C);
+        ibg.setStroke(dp(1), noLink ? 0x338FA098 : 0x9922C55E);
         install.setBackground(ibg);
         install.setPadding(dp(12), dp(8), dp(12), dp(8));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
@@ -1589,7 +1576,7 @@ public class AutoConfigActivity extends Activity {
             FrameLayout arrow = new FrameLayout(this);
             GradientDrawable abg = new GradientDrawable();
             abg.setShape(GradientDrawable.OVAL);
-            abg.setColor(0x2235E05C);
+            abg.setColor(0x3322C55E);
             abg.setStroke(dp(1), 0xDDFFFFFF);
             arrow.setBackground(abg);
             TextView at = new TextView(this);
@@ -1660,7 +1647,7 @@ public class AutoConfigActivity extends Activity {
         t1.setTextColor(Color.WHITE);
         t1.setTextSize(19f);
         t1.setTypeface(Typeface.DEFAULT_BOLD);
-        t1.setShadowLayer(14f, 0f, 0f, C_ACCENT);
+        // tema polos: tanpa glow
         frow.addView(t1, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1670,7 +1657,7 @@ public class AutoConfigActivity extends Activity {
 
         TextView t2 = new TextView(this);
         t2.setText("Koneksi Stabil, Akses Tanpa Batas");
-        t2.setTextColor(0xFFCBD8F0);
+        t2.setTextColor(0xFFD9E2DC);
         t2.setTextSize(12f);
         t2.setGravity(Gravity.CENTER);
         t2.setPadding(0, dp(4), 0, 0);
@@ -1682,7 +1669,7 @@ public class AutoConfigActivity extends Activity {
     private View hline() {
         View v = new View(this);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x5577E89A);
+        g.setColor(0x554ADE80);
         v.setBackground(g);
         return v;
     }
