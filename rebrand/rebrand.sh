@@ -660,7 +660,7 @@ cat > "$WORK/src/res/drawable/bg_connect_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff22c55e" />
+    <solid android:color="#ffef4444" />
     <corners android:radius="27.0dip" />
 </shape>
 XML

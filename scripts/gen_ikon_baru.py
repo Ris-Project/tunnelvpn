@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Ikon APLIKASI (logo_aptunnel) dari logo baru karya pemilik (permintaan
-pemilik 2026-12-30: 'ganti logo icon apk jadi inih' + gambar logo).
+"""Ikon APLIKASI (logo_aptunnel) versi premium AI (permintaan pemilik
+2026-12-31: 'icon aplikasi ganti yang bagus').
 
-Sumber: rebrand/icons/logo_baru_source.png — gambar asli dari pemilik
-(1254x1254, kanvas hitam solid, konten logo nyaris full-bleed 93% x 92%,
-tanpa alpha). Disalin manual dari chat, TIDAK di-generate.
+Sumber: rebrand/icons/logo_baru_source.png — artwork DI-GENERATE (1024x1024,
+kanvas gelap charcoal full-bleed, perisai hijau emerald glossy dgn monogram
+huruf 'A' + glow neon halus). Di-generate lewat image-generation (z-ai)
+dari 3 kandidat, dievaluasi vision model: kandidat perisai+'A' menang
+(8.5/10 — bersih tanpa artefak, full-bleed gelap, tetap tajam di 48px;
+kandidat kunci+ring neon 6/10 — ramai & kabur kecil; kandidat huruf A
+kaca 7.5/10 — kontras rendah + sparkles). Artwork lama karya pemilik tetap
+ada di histori git (commit 084c7d6).
 
 Menghasilkan PNG di rebrand/icons/ (deterministik, tanpa random):
   - logo_aptunnel.png            : 512px (drawable-nodpi, dipakai in-app)
@@ -12,10 +17,10 @@ Menghasilkan PNG di rebrand/icons/ (deterministik, tanpa random):
     ukuran persis yang divalidasi sanity check workflow build-aptunnel.yml
     (png_dims res/drawable-$d/logo_aptunnel.png)
 
-Perlakuan: kanvas hitam dipertahankan apa adanya (latar hitam memang desain
-logo, konsisten dgn badge 'AP' lama yang juga latar hitam), dipangkas sudut
-TRANSPARAN radius 22% — mengikuti bentuk badge lama (radius ~112.7/512 yang
-terukur dari logo_aptunnel.png sebelumnya) agar gaya ikon tetap konsisten.
+Perlakuan: kanvas gelap dipertahankan apa adanya (latar gelap memang bagian
+desain logo), dipangkas sudut TRANSPARAN radius 22% — bentuk sama persis
+dgn badge-badge sebelumnya (radius ~112.7/512) agar gaya ikon konsisten di
+launcher di semua gelombang logo.
 
 IKON BAR STATUS (ic_stat_aptunnel-*) TIDAK disentuh — permintaan kali ini
 hanya logo icon aplikasi; glyph 'AP' putih utk notifikasi 'Terhubung'

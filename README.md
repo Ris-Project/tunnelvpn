@@ -107,16 +107,22 @@ Two builds live in this repo:
   - the Beranda note box falls back to the same `Config by APTunnel` template
     when a config has no note stored (e.g. Xray or imported community configs),
     so every profile shows a note instead of an empty box;
-   - the launcher icon is replaced with the generated APTunnel logo at every
-     density (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px, plus the nodpi
-     fallback) — if a phone still shows the old icon after updating, uninstall
-     the app first and reinstall (launcher icon cache), or reboot;
+   - the launcher icon is replaced with a **premium AI-generated APTunnel
+     logo** (glossy emerald shield with a monogram "A" on a full-bleed dark
+     canvas; owner's request 2026-12-31: "icon aplikasi ganti yang bagus";
+     generated via image-generation, picked from 3 candidates by a vision
+     model, processed by `scripts/gen_ikon_baru.py` with the same 22%-radius
+     transparent corners) at every density (`drawable-mdpi`…
+     `drawable-xxxhdpi`, 48–192 px, plus the nodpi fallback) — if a phone
+     still shows the old icon after updating, uninstall the app first and
+     reinstall (launcher icon cache), or reboot;
   - **plain ("polos") dark theme (owner's request 2026-12-31: "ganti tampilan
     polos")**: the whole app is reskinned to a flat minimalist look in BOTH
     system modes (the `values` and `values-night` palettes are forced
     identical): neutral dark background + white flat cards with thin borders
-    (`bg_panel`, `bg_input`, popups), a solid soft-green connect button
-    (`bg_connect_neon`), a flat status pill (`bg_status`), a floating rounded
+    (`bg_panel`, `bg_input`, popups), a solid **red connect button**
+    (`bg_connect_neon` `#ef4444` — owner's request 2026-12-31: "yang tombol
+    hijau jadi tombol merah"), a flat status pill (`bg_status`), a floating rounded
     bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
     `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
     outline icons next to the Profil/Catatan labels (`ic_neon_person`,
