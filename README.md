@@ -34,6 +34,18 @@ saklar bot /petasan_*/banner_* + endpoint Worker /greeting) DIHAPUS TOTAL;
 fitur Promo WA DIHAPUS TOTAL (lihat di atas). CI memverifikasi APK bersih
 dari semua sisa itu.
 
+**Selalu gelap (2027-01-01)**: laporan pemilik "kenapa saat mode terang malah
+ginih" (strip putih di atas + ikon tak terlihat saat tap bulan). Penyebab:
+reskin POLOS mengunci palet gelap di values & values-night, tapi warna yang
+TIDAK terkunci (windowBackground `background_material_light` putih, dll.)
+bocor dari config terang asli 1FTunnel saat night OFF; di HP Android 15+
+(targetSdk 36) `statusBarColor/navigationBarColor` diabaikan sistem
+(edge-to-edge), jadi strip itu tampak putih dgn ikon putih tak terlihat.
+Perbaikan: mapping `ThemeMode.LIGHT` di `p3/w.c` juga dipetakan
+`MODE_NIGHT_YES` — night selalu ON apa pun pilihan (default DARK, SYSTEM,
+LIGHT via tombol bulan), aplikasi selalu tampil gelap polos, strip putih
+hilang. Tombol bulan tetap ada tapi tidak mengubah tampilan lagi.
+
 ---
 
 Two builds live in this repo:

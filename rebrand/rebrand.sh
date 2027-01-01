@@ -1440,8 +1440,19 @@ echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 #     settings — semua kini default ke GELAP.
 #  2) p3/w.smali method c(ThemeMode) — mapping SYSTEM: -1 (ikut sistem)
 #     -> 2 (MODE_NIGHT_YES), supaya theme=SYSTEM yang tersimpan di JSON
-#     versi lama pun langsung tampil gelap. Pilihan eksplisit user
-#     (LIGHT/DARK via tombol toggle) tetap dihormati.
+#     versi lama pun langsung tampil gelap.
+#  3) 2027-01-01 — tombol toggle terang/gelap dinonaktifkan efeknya: LIGHT
+#     juga dipetakan -> 2 (MODE_NIGHT_YES). Alasan: reskin POLOS mengunci
+#     values & values-night jadi palet gelap yang SAMA, jadi saat user tap
+#     bulan -> LIGHT (night OFF), warna yang TIDAK terkunci (windowBackground
+#     = background_material_light putih, dst.) bocor dari config terang asli
+#     1FTunnel — status bar jadi strip putih dgn ikon putih tak terlihat
+#     (windowLightStatusBar=false), konten tetap gelap = tampilan rusak.
+#     Dengan LIGHT->YES, mode night selalu ON apa pun pilihan user/sistem:
+#     semua resource selalu resolve dari palet gelap, strip putih hilang.
+#     Catatan teknis: di smali method c, konstanta v1=0x2 (MODE_NIGHT_YES)
+#     dan v2=0x1 (MODE_NIGHT_NO) — terverifikasi dari h/e0.u (mode 1 ->
+#     uiMode 0x10 NO, mode 2 -> uiMode 0x20 YES).
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
@@ -1474,9 +1485,17 @@ b = m.group(0)
 old = ":cond_2\n    move p0, v0\n\n    :goto_0"
 new = ":cond_2\n    move p0, v1\n\n    :goto_0"
 assert b.count(old) == 1, "blok mapping SYSTEM tidak unik di method c"
-c = c[:m.start()] + b.replace(old, new, 1) + c[m.end():]
+b = b.replace(old, new, 1)
+
+#  3) LIGHT -> MODE_NIGHT_YES (2) — mode terang dinonaktifkan, selalu gelap
+old_light = ":cond_1\n    move p0, v2\n\n    goto :goto_0"
+new_light = ":cond_1\n    move p0, v1\n\n    goto :goto_0"
+assert b.count(old_light) == 1, "blok mapping LIGHT tidak unik di method c"
+b = b.replace(old_light, new_light, 1)
+assert "move p0, v2" not in b, "masih ada cabang LIGHT -> MODE_NIGHT_NO di method c"
+c = c[:m.start()] + b + c[m.end():]
 open(p, "w", encoding="utf-8").write(c)
-print("   p3/w: ThemeMode SYSTEM -> MODE_NIGHT_YES (gelap, bukan ikut sistem)")
+print("   p3/w: ThemeMode SYSTEM & LIGHT -> MODE_NIGHT_YES (selalu gelap)")
 PY
 # verifikasi mode gelap default — build gagal kalau patch tidak lengkap
 if grep -rq "ThemeMode;->SYSTEM" smali*/com/oneftunnel/app/data/model/AppSettings.smali 2>/dev/null; then
@@ -1486,7 +1505,7 @@ cnt=$(grep -h "ThemeMode;->DARK" smali*/com/oneftunnel/app/data/model/AppSetting
 [ "$cnt" -ge 3 ] || { echo "ERROR: default DARK AppSettings tidak lengkap ($cnt/3)" >&2; exit 1; }
 grep -q "move p0, v1" smali*/p3/w.smali \
   || { echo "ERROR: mapping SYSTEM->MODE_NIGHT_YES tidak ada di p3/w" >&2; exit 1; }
-echo "   mode gelap default saat pertama kali buka: terpasang"
+echo "   mode gelap default + toggle terang dinonaktifkan (selalu gelap): terpasang"
 
 echo "==> set versionCode + versionName (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
