@@ -1322,11 +1322,27 @@ c = open(p, encoding="utf-8").read()
 if "onOpenAutoConfig" in c:
     print("   MainActivity: metode pembuka sudah ada, skip")
 else:
+    # v4.1 2027-01-01: kirim mode night EFEKTIF aplikasi ke AutoConfigActivity.
+    # Halaman itu Activity BIASA (bukan AppCompatActivity) — uiMode resource-nya
+    # mengikuti SISTEM, jadi toggle bulan di aplikasi tidak mengubahnya
+    # (keluhan pemilik: 'di mode gelap kok gak berubah masih terang').
+    # Sumber mode: h/r.h = AppCompat sDefaultNightMode (patch p3/w memetakan
+    # SYSTEM/DARK -> 2, LIGHT -> 1). 2 = gelap -> extra aptunnel_night=true.
     meth = ("\n.method public onOpenAutoConfig(Landroid/view/View;)V\n"
-            "    .locals 2\n\n"
+            "    .locals 4\n\n"
             "    new-instance v0, Landroid/content/Intent;\n\n"
             "    const-class v1, Lcom/aptunnel/auto/AutoConfigActivity;\n\n"
             "    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V\n\n"
+            "    sget v2, Lh/r;->h:I\n\n"
+            "    const/4 v3, 0x2\n\n"
+            "    if-ne v2, v3, :cond_terang\n\n"
+            "    const/4 v3, 0x1\n\n"
+            "    goto :goto_put\n\n"
+            "    :cond_terang\n"
+            "    const/4 v3, 0x0\n\n"
+            "    :goto_put\n"
+            "    const-string v2, \"aptunnel_night\"\n\n"
+            "    invoke-virtual {v0, v2, v3}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Z)Landroid/content/Intent;\n\n"
             "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n\n"
             "    return-void\n"
             ".end method\n")

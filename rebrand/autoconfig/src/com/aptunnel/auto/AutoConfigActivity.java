@@ -183,7 +183,7 @@ public class AutoConfigActivity extends Activity {
             C_PANEL = 0xFFFFFFFF;
             C_PANEL_STROKE = 0x2E16A34A;
             C_TEXT = 0xFF182019;
-            C_DIM = 0xFF5C6B62;
+            C_DIM = 0xFF3F4C44;
             C_BRIGHT = 0xFF2A3630;
             C_ACCENT = 0xFF16A34A;
             C_ACCENT_HI = 0xFF15803D;
@@ -194,7 +194,7 @@ public class AutoConfigActivity extends Activity {
             C_PILL_FILL = 0xE6FFFFFF;
             C_WARN = 0xFF9A7B1E;
             C_WARN_CARD = 0xE6FFFFFF;
-            C_SUBTLE = 0xFF5C6B62;
+            C_SUBTLE = 0xFF3F4C44;
             C_ACCENT_SOFT = 0xFF16A34A;
         }
     }
@@ -237,10 +237,17 @@ public class AutoConfigActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // v4 2027-01-01: pilih palet sesuai mode terang/gelap aktif
-        boolean night = (getResources().getConfiguration().uiMode
+        // v4.1 2027-01-01: halaman ini Activity BIASA (bukan AppCompatActivity),
+        // jadi uiMode resource-nya mengikuti SISTEM, bukan toggle bulan di
+        // aplikasi (keluhan pemilik: 'di mode gelap kok gak berubah masih
+        // terang'). Mode efektif aplikasi dikirim MainActivity lewat extra
+        // "aptunnel_night" (dari AppCompat sDefaultNightMode); fallback sistem.
+        boolean sysNight = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        android.content.Intent ini = getIntent();
+        boolean night = (ini != null)
+                ? ini.getBooleanExtra("aptunnel_night", sysNight) : sysNight;
         applyPalette(night);
 
         // ==== tema POLOS: latar warna solid flat, TANPA gambar latar ====
@@ -689,7 +696,7 @@ public class AutoConfigActivity extends Activity {
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         t1.setText(ss1);
-        t1.setTextColor(Color.WHITE);
+        t1.setTextColor(C_TEXT);
         t1.setTextSize(15f);
         t1.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(t1);
@@ -706,7 +713,7 @@ public class AutoConfigActivity extends Activity {
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         t2.setText(ss2);
-        t2.setTextColor(0xFFD9E2DC);
+        t2.setTextColor(C_BRIGHT);
         t2.setTextSize(11f);
         t2.setLineSpacing(dp(1), 1f);
         col.addView(t2);
@@ -1694,7 +1701,7 @@ public class AutoConfigActivity extends Activity {
 
         TextView t1 = new TextView(this);
         t1.setText("APTunnel");
-        t1.setTextColor(Color.WHITE);
+        t1.setTextColor(C_TEXT);
         t1.setTextSize(19f);
         t1.setTypeface(Typeface.DEFAULT_BOLD);
         // tema polos: tanpa glow
@@ -1707,7 +1714,7 @@ public class AutoConfigActivity extends Activity {
 
         TextView t2 = new TextView(this);
         t2.setText("Koneksi Stabil, Akses Tanpa Batas");
-        t2.setTextColor(0xFFD9E2DC);
+        t2.setTextColor(C_BRIGHT);
         t2.setTextSize(12f);
         t2.setGravity(Gravity.CENTER);
         t2.setPadding(0, dp(4), 0, 0);

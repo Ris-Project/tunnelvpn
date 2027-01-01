@@ -108,7 +108,7 @@ public final class AppUpdater {
         } else {
             C_PANEL = 0xFFFFFFFF;
             C_TEXT = 0xFF182019;
-            C_DIM = 0xFF5C6B62;
+            C_DIM = 0xFF3F4C44;
             C_GREEN = 0xFF16A34A;
             C_GREEN_DK = 0xFF15803D;
             C_CYAN = 0xFF16A34A;
