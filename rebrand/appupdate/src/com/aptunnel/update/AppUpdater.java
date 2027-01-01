@@ -349,7 +349,7 @@ public final class AppUpdater {
         GradientDrawable card = new GradientDrawable();
         card.setColor(0xF20D2417);
         card.setCornerRadius(dp(act, 18));
-        card.setStroke(2, 0xFF37D97A);
+        card.setStroke(2, C_LINE);
         wrap.setBackground(card);
         wrap.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
 

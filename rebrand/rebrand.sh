@@ -334,7 +334,7 @@ else:
     m = re.search(pat, c)
     assert m, "blok attach tombol channel (field x, selector 0x5) tidak ditemukan di f4/j.smali"
     html = ("\U0001F4E2  Gunakan dengan bijak, "
-            "<font color='#22c55e'>resiko ditanggung sendiri!</font>  \u203A")
+            "<font color='#16a34a'>resiko ditanggung sendiri!</font>  \u203A")
     add = ('\n\n'
            '    invoke-virtual {v1}, Lf4/j;->N()Lv3/f;\n\n'
            '    move-result-object v0\n\n'
@@ -398,6 +398,25 @@ for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True
 assert total >= 3, f"template catatan polos 'Config by APTunnel' hanya {total}x (harus >= 3)"
 assert stale == 0, f"masih ada {stale} sisa catatan panjang lama di smali"
 print(f"   template catatan polos 'Config by APTunnel': {total}x; sisa format lama: 0")
+PY
+# gradien teks catatan: mid-tone agar terbaca di kartu putih (mode terang)
+# dan tetap hidup di mode gelap — v4 2027-01-01 'warna text disesuaikan'
+python3 - "$WORK/src" <<'PY'
+import glob, os, sys
+root = sys.argv[1]
+GRAD = {"#00ff66": "#00c853", "#00ffff": "#00b8d4", "#a855f7": "#8b5cf6"}
+sites = 0
+for p in glob.glob(os.path.join(root, "smali*", "**", "*.smali"), recursive=True):
+    c = open(p, encoding="utf-8").read()
+    n = sum(c.count(k) for k in GRAD)
+    if n == 0:
+        continue
+    for k, v in GRAD.items():
+        c = c.replace(k, v)
+    open(p, "w", encoding="utf-8").write(c)
+    sites += n
+assert sites >= 4, f"warna gradien catatan hanya {sites}x (harus >= 4)"
+print(f"   gradien catatan -> mid-tone ({sites} tempat): terbaca di mode terang & gelap")
 PY
 
 echo "==> beranda: fallback catatan 'Config by APTunnel' untuk config tanpa catatan"

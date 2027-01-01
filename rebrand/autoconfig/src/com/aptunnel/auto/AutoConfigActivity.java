@@ -146,6 +146,8 @@ public class AutoConfigActivity extends Activity {
     private static int C_PILL_FILL;    // pill info/status
     private static int C_WARN;         // kuning lembut border/teks banner password
     private static int C_WARN_CARD;    // latar kartu panel polos
+    private static int C_SUBTLE;       // subjudul kartu perbarui (v4: ikut mode)
+    private static int C_ACCENT_SOFT;  // ikon bar-chart hijau (v4: ikut mode)
     private static final int C_CYAN_HI = 0xFFF87171; // aksen terang (tombol pasang) — merah
     private static final int C_BTN_FILL_A = 0xFFEF4444; // tombol Perbarui: merah polos (permintaan pemilik 2026-12-31)
     private static final int C_BTN_FILL_B = 0xFFDC2626;
@@ -174,6 +176,8 @@ public class AutoConfigActivity extends Activity {
             C_PILL_FILL = 0xE6182019;
             C_WARN = 0xFFE7C26A;
             C_WARN_CARD = 0xE6182019;
+            C_SUBTLE = 0xFFC2D6C9;
+            C_ACCENT_SOFT = 0xFF4ADE80;
         } else {
             C_BG = 0xFFF6F8F7;
             C_PANEL = 0xFFFFFFFF;
@@ -190,6 +194,8 @@ public class AutoConfigActivity extends Activity {
             C_PILL_FILL = 0xE6FFFFFF;
             C_WARN = 0xFF9A7B1E;
             C_WARN_CARD = 0xE6FFFFFF;
+            C_SUBTLE = 0xFF5C6B62;
+            C_ACCENT_SOFT = 0xFF16A34A;
         }
     }
 
@@ -392,7 +398,7 @@ public class AutoConfigActivity extends Activity {
 
         TextView refreshSub = new TextView(this);
         refreshSub.setText("Klik untuk mendapatkan config terbaru");
-        refreshSub.setTextColor(0xFFC2D6C9);
+        refreshSub.setTextColor(C_SUBTLE);
         refreshSub.setTextSize(12f);
         rtxtCol.addView(refreshSub);
 
@@ -478,7 +484,7 @@ public class AutoConfigActivity extends Activity {
         ImageView barsIcon = iconView("autoconfig_bars", dp(14), dp(14));
         if (barsIcon != null) {
             // oranye -> biru neon (SRC_IN mengganti warna, bentuk tetap)
-            barsIcon.setColorFilter(0xFF4ADE80, PorterDuff.Mode.SRC_IN);
+            barsIcon.setColorFilter(C_ACCENT_SOFT, PorterDuff.Mode.SRC_IN);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(14), dp(14));
             blp.rightMargin = dp(6);
             statusPill.addView(barsIcon, blp);
