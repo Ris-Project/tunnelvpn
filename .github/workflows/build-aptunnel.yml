@@ -378,14 +378,19 @@ jobs:
             fi
           done
           echo "Aset tema neon: OK (9/9)"
-          # sanity: latar gambar tema navy (Beranda + halaman Config)
-          for png in bg_app bg_config; do
-            if ! unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/$png.png"; then
-              echo "::error::res/drawable-nodpi/$png.png tidak ada di APK"
+          # sanity: latar tema (Beranda + halaman Config) — v4 2027-01-01:
+          # shape XML @color (ikut tema terang/gelap), PNG lama TIDAK BOLEH ada
+          for xml in bg_app bg_config; do
+            if ! unzip -l rebrand/APTunnel.apk | grep -q "res/drawable/$xml.xml"; then
+              echo "::error::res/drawable/$xml.xml tidak ada di APK"
               exit 1
             fi
           done
-          echo "Latar tema polos (bg_app + bg_config): OK"
+          if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/bg_app.png"; then
+            echo "::error::drawable-nodpi/bg_app.png masih ada — latar kini shape XML"
+            exit 1
+          fi
+          echo "Latar tema polos (bg_app.xml + bg_config.xml): OK"
           # sanity: banner gambar beranda TIDAK BOLEH ada lagi (permintaan
           # pemilik 2026-12-31 'untuk banner hapus' — diganti kartu hero polos)
           if unzip -l rebrand/APTunnel.apk | grep -q "res/drawable-nodpi/banner_aptunnel.png"; then

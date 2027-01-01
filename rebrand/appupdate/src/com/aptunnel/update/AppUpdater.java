@@ -80,14 +80,42 @@ public final class AppUpdater {
     private static final String KEY_DISMISSED = "dismissed_code";
     private static final String KEY_LAST_CHECK = "last_check";
 
-    private static final int C_PANEL = 0xFF0C1730;
-    private static final int C_TEXT = 0xFFF2F4F8;
-    private static final int C_DIM = 0xFF93A6C9;
-    private static final int C_GREEN = 0xFF19D75E;
-    private static final int C_GREEN_DK = 0xFF0F9E46;
-    private static final int C_CYAN = 0xFF35E05C;
-    private static final int C_YELLOW = 0xFFFFE14D;
-    private static final int C_LINE = 0xFF2FE262;
+    // v4 2027-01-01: SADAR TEMA TERANG/GELAP — palet dipilih saat banner/
+    // dialog dibangun (applyPalette) sesuai uiMode. Merah tombol unduh tetap
+    // sama di kedua mode (permintaan pemilik).
+    private static int C_PANEL;
+    private static int C_TEXT;
+    private static int C_DIM;
+    private static int C_GREEN;
+    private static int C_GREEN_DK;
+    private static int C_CYAN;
+    private static int C_YELLOW;
+    private static int C_LINE;
+
+    private static void applyPalette(Context ctx) {
+        boolean night = (ctx.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (night) {
+            C_PANEL = 0xFF0C1730;
+            C_TEXT = 0xFFF2F4F8;
+            C_DIM = 0xFF93A6C9;
+            C_GREEN = 0xFF19D75E;
+            C_GREEN_DK = 0xFF0F9E46;
+            C_CYAN = 0xFF35E05C;
+            C_YELLOW = 0xFFFFE14D;
+            C_LINE = 0xFF2FE262;
+        } else {
+            C_PANEL = 0xFFFFFFFF;
+            C_TEXT = 0xFF182019;
+            C_DIM = 0xFF5C6B62;
+            C_GREEN = 0xFF16A34A;
+            C_GREEN_DK = 0xFF15803D;
+            C_CYAN = 0xFF16A34A;
+            C_YELLOW = 0xFF9A6C00;
+            C_LINE = 0xFF1FB356;
+        }
+    }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -315,6 +343,7 @@ public final class AppUpdater {
     /** Banner update neon di atas layar Config Otomatis (hanya tampil bila
      *  ada versi baru): judul + keterangan + tombol Update Sekarang. */
     private static View buildBanner(final Activity act, final VersionInfo v) {
+        applyPalette(act);
         LinearLayout wrap = new LinearLayout(act);
         wrap.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable card = new GradientDrawable();
@@ -386,6 +415,7 @@ public final class AppUpdater {
 
     /** Dialog update di Beranda (dibangun kode, tema gelap neon). */
     private static void showDialog(final Activity act, final VersionInfo v) {
+        applyPalette(act);
         try {
             String nm = TextUtils.isEmpty(v.name) ? ("build " + v.code) : v.name;
             LinearLayout panel = new LinearLayout(act);

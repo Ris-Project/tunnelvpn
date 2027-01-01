@@ -124,19 +124,25 @@ Two builds live in this repo:
   - the Beranda note box falls back to the same `Config by APTunnel` template
     when a config has no note stored (e.g. Xray or imported community configs),
     so every profile shows a note instead of an empty box;
-   - the launcher icon is replaced with a **premium AI-generated APTunnel
-     logo** (glossy emerald shield with a monogram "A" on a full-bleed dark
-     canvas; owner's request 2026-12-31: "icon aplikasi ganti yang bagus";
-     generated via image-generation, picked from 3 candidates by a vision
-     model, processed by `scripts/gen_ikon_baru.py` with the same 22%-radius
-     transparent corners) at every density (`drawable-mdpi`…
-     `drawable-xxxhdpi`, 48–192 px, plus the nodpi fallback) — if a phone
-     still shows the old icon after updating, uninstall the app first and
-     reinstall (launcher icon cache), or reboot;
-  - **plain ("polos") dark theme (owner's request 2026-12-31: "ganti tampilan
-    polos")**: the whole app is reskinned to a flat minimalist look in BOTH
-    system modes (the `values` and `values-night` palettes are forced
-    identical): neutral dark background + white flat cards with thin borders
+   - ALL logos replaced with the **new blue "AP" swirl logo** (owner's
+     request 2027-01-01: "ganti semuah logo dengan seperti ini" — the owner
+     supplied the artwork). Source: `rebrand/icons/logo_ap_source.png`,
+     processed by `scripts/gen_logo_ap.py` (black canvas -> transparent +
+     22%-radius rounded mask): launcher icon at every density
+     (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px + the nodpi fallback —
+     launcher AND round icon AND the Beranda hero card all point at
+     `logo_aptunnel`), the Config Gratis page logo (`autoconfig_logo.png`)
+     and a white "AP" glyph notification icon (`ic_stat_aptunnel-*`) —
+     if a phone still shows the old icon after updating, uninstall the app
+     first and reinstall (launcher icon cache), or reboot;
+  - **plain ("polos") theme + REAL light mode (owner's request 2026-12-31
+    "ganti tampilan polos" + 2027-01-01 "add mode tema terang")**: the whole
+    app is reskinned to a flat minimalist look — `values/` now holds a
+    LIGHT palette (white cards, dark ink, accent `#16a34a`) and
+    `values-night/` the approved DARK palette (pixel-identical to the
+    previous POLOS dark), so the header moon toggle really switches
+    light/dark; all reskin drawables reference `@color` (not hex): flat
+    cards + thin borders
     (`bg_panel`, `bg_input`, popups), **red action buttons** (owner's request
     2026-12-31: "yang tombol hijau jadi tombol merah" — the big connect
     button `bg_connect_neon`, all Primary buttons `bg_btn_neon` (Buat SSH,
@@ -153,10 +159,13 @@ Two builds live in this repo:
     bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
     `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
     outline icons next to the Profil/Catatan labels (`ic_neon_person`,
-    `ic_neon_bars`), flat backgrounds (`bg_app`/`bg_config`, solid color via
-    `scripts/gen_bg_polos.py`), and one accent green `#22c55e` everywhere —
-    no glow, no gradients, no neon frames. CI sanity-checks that all nine
-    theme resources ship inside the APK;
+    `ic_neon_bars`), and flat backgrounds `bg_app`/`bg_config` — now shape
+    XMLs reading `@color/bg_app_color`/`@color/bg_config_color` (the solid
+    PNGs are gone; they could not follow the theme). Status-bar icons follow
+    the mode again (`light_system_bars` true in `values/`, false in
+    `values-night/`; previously forced false). The AutoConfig page and the
+    AppUpdater banner/dialog pick their palette at runtime from the active
+    ui mode. CI sanity-checks the theme resources + the XML backgrounds;
    - **dark mode on first launch (owner's request)**: the app now opens in
      DARK mode out of the box — no more light look on phones whose system
      mode is light. The `AppSettings` default `ThemeMode` used to be
@@ -167,9 +176,10 @@ Two builds live in this repo:
      first run (no stored settings yet), missing JSON keys, and settings
      reset — and (2) remaps `ThemeMode.SYSTEM` to `MODE_NIGHT_YES` in the
      theme applier (`p3/w.c`) so settings saved by older builds with
-     `theme=SYSTEM` also open dark. Explicit user picks (LIGHT/DARK via
-     the header toggle button) keep working exactly as before. CI fails
-     the build if either patch stops applying;
+     `theme=SYSTEM` also open dark. `ThemeMode.LIGHT` keeps mapping to
+     `MODE_NIGHT_NO` — v4 2027-01-01 the light theme really works (commit
+     6785b68 had briefly forced LIGHT to dark while the light palette was
+     incomplete). CI fails the build if the patches stop applying;
    - **in-app app update (owner's request 2026-12-28)**: `AppUpdater`
      (`com.aptunnel.update`, `classes3.dex`) checks `update/version.json`
      on the `release-info` branch (written by CI on every build), shows a

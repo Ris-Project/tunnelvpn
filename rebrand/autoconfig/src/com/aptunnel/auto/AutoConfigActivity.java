@@ -127,33 +127,71 @@ public class AutoConfigActivity extends Activity {
     private static final String CACHE_FILE = "autoconfig_cache_v2.json";
 
     // tema POLOS (flat minimalis — satu aksen hijau kalem, tanpa glow/neon)
-    private static final int C_BG = 0xFF0F1512;
-    private static final int C_PANEL = 0xF2182019;   // kartu gelap flat polos
-    private static final int C_PANEL_STROKE = 0x4022C55E; // garis aksen tipis
-    private static final int C_TEXT = 0xFFE7EDE9;
-    private static final int C_DIM = 0xFF8FA098;
-    private static final int C_BRIGHT = 0xFFD9E2DC;  // deskripsi header terang
-    private static final int C_ACCENT = 0xFF22C55E;
-    private static final int C_ACCENT_HI = 0xFF34D868;
-    private static final int C_ACCENT_LO = 0xFF15803D;
-    private static final int C_BADGE = 0xFF22C55E;   // pill BARU hijau polos
-    private static final int C_GREEN = 0xFF22C55E;   // badge hijau "N baru" di bar status
-    private static final int C_CYAN = 0xFF22C55E;    // aksen (judul/tanggal/petir)
+    // v4 2027-01-01: SADAR TEMA TERANG/GELAP — palet dipilih di onCreate
+    // sesuai uiMode (tombol bulan Beranda / mode sistem HP). Merah tombol,
+    // popup & WA serta emas Donasi TETAP SAMA di kedua mode (permintaan
+    // pemilik). Sebelumnya semua gelap permanen (mode terang belum ada).
+    private static int C_BG;
+    private static int C_PANEL;        // kartu flat polos
+    private static int C_PANEL_STROKE; // garis aksen tipis
+    private static int C_TEXT;
+    private static int C_DIM;
+    private static int C_BRIGHT;       // deskripsi header
+    private static int C_ACCENT;
+    private static int C_ACCENT_HI;
+    private static int C_ACCENT_LO;
+    private static int C_BADGE;        // pill BARU hijau polos
+    private static int C_GREEN;        // badge hijau "N baru" di bar status
+    private static int C_CYAN;         // aksen (judul/tanggal/petir)
+    private static int C_PILL_FILL;    // pill info/status
+    private static int C_WARN;         // kuning lembut border/teks banner password
+    private static int C_WARN_CARD;    // latar kartu panel polos
     private static final int C_CYAN_HI = 0xFFF87171; // aksen terang (tombol pasang) — merah
     private static final int C_BTN_FILL_A = 0xFFEF4444; // tombol Perbarui: merah polos (permintaan pemilik 2026-12-31)
     private static final int C_BTN_FILL_B = 0xFFDC2626;
-    private static final int C_PILL_FILL = 0xE6182019; // pill info/status
     private static final int C_INSTALL_FILL = 0x24EF4444; // tombol pasang: merah lembut
-
     // Donasi (permintaan pemilik 2026-12-29): EMAS — beda dari Perbarui hijau
     private static final int C_DONASI_A = 0xFFFFD34D; // gradien FAB Donasi: emas terang
     private static final int C_DONASI_B = 0xFFE8A312; // gradien FAB Donasi: emas gelap
-
-    // banner Password (foto pemilik): kuning SOFT polos + hijau WA
-    private static final int C_WARN = 0xFFE7C26A;      // kuning lembut border/teks
-    private static final int C_WARN_CARD = 0xE6182019; // latar kartu panel polos
     private static final int C_WA_BTN_A = 0xFFEF4444;   // gradien tombol WA (merah — permintaan pemilik 2026-12-31)
     private static final int C_WA_BTN_DK = 0xFFDC2626;
+
+    /** Palet POLOS per mode (v4 2027-01-01 'add mode tema terang'). */
+    private static void applyPalette(boolean night) {
+        if (night) {
+            C_BG = 0xFF0F1512;
+            C_PANEL = 0xF2182019;
+            C_PANEL_STROKE = 0x4022C55E;
+            C_TEXT = 0xFFE7EDE9;
+            C_DIM = 0xFF8FA098;
+            C_BRIGHT = 0xFFD9E2DC;
+            C_ACCENT = 0xFF22C55E;
+            C_ACCENT_HI = 0xFF34D868;
+            C_ACCENT_LO = 0xFF15803D;
+            C_BADGE = 0xFF22C55E;
+            C_GREEN = 0xFF22C55E;
+            C_CYAN = 0xFF22C55E;
+            C_PILL_FILL = 0xE6182019;
+            C_WARN = 0xFFE7C26A;
+            C_WARN_CARD = 0xE6182019;
+        } else {
+            C_BG = 0xFFF6F8F7;
+            C_PANEL = 0xFFFFFFFF;
+            C_PANEL_STROKE = 0x2E16A34A;
+            C_TEXT = 0xFF182019;
+            C_DIM = 0xFF5C6B62;
+            C_BRIGHT = 0xFF2A3630;
+            C_ACCENT = 0xFF16A34A;
+            C_ACCENT_HI = 0xFF15803D;
+            C_ACCENT_LO = 0xFF166534;
+            C_BADGE = 0xFF16A34A;
+            C_GREEN = 0xFF16A34A;
+            C_CYAN = 0xFF16A34A;
+            C_PILL_FILL = 0xE6FFFFFF;
+            C_WARN = 0xFF9A7B1E;
+            C_WARN_CARD = 0xE6FFFFFF;
+        }
+    }
 
     // Channel WhatsApp resmi APTunnel (senada tombol "Gabung Channel" Beranda)
     private static final String WA_CHANNEL =
@@ -192,6 +230,12 @@ public class AutoConfigActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // v4 2027-01-01: pilih palet sesuai mode terang/gelap aktif
+        boolean night = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        applyPalette(night);
 
         // ==== tema POLOS: latar warna solid flat, TANPA gambar latar ====
         // (autoconfig_bg.png tidak dipasang lagi — permintaan pemilik

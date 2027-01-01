@@ -1,3 +1,7 @@
+# DEPRECATED (2027-01-01): latar bg_app/bg_config kini shape XML
+# @color/bg_app_color / @color/bg_config_color di rebrand.sh (ikut tema
+# terang/gelap) — skrip ini tidak dipakai build lagi, disimpan sebagai
+# sejarah tema POLOS.
 #!/usr/bin/env python3
 """Latar POLOS APTunnel (permintaan pemilik 2026-12-31 'ganti tampilan polos').
 

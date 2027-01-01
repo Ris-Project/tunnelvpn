@@ -449,12 +449,45 @@ echo "==> tema POLOS APTunnel (flat minimalis — permintaan pemilik 2026-12-31 
 # (#22c55e), TANPA glow/frame neon/gradien — senada mockup tampilan polos
 # yang disetujui pemilik (aptunnel-polos). Struktur & nama aset sama persis
 # dengan tema sebelumnya, jadi semua patch & sanity check tetap valid.
-#  1) palet warna — values (mode terang) & values-night (mode gelap) dibuat
-#     SAMA, aplikasi selalu tampil polos gelap apa pun mode sistem
+#  1) palet warna — v4 (2027-01-01, permintaan pemilik 'add mode tema
+#     terang'): values/ = palet TERANG (kartu putih, tinta hijau gelap,
+#     aksen hijau #16a34a agar kontras di atas putih) dan values-night/ =
+#     palet GELAP (persis palet POLOS gelap yang sudah disetujui pemilik).
+#     Tombol bulan di header kini benar-benar berganti tema terang/gelap.
+#     Semua drawable reskin memakai @color/... (bukan hex) supaya ikut palet.
 python3 - "$WORK/src" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
-PAL = {
+PAL_LIGHT = {
+    "surface": "#fff6f8f7",
+    "panel": "#ffffffff",
+    "panel_soft": "#ffedf2ee",
+    "teal": "#ff16a34a",
+    "teal_dark": "#ff15803d",
+    "teal_soft": "#ffe3f5e9",
+    "ink": "#ff182019",
+    "muted": "#ff5c6b62",
+    "line": "#ffd7e0da",
+    # status_background/line = latar pill status "APTunnel Tersambung"
+    # (bg_status): pill putih semi-transparan + garis tipis
+    "status_background": "#f2ffffff",
+    "status_line": "#ffd7e0da",
+    "red": "#ffdc2626",
+    "red_soft": "#fffdecec",
+    "green": "#ff16a34a",
+    "blue": "#ff2f6fd0",
+    "amber": "#ffb45309",
+    "warning_background": "#fffff6dc",
+    "warning_line": "#ffd9b545",
+    # popup Snackbar status ('APTunnel Tersambung'/'Terputus') -> latar merah
+    # (permintaan pemilik 2026-12-31 'bagian ini juga pake merah'); merah
+    # jenuh #ef4444 senada tombol, sama di kedua mode
+    "design_snackbar_background_color": "#ffef4444",
+    # latar aplikasi (bg_app/bg_config kini shape XML, bukan PNG)
+    "bg_app_color": "#fff6f8f7",
+    "bg_config_color": "#fff6f8f7",
+}
+PAL_NIGHT = {
     "surface": "#ff0f1512",
     "panel": "#ff182019",
     "panel_soft": "#ff1f2a23",
@@ -464,8 +497,6 @@ PAL = {
     "ink": "#ffe7ede9",
     "muted": "#ff8fa098",
     "line": "#ff2a342d",
-    # status_background/line = latar pill status "APTunnel Tersambung"
-    # (bg_status): panel gelap flat + garis aksen tipis
     "status_background": "#f2182019",
     "status_line": "#ff2a342d",
     "red": "#ffff6b61",
@@ -475,19 +506,19 @@ PAL = {
     "amber": "#ffe7c26a",
     "warning_background": "#ff2a2314",
     "warning_line": "#ff6b561f",
-    # popup Snackbar status ('APTunnel Tersambung'/'Terputus') -> latar merah
-    # (permintaan pemilik 2026-12-31 'bagian ini juga pake merah'); merah jenuh
-    # #ef4444 senada tombol & tidak dibalik smart dark mode HP pemilik
     "design_snackbar_background_color": "#ffef4444",
+    "bg_app_color": "#ff0f1512",
+    "bg_config_color": "#ff101714",
 }
 # CATATAN: form_input_stroke / form_toggle_* ada sebagai file selector di
 # res/color/ (bukan values) dan merujuk palet (teal/line/ink/panel) — ikut
-# neon otomatis. JANGAN mendefinisikannya ulang di values (aapt2 konflik).
+# tema otomatis. JANGAN mendefinisikannya ulang di values (aapt2 konflik).
 files = sorted(set(glob.glob(os.path.join(root, "res", "values", "colors.xml"))
                    + glob.glob(os.path.join(root, "res", "values-night", "colors.xml"))))
 assert len(files) == 2, f"colors.xml values/values-night: {files}"
 total = 0
 for p in files:
+    PAL = PAL_NIGHT if "values-night" in os.path.dirname(p) else PAL_LIGHT
     c = open(p, encoding="utf-8").read()
     subs = 0
     for name, hexv in PAL.items():
@@ -503,8 +534,11 @@ for p in files:
     print(f"   {os.path.relpath(p, root)}: {subs} warna neon")
 assert total >= 24, f"palet hanya {total} warna (harus >= 24)"
 PY
-#  2) ikon status bar/system bar putih (latap hitam) di kedua mode
-sed -i 's|<bool name="light_system_bars">true</bool>|<bool name="light_system_bars">false</bool>|' "$WORK/src/res/values/bools.xml"
+#  2) ikon status bar per mode: values/bools.xml TIDAK dipaksa false lagi
+#     (2027-01-01) — bawaan base APK: values/ (terang) = true (ikon GELAP di
+#     atas status bar terang), values-night/ (gelap) = false (ikon putih di
+#     atas status bar gelap). Sebelumnya dipaksa false di kedua mode untuk
+#     selalu-gelap; itu membuat ikon tak terlihat saat mode terang.
 
 #  3) drawable panel, input, status pill, popup menu -> versi POLOS (flat,
 #     tanpa layer glow & gradien — kartu solid + garis tepi tipis)
@@ -512,8 +546,8 @@ cat > "$WORK/src/res/drawable/bg_panel.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="16.0dip" />
     <padding android:bottom="12.0dip" android:left="12.0dip" android:right="12.0dip" android:top="12.0dip" />
 </shape>
@@ -522,8 +556,8 @@ cat > "$WORK/src/res/drawable/bg_input.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="12.0dip" />
     <padding android:bottom="8.0dip" android:left="12.0dip" android:right="12.0dip" android:top="8.0dip" />
 </shape>
@@ -532,8 +566,8 @@ cat > "$WORK/src/res/drawable/bg_status.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#f2182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/status_background" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="20.0dip" />
 </shape>
 XML
@@ -541,8 +575,8 @@ cat > "$WORK/src/res/drawable/bg_action_menu.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="18.0dip" />
 </shape>
 XML
@@ -558,8 +592,8 @@ cat > "$WORK/src/res/drawable/bg_bottom_nav.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="32.0dip" />
 </shape>
 XML
@@ -567,8 +601,8 @@ cat > "$WORK/src/res/drawable/bg_title_pill.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="16.0dip" />
     <padding android:bottom="8.0dip" android:left="16.0dip" android:right="16.0dip" android:top="8.0dip" />
 </shape>
@@ -585,8 +619,8 @@ cat > "$WORK/src/res/drawable/bg_search_neon.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#ff182019" />
-    <stroke android:width="1.0dip" android:color="#ff2a342d" />
+    <solid android:color="@color/panel" />
+    <stroke android:width="1.0dip" android:color="@color/line" />
     <corners android:radius="24.0dip" />
     <padding android:bottom="10.0dip" android:left="14.0dip" android:right="12.0dip" android:top="10.0dip" />
 </shape>
@@ -596,7 +630,7 @@ cat > "$WORK/src/res/drawable/ic_neon_search.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18.0dip" android:height="18.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff8fa098"
+    <path android:fillColor="@color/muted"
         android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" />
 </vector>
 XML
@@ -605,7 +639,7 @@ cat > "$WORK/src/res/drawable/ic_neon_person.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff22c55e"
+    <path android:fillColor="@color/teal"
         android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
 </vector>
 XML
@@ -614,7 +648,7 @@ cat > "$WORK/src/res/drawable/ic_neon_bars.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16.0dip" android:height="16.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff22c55e"
+    <path android:fillColor="@color/teal"
         android:pathData="M4,13h4v7h-4z M10,7h4v13h-4z M16,1h4v19h-4z" />
 </vector>
 XML
@@ -623,8 +657,8 @@ cat > "$WORK/src/res/color/nav_item_tint.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="#ff22c55e" android:state_checked="true" />
-    <item android:color="#ff8fa098" />
+    <item android:color="@color/teal" android:state_checked="true" />
+    <item android:color="@color/muted" />
 </selector>
 XML
 # ikon nav (redesign 2026-12-30): terpilih GELAP supaya kontras di atas pill
@@ -636,7 +670,7 @@ cat > "$WORK/src/res/color/nav_icon_tint.xml" <<'XML'
 <selector
   xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="#ff0f1512" android:state_checked="true" />
-    <item android:color="#ff8fa098" />
+    <item android:color="@color/muted" />
 </selector>
 XML
 cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
@@ -644,25 +678,39 @@ cat > "$WORK/src/res/drawable/ic_title_bolt.xml" <<'XML'
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="20.0dip" android:height="20.0dip"
     android:viewportWidth="24.0" android:viewportHeight="24.0">
-    <path android:fillColor="#ff22c55e"
+    <path android:fillColor="@color/teal"
         android:pathData="M11,21h-1l1,-7L7.5,14c-0.58,0 -0.57,-0.32 -0.38,-0.66 0.19,-0.34 0.05,-0.08 0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12,17.5 11,21 11,21z" />
 </vector>
 XML
-#  3b) latar gambar tema POLOS (bg_app utk seluruh aplikasi, bg_config utk
-#      halaman Config) — warna solid flat polos, hasil scripts/gen_bg_polos.py
-for png in bg_app bg_config; do
-  test -f "$ROOT/rebrand/icons/$png.png" \
-    || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_bg_polos.py)" >&2; exit 1; }
-  cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
+#  3b) latar tema POLOS (bg_app utk seluruh aplikasi, bg_config utk halaman
+#      Config) — v4 2027-01-01: shape XML solid @color (bukan PNG) supaya
+#      ikut palet terang/gelap otomatis. PNG bawaan base APK dihapus supaya
+#      tidak konflik dengan XML (nama resource sama).
+for png in bg_app.png bg_config.png; do
+  rm -f "$WORK/src/res/drawable-nodpi/$png"
 done
-echo "   drawable-nodpi/bg_app.png + bg_config.png terpasang (flat polos)"
+cat > "$WORK/src/res/drawable/bg_app.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/bg_app_color" />
+</shape>
+XML
+cat > "$WORK/src/res/drawable/bg_config.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/bg_config_color" />
+</shape>
+XML
+echo "   res/drawable/bg_app.xml + bg_config.xml terpasang (solid @color, ikut tema)"
 #  4) item popup/dropdown yang masih hard-code putih -> panel gelap polos
 for f in bg_action_menu_item.xml bg_dropdown_option.xml; do
   p="$WORK/src/res/drawable/$f"
   assert_cnt=$(grep -c '#ffffffff' "$p" || true)
   if [ "$assert_cnt" -ge 1 ]; then
-    sed -i 's|#ffffffff|#ff182019|g' "$p"
-    echo "   $f: solid putih -> panel polos ($assert_cnt tempat)"
+    sed -i 's|#ffffffff|@color/panel|g' "$p"
+    echo "   $f: solid putih -> @color/panel (ikut tema, $assert_cnt tempat)"
   fi
 done
 
@@ -692,12 +740,12 @@ c = c.replace(old_nav, new_nav)
 old_status = 'android:textStyle="bold" android:textColor="@color/teal_dark" android:id="@id/headerStatusText"'
 assert c.count(old_status) == 1, "headerStatusText tidak persis 1x"
 c = c.replace(old_status,
-              'android:textStyle="bold" android:textColor="#ffffffff" android:id="@id/headerStatusText"')
+              'android:textStyle="bold" android:textColor="@color/ink" android:id="@id/headerStatusText"')
 old_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="@color/ink" '
              'android:ellipsize="end" android:gravity="center_vertical" android:layout_width="0.0dip" '
              'android:layout_height="wrap_content" android:text="@string/app_name" android:maxLines="1" '
              'android:includeFontPadding="false" android:layout_weight="1.0" android:layout_marginStart="8.0dip" />')
-new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="#ffffffff" '
+new_title = ('<TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="@color/ink" '
              'android:ellipsize="end" android:gravity="center_vertical" android:background="@drawable/bg_title_pill" '
              'android:drawableStart="@drawable/ic_title_bolt" android:drawablePadding="8.0dip" '
              'android:layout_width="0.0dip" android:layout_height="wrap_content" android:text="@string/app_name" '
@@ -709,7 +757,7 @@ open(p, "w", encoding="utf-8").write(c)
 print("   activity_main: bottom nav pill, status putih, judul pill polos")
 PY
 #  7) drawer: pill versi -> teks putih
-sed -i 's|android:textColor="@color/teal_dark" android:id="@id/drawerVersionText"|android:textColor="#ffffffff" android:id="@id/drawerVersionText"|' "$WORK/src/res/layout/drawer_header.xml"
+sed -i 's|android:textColor="@color/teal_dark" android:id="@id/drawerVersionText"|android:textColor="@color/ink" android:id="@id/drawerVersionText"|' "$WORK/src/res/layout/drawer_header.xml"
 
 #  8) fragment_home: label Profil putih bold + ikon person, judul Catatan
 #     + ikon bars, tombol connect -> gradient neon (backgroundTint null)
@@ -836,7 +884,7 @@ else:
            '        <item name="android:width">56.0dip</item>\n'
            '        <item name="android:height">32.0dip</item>\n'
            '        <item name="marginHorizontal">8.0dip</item>\n'
-           '        <item name="android:color">#ff22c55e</item>\n'
+           '        <item name="android:color">@color/teal</item>\n'
            '        <item name="shapeAppearance">@style/ShapeAppearance.APTunnel.NavPill</item>\n'
            '    </style>\n'
            '    <style name="ShapeAppearance.APTunnel.NavPill" parent="">\n'
@@ -981,9 +1029,13 @@ assert "0x7f060326" in seg, "tint tombol kartu (method L) belum btn_red"
 assert "0x7f060315" not in seg, "tint teal masih di method L (harus btn_red)"
 print("   sanity: tombol kartu (AdaptiveButtonRow) memakai btn_red")
 PY
-for png in bg_app bg_config; do
-  test -f "$WORK/src/res/drawable-nodpi/$png.png" || { echo "ERROR: drawable-nodpi/$png.png hilang" >&2; exit 1; }
+for xml in bg_app.xml bg_config.xml; do
+  test -f "$WORK/src/res/drawable/$xml" || { echo "ERROR: res/drawable/$xml hilang" >&2; exit 1; }
 done
+test ! -f "$WORK/src/res/drawable-nodpi/bg_app.png" || { echo "ERROR: drawable-nodpi/bg_app.png masih ada (harus shape XML)" >&2; exit 1; }
+test ! -f "$WORK/src/res/drawable-nodpi/bg_config.png" || { echo "ERROR: drawable-nodpi/bg_config.png masih ada (harus shape XML)" >&2; exit 1; }
+grep -q "@color/bg_app_color" "$WORK/src/res/drawable/bg_app.xml" \
+  || { echo "ERROR: bg_app.xml tidak memakai @color/bg_app_color" >&2; exit 1; }
 grep -q "@drawable/bg_app" res/layout/activity_main.xml \
   || { echo "ERROR: latar bg_app tidak terpasang di activity_main" >&2; exit 1; }
 grep -q "@drawable/bg_config" res/layout/fragment_config.xml \
@@ -1441,15 +1493,12 @@ echo "==> mode gelap langsung saat pertama kali buka (permintaan pemilik)"
 #  2) p3/w.smali method c(ThemeMode) — mapping SYSTEM: -1 (ikut sistem)
 #     -> 2 (MODE_NIGHT_YES), supaya theme=SYSTEM yang tersimpan di JSON
 #     versi lama pun langsung tampil gelap.
-#  3) 2027-01-01 — tombol toggle terang/gelap dinonaktifkan efeknya: LIGHT
-#     juga dipetakan -> 2 (MODE_NIGHT_YES). Alasan: reskin POLOS mengunci
-#     values & values-night jadi palet gelap yang SAMA, jadi saat user tap
-#     bulan -> LIGHT (night OFF), warna yang TIDAK terkunci (windowBackground
-#     = background_material_light putih, dst.) bocor dari config terang asli
-#     1FTunnel — status bar jadi strip putih dgn ikon putih tak terlihat
-#     (windowLightStatusBar=false), konten tetap gelap = tampilan rusak.
-#     Dengan LIGHT->YES, mode night selalu ON apa pun pilihan user/sistem:
-#     semua resource selalu resolve dari palet gelap, strip putih hilang.
+#  3) v4 2027-01-01 — tema terang benar-benar jalan lagi: LIGHT dipetakan
+#     kembali ke 1 (MODE_NIGHT_NO). Versi sebelumnya memetakan LIGHT -> YES
+#     (selalu gelap) karena palet terang belum lengkap — mode terang
+#     menampilkan sisa config terang asli 1FTunnel (windowBackground putih,
+#     ikon status bar tak terlihat). Kini palet TERANG lengkap tersedia
+#     (blok palet v4 di atas + semua drawable @color), jadi LIGHT aman.
 #     Catatan teknis: di smali method c, konstanta v1=0x2 (MODE_NIGHT_YES)
 #     dan v2=0x1 (MODE_NIGHT_NO) — terverifikasi dari h/e0.u (mode 1 ->
 #     uiMode 0x10 NO, mode 2 -> uiMode 0x20 YES).
@@ -1487,15 +1536,12 @@ new = ":cond_2\n    move p0, v1\n\n    :goto_0"
 assert b.count(old) == 1, "blok mapping SYSTEM tidak unik di method c"
 b = b.replace(old, new, 1)
 
-#  3) LIGHT -> MODE_NIGHT_YES (2) — mode terang dinonaktifkan, selalu gelap
-old_light = ":cond_1\n    move p0, v2\n\n    goto :goto_0"
-new_light = ":cond_1\n    move p0, v1\n\n    goto :goto_0"
-assert b.count(old_light) == 1, "blok mapping LIGHT tidak unik di method c"
-b = b.replace(old_light, new_light, 1)
-assert "move p0, v2" not in b, "masih ada cabang LIGHT -> MODE_NIGHT_NO di method c"
+#  3) LIGHT TETAP -> MODE_NIGHT_NO (1) — v4 2027-01-01: tema terang aktif
+light_no = ":cond_1\n    move p0, v2\n\n    goto :goto_0"
+assert b.count(light_no) == 1, "blok mapping LIGHT (MODE_NIGHT_NO) tidak ada/diubah di method c"
 c = c[:m.start()] + b + c[m.end():]
 open(p, "w", encoding="utf-8").write(c)
-print("   p3/w: ThemeMode SYSTEM & LIGHT -> MODE_NIGHT_YES (selalu gelap)")
+print("   p3/w: SYSTEM -> MODE_NIGHT_YES; LIGHT -> MODE_NIGHT_NO (tema terang aktif)")
 PY
 # verifikasi mode gelap default — build gagal kalau patch tidak lengkap
 if grep -rq "ThemeMode;->SYSTEM" smali*/com/oneftunnel/app/data/model/AppSettings.smali 2>/dev/null; then
@@ -1505,7 +1551,7 @@ cnt=$(grep -h "ThemeMode;->DARK" smali*/com/oneftunnel/app/data/model/AppSetting
 [ "$cnt" -ge 3 ] || { echo "ERROR: default DARK AppSettings tidak lengkap ($cnt/3)" >&2; exit 1; }
 grep -q "move p0, v1" smali*/p3/w.smali \
   || { echo "ERROR: mapping SYSTEM->MODE_NIGHT_YES tidak ada di p3/w" >&2; exit 1; }
-echo "   mode gelap default + toggle terang dinonaktifkan (selalu gelap): terpasang"
+echo "   default gelap (SYSTEM/DARK -> MODE_NIGHT_YES) + LIGHT -> MODE_NIGHT_NO: terpasang"
 
 echo "==> set versionCode + versionName (monoton naik antar build yang dipublish)"
 # Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
