@@ -91,9 +91,24 @@ public final class AppUpdater {
     private static int C_CYAN;
     private static int C_YELLOW;
     private static int C_LINE;
+    private static int C_CARD; // kartu banner: gelap di mode gelap, putih di terang
+
+    // v4.2 2027-01-01: pemanggil BISA memaksa mode (halaman Config Otomatis
+    // mengikuti toggle bulan aplikasi, bukan uiMode sistem — extra
+    // aptunnel_night). null = ikut uiMode Context seperti biasa. WAJIB
+    // dilepas lagi pemanggil (setNightOverride(null)) saat layarnya ditutup,
+    // karena nilainya statik.
+    private static volatile Boolean nightOverride = null;
+
+    /** Paksa palet banner/dialog update mengikuti mode halaman pemanggil. */
+    public static void setNightOverride(Boolean night) {
+        nightOverride = night;
+    }
 
     private static void applyPalette(Context ctx) {
-        boolean night = (ctx.getResources().getConfiguration().uiMode
+        boolean night = (nightOverride != null)
+                ? nightOverride.booleanValue()
+                : (ctx.getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         if (night) {
@@ -105,6 +120,7 @@ public final class AppUpdater {
             C_CYAN = 0xFF35E05C;
             C_YELLOW = 0xFFFFE14D;
             C_LINE = 0xFF2FE262;
+            C_CARD = 0xF20D2417;
         } else {
             C_PANEL = 0xFFFFFFFF;
             C_TEXT = 0xFF182019;
@@ -114,6 +130,7 @@ public final class AppUpdater {
             C_CYAN = 0xFF16A34A;
             C_YELLOW = 0xFF9A6C00;
             C_LINE = 0xFF1FB356;
+            C_CARD = 0xF2FFFFFF;
         }
     }
 
@@ -347,7 +364,9 @@ public final class AppUpdater {
         LinearLayout wrap = new LinearLayout(act);
         wrap.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable card = new GradientDrawable();
-        card.setColor(0xF20D2417);
+        // v4.2: ikut mode — dulu gelap permanen 0xF20D2417, teks palet
+        // terang jadi gelap-di-kartu-gelap (tak terbaca) di mode terang.
+        card.setColor(C_CARD);
         card.setCornerRadius(dp(act, 18));
         card.setStroke(2, C_LINE);
         wrap.setBackground(card);

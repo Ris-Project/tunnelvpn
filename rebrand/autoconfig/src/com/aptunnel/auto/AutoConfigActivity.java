@@ -250,6 +250,42 @@ public class AutoConfigActivity extends Activity {
                 ? ini.getBooleanExtra("aptunnel_night", sysNight) : sysNight;
         applyPalette(night);
 
+        // ==== v4.2 2027-01-01: STATUS BAR & NAV BAR IKUT TEMA HALAMAN ====
+        // Halaman ini Activity biasa yang mewarisi tema TERANG aplikasi dasar;
+        // di mode gelap ikon status bar tetap GELAP di atas latar gelap
+        // (jam/baterai tidak kelihatan — laporan pemilik 2027-01-01) dan
+        // navigation bar bawah tetap abu-abu TERANG. Kini warna kedua bar
+        // dan terang/gelapnya ikonnya dipaksa mengikuti palet halaman:
+        // gelap -> bar C_BG gelap + ikon putih; terang -> bar C_BG terang
+        // + ikon gelap. (Android 15+ edge-to-edge: bar transparan, latar
+        // C_BG memang sudah kelihatan di belakangnya — cukup ikonnya.)
+        Window win = getWindow();
+        if (Build.VERSION.SDK_INT >= 21) {
+            win.addFlags(android.view.WindowManager.LayoutParams
+                    .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            win.setStatusBarColor(C_BG);
+            win.setNavigationBarColor(C_BG);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController ic = win.getInsetsController();
+            if (ic != null) {
+                int light = android.view.WindowInsetsController
+                        .APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController
+                        .APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ic.setSystemBarsAppearance(night ? 0 : light, light);
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) {
+                lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            View decor = win.getDecorView();
+            decor.setSystemUiVisibility(night
+                    ? (decor.getSystemUiVisibility() & ~lightFlags)
+                    : (decor.getSystemUiVisibility() | lightFlags));
+        }
+
         // ==== tema POLOS: latar warna solid flat, TANPA gambar latar ====
         // (autoconfig_bg.png tidak dipasang lagi — permintaan pemilik
         // 2026-12-31 'ganti tampilan polos')
@@ -622,6 +658,10 @@ public class AutoConfigActivity extends Activity {
         // banner "Update Aplikasi Tersedia" muncul otomatis di paling atas
         // layar ini (unduh APK langsung di aplikasi, tanpa browser).
         try {
+            // v4.2: banner/dialog update ikut mode HALAMAN INI (toggle bulan
+            // aplikasi), bukan uiMode sistem — sama seperti palet layar, jadi
+            // kartunya tidak putih di halaman gelap / gelap di halaman putih.
+            AppUpdater.setNightOverride(Boolean.valueOf(night));
             AppUpdater.attachBanner(this, root, 0);
         } catch (Throwable ignore) { /* fitur update opsional */ }
 
@@ -909,6 +949,17 @@ public class AutoConfigActivity extends Activity {
     private int dp(int v) {
         float s = getResources().getDisplayMetrics().density;
         return Math.round(v * s);
+    }
+
+    @Override
+    protected void onDestroy() {
+        // Lepas paksaan mode banner update (override-nya STATIK — jangan
+        // bocor ke layar lain: Beranda/dialog update harus kembali mengikuti
+        // mode Context masing-masing).
+        try {
+            AppUpdater.setNightOverride(null);
+        } catch (Throwable ignore) { /* fitur update opsional */ }
+        super.onDestroy();
     }
 
     /** ID resource drawable berdasarkan nama (aset tema dipasang rebrand.sh);
@@ -1219,10 +1270,13 @@ public class AutoConfigActivity extends Activity {
                             if (fErr.startsWith("worker=HTTP 404") && !fErr.contains("; ")) {
                                 statusView.setText("Server admin belum berisi config (worker belum aktif). Admin kirim config lewat Bot Telegram dulu, lalu buka lagi layar ini.");
                             } else if (hasLocal) {
-                                // warna amber: semua sumber gagal — daftar tersimpan
-                                // tetap tampil; detail per sumber memudahkan diagnosa
-                                // (mis. WiFi berhasil, data kuota diblokir operator)
-                                statusView.setTextColor(0xFFE7C26A);
+                                // warna amber IKUT MODE (C_WARN): emas terang
+                                // di mode gelap, emas gelap terbaca di pill
+                                // putih mode terang — daftar tersimpan
+                                // tetap tampil; detail per sumber memudahkan
+                                // diagnosa (mis. WiFi berhasil, data kuota
+                                // diblokir operator)
+                                statusView.setTextColor(C_WARN);
                                 statusView.setText("Tidak bisa menghubungi server admin \u2014 config tersimpan tetap tampil di bawah. Coba WiFi / buka lagi layar ini nanti / matikan VPN sementara. Detail: " + fErr);
                             } else {
                                 statusView.setText("Gagal mengambil daftar (" + SOURCES.length
@@ -1399,7 +1453,10 @@ public class AutoConfigActivity extends Activity {
                 } catch (Throwable t) { /* lanjut ke config berikutnya */ }
             }
             if (fresh > 0) {
-                statusView.setTextColor(0xFFE7EDE9);
+                // v4.2: dulu 0xFFE7EDE9 (putih permanen) — di pill PUTIH mode
+                // terang teks "Total: N config ( N baru )" tidak terlihat.
+                // Kini ikut palet: terang di mode gelap, gelap di mode terang.
+                statusView.setTextColor(C_TEXT);
                 statusView.setText(totalText(items.size(), fresh));
             } else {
                 statusView.setTextColor(C_DIM);
@@ -1542,7 +1599,7 @@ public class AutoConfigActivity extends Activity {
             TextView dup = new TextView(this);
             dup.setText("Link sama persis dengan config lain (" + dupCount
                     + "x) \u2014 dipasang hanya jadi 1 config. Ganti link salah satunya.");
-            dup.setTextColor(0xFFE7C26A);
+            dup.setTextColor(C_WARN); // ikut mode (dulu emas permanen)
             dup.setTextSize(11f);
             dup.setPadding(0, dp(5), 0, 0);
             rightCol.addView(dup, new LinearLayout.LayoutParams(
@@ -1575,7 +1632,7 @@ public class AutoConfigActivity extends Activity {
             if (hasDate && hasNote) {
                 View sep = new View(this);
                 GradientDrawable sepBg = new GradientDrawable();
-                sepBg.setColor(0x55FFFFFF);
+                sepBg.setColor(C_PANEL_STROKE); // ikut mode (dulu putih 0x55FFFFFF)
                 sep.setBackground(sepBg);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(1), dp(14));
                 slp.leftMargin = dp(10);
@@ -1591,7 +1648,7 @@ public class AutoConfigActivity extends Activity {
                 }
                 TextView note = new TextView(this);
                 note.setText(it.note);
-                note.setTextColor(0xFFBFD4C6);
+                note.setTextColor(C_DIM); // ikut mode (dulu 0xFFBFD4C6 — tak terbaca di kartu putih)
                 note.setTextSize(12f);
                 note.setMaxLines(2);
                 note.setEllipsize(TextUtils.TruncateAt.END);
