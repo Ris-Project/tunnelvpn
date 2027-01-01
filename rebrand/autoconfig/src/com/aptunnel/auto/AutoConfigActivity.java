@@ -222,6 +222,9 @@ public class AutoConfigActivity extends Activity {
 
     private final List<Item> items = new ArrayList<Item>();
     private boolean hasLocal = false;
+    // handler crash bawaan sebelum halaman ini menggantinya (dipulihkan di
+    // onDestroy supaya layar lain tidak terpengaruh)
+    private Thread.UncaughtExceptionHandler prevCrashHandler;
     // tanggal "updated" dari daftar yang SEDANG ditampilkan — dipakai agar
     // mirror/cache yang lebih lama tidak menimpa daftar yang lebih baru
     private String shownUpdated = "";
@@ -250,41 +253,99 @@ public class AutoConfigActivity extends Activity {
                 ? ini.getBooleanExtra("aptunnel_night", sysNight) : sysNight;
         applyPalette(night);
 
-        // ==== v4.2 2027-01-01: STATUS BAR & NAV BAR IKUT TEMA HALAMAN ====
+        // ==== v4.2.1 2027-01-01: STATUS BAR & NAV BAR IKUT TEMA HALAMAN ====
         // Halaman ini Activity biasa yang mewarisi tema TERANG aplikasi dasar;
         // di mode gelap ikon status bar tetap GELAP di atas latar gelap
         // (jam/baterai tidak kelihatan — laporan pemilik 2027-01-01) dan
-        // navigation bar bawah tetap abu-abu TERANG. Kini warna kedua bar
-        // dan terang/gelapnya ikonnya dipaksa mengikuti palet halaman:
-        // gelap -> bar C_BG gelap + ikon putih; terang -> bar C_BG terang
-        // + ikon gelap. (Android 15+ edge-to-edge: bar transparan, latar
-        // C_BG memang sudah kelihatan di belakangnya — cukup ikonnya.)
-        Window win = getWindow();
-        if (Build.VERSION.SDK_INT >= 21) {
-            win.addFlags(android.view.WindowManager.LayoutParams
-                    .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            win.setStatusBarColor(C_BG);
-            win.setNavigationBarColor(C_BG);
-        }
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController ic = win.getInsetsController();
-            if (ic != null) {
-                int light = android.view.WindowInsetsController
-                        .APPEARANCE_LIGHT_STATUS_BARS
-                        | android.view.WindowInsetsController
-                        .APPEARANCE_LIGHT_NAVIGATION_BARS;
-                ic.setSystemBarsAppearance(night ? 0 : light, light);
+        // navigation bar bawah tetap abu-abu TERANG.
+        // v4.2.1 (laporan pemilik 'terus berhenti' saat buka halaman):
+        // SEMUA operasi bar dibungkus try/catch dan WindowInsetsController
+        // dipanggil lewat REFLEKSI (tanpa referensi kelas langsung) supaya
+        // tidak ada risiko gagal-verifikasi di ROM tertentu — bar hanyalah
+        // kosmetik, TIDAK BOLEH bikin halaman crash.
+        final Window win = getWindow();
+        try {
+            if (Build.VERSION.SDK_INT >= 21) {
+                win.addFlags(android.view.WindowManager.LayoutParams
+                        .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                win.setStatusBarColor(C_BG);
+                win.setNavigationBarColor(C_BG);
             }
-        } else if (Build.VERSION.SDK_INT >= 23) {
-            int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if (Build.VERSION.SDK_INT >= 26) {
-                lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        } catch (Throwable ignore) { /* kosmetik — abaikan */ }
+        try {
+            if (Build.VERSION.SDK_INT >= 23) {
+                // flag legacy: masih diterjemahkan sistem ke tampilan ikon
+                // baru di semua Android (23+) — jalur paling aman
+                int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    lightFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                View decor = win.getDecorView();
+                decor.setSystemUiVisibility(night
+                        ? (decor.getSystemUiVisibility() & ~lightFlags)
+                        : (decor.getSystemUiVisibility() | lightFlags));
+                if (Build.VERSION.SDK_INT >= 30) {
+                    // controller hanya tersedia SETELAH window terpasang —
+                    // di onCreate masih null, jadi dijadwalkan lewat post().
+                    // Dipanggil via refleksi: kelas WindowInsetsController
+                    // tidak pernah disebut langsung di dex.
+                    decor.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                Object ic = android.view.Window.class
+                                        .getMethod("getInsetsController")
+                                        .invoke(win);
+                                if (ic == null) return;
+                                Class<?> wic = Class.forName(
+                                        "android.view.WindowInsetsController");
+                                int light = wic.getField(
+                                        "APPEARANCE_LIGHT_STATUS_BARS").getInt(null)
+                                        | wic.getField(
+                                        "APPEARANCE_LIGHT_NAVIGATION_BARS").getInt(null);
+                                ic.getClass().getMethod("setSystemBarsAppearance",
+                                        int.class, int.class)
+                                        .invoke(ic, night ? 0 : light, light);
+                            } catch (Throwable ignore) { /* kosmetik */ }
+                        }
+                    });
+                }
             }
-            View decor = win.getDecorView();
-            decor.setSystemUiVisibility(night
-                    ? (decor.getSystemUiVisibility() & ~lightFlags)
-                    : (decor.getSystemUiVisibility() | lightFlags));
-        }
+        } catch (Throwable ignore) { /* kosmetik — abaikan */ }
+
+        // ==== v4.2.1: PELACAK CRASH HALAMAN INI (diagnosa 'terus berhenti')
+        // Kalau ada error yang lolos, jejaknya DISIMPAN ke file dan 1 baris
+        // penyebabnya muncul di Toast — lalu handler bawaan tetap dipanggil
+        // supaya dialog sistem tetap tampil seperti biasa.
+        final Thread.UncaughtExceptionHandler prevCrash =
+                Thread.getDefaultUncaughtExceptionHandler();
+        prevCrashHandler = prevCrash;
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    java.io.StringWriter sw = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(sw));
+                    String trace = sw.toString();
+                    try {
+                        java.io.File dir = getExternalFilesDir("logs");
+                        if (dir != null) {
+                            java.io.PrintWriter pw = new java.io.PrintWriter(
+                                    new java.io.File(dir, "crash_config.txt"));
+                            pw.print(trace);
+                            pw.close();
+                        }
+                    } catch (Throwable ignore) { }
+                    try {
+                        Toast.makeText(AutoConfigActivity.this,
+                                "APTunnel error: " + e.getClass().getSimpleName()
+                                        + " " + e.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    } catch (Throwable ignore) { }
+                } catch (Throwable ignore) { }
+                if (prevCrash != null) prevCrash.uncaughtException(t, e);
+            }
+        });
 
         // ==== tema POLOS: latar warna solid flat, TANPA gambar latar ====
         // (autoconfig_bg.png tidak dipasang lagi — permintaan pemilik
@@ -959,6 +1020,11 @@ public class AutoConfigActivity extends Activity {
         try {
             AppUpdater.setNightOverride(null);
         } catch (Throwable ignore) { /* fitur update opsional */ }
+        // pulihkan handler crash bawaan (pelacak crash hanya untuk halaman ini)
+        if (prevCrashHandler != null) {
+            Thread.setDefaultUncaughtExceptionHandler(prevCrashHandler);
+            prevCrashHandler = null;
+        }
         super.onDestroy();
     }
 
