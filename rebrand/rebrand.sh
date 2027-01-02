@@ -96,37 +96,97 @@ open(p, "w").write(c)
 print("   x3/k: e(TunnelConfig), c(), d(Z) -> selalu true (cek signature di-bypass)")
 PY
 
-echo "==> patch konstanta SHA-256 sertifikat di native lib & smali (fix ekspor/impor 'Invalid config.')"
-# AKAR MASALAH: liboneftunnel-security.so memverifikasi sertifikat APK
-# langsung di level NATIVE — membaca /base.apk, parsing APK Signing Block,
-# menghitung SHA-256 sertifikat lalu membandingkannya dengan konstanta hex
-# milik 1FTunnel asli. Patch smali e()/c()/d(Z) di atas TIDAK menetralkan
-# ini, sehingga NativeSecurity.encrypt/decrypt tetap melempar
-# InvalidConfigException -> toast "Invalid config." saat ekspor/impor.
-# SOLUSI: ganti konstanta hex 64-char dengan SHA-256 sertifikat keystore
-# yang dipakai menandatangani build ini (dihitung otomatis di workflow CI
-# dan dikirim lewat env SIGNING_CERT_SHA256). Panjang string sama (64 char)
-# jadi patch in-place aman (offset adr/adrp tidak berubah).
+echo "==> patch konstanta SHA-256 sertifikat di native lib & smali (fix ekspor/impor + fix SlowDNS)"
+# TIGA titik verifikasi sertifikat APK harus di-re-pin ke keystore build ini
+# (semuanya membandingkan SHA-256 sertifikat signing dengan hash 1FTunnel
+# asli d5d66658...327d589):
+#
+# 1) HEX ASCII 64-char — liboneftunnel-security.so: NativeSecurity.encrypt/
+#    decrypt membaca /base.apk, parsing APK Signing Block, membandingkan hash
+#    sertifikat. Tanpa patch: toast "Invalid config." saat ekspor/impor
+#    (sudah diperbaiki sejak rebrand pertama).
+#
+# 2) HEX ASCII 64-char — smali/x3/k.smali g(): membandingkan hash sertifikat
+#    RUNTIME (PackageManager) + SHA-256 FILE libhev/libxray/libdnstt hasil
+#    ekstraksi terhadap konstanta. Tanpa patch: cek integritas g() gagal.
+#
+# 3) 32 BYTE MENTAH (raw big-endian) — libdnstt.so (FIX 2027-01-02, permintaan
+#    pemilik "kalo di aplikasi yang di dalam file rebrand/base masih bisa ko
+#    slowdns coba perbaiki lagi semuah"): engine SlowDNS dijalankan sebagai
+#    PROSES ANAK dan memverifikasi APK SENDIRI — membaca base.apk (dua
+#    direktori di atas nativeLibraryDir), parsing APK Signing Block, lalu
+#    membandingkan SHA-256 sertifikat dengan 32 byte mentah yang tertanam.
+#    Tanpa patch ini SEMUA engine SlowDNS langsung mati di APK re-signed:
+#    "SlowDNS engine exited before connecting (exit code 1)" di tiap resolver
+#    — dialami SEMUA build re-signed sejak rebrand pertama (hanya titik 1
+#    yang pernah di-re-pin). Bukti: raw hash ditemukan tepat 1x di kedua ABI
+#    + string "/base.apk" ada di libdnstt.so, dan APK ASLI (rebrand/base)
+#    dengan config yang sama LANCAR.
+#
+# Konsekuensi titik 3: isi FILE libdnstt.so berubah -> hash file di g()
+# (d4159e14... utk arm64, 2eb6a277... utk armeabi) ikut diperbarui ke hash
+# file hasil patch, supaya cek integritas g() tetap lulus seperti APK asli.
+# libhev/libxray TIDAK tersentuh — konstanta hash filenya dibiarkan.
+#
+# Semua patch in-place panjang identik (64 char / 32 byte) — offset
+# instruksi adr/adrp di native tidak bergeser.
 if [ -z "${SIGNING_CERT_SHA256:-}" ]; then
-  echo "   WARNING: SIGNING_CERT_SHA256 tidak diset — cek sertifikat native tetap memakai hash 1FTunnel asli (build lokal unsigned)"
+  echo "   WARNING: SIGNING_CERT_SHA256 tidak diset — cek sertifikat native tetap memakai hash 1FTunnel asli (build lokal unsigned; SlowDNS/ekspor-impor hanya utk verifikasi UI)"
 else
   python3 - "$WORK/src" "$SIGNING_CERT_SHA256" <<'PY'
-import glob, os, re, sys
+import glob, hashlib, os, re, sys
 root, new_hash = sys.argv[1], sys.argv[2].strip().lower()
 assert re.fullmatch(r"[0-9a-f]{64}", new_hash), \
     "SIGNING_CERT_SHA256 harus 64 karakter hex lowercase, dapat: %r" % new_hash
-OLD = b"d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589"
-NEW = new_hash.encode()
-targets = sorted(glob.glob(os.path.join(root, "lib", "*", "liboneftunnel-security.so"))) \
+
+OLD_HEX = b"d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589"
+NEW_HEX = new_hash.encode()
+OLD_RAW = bytes.fromhex("d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589")
+NEW_RAW = bytes.fromhex(new_hash)
+# konstanta hash FILE libdnstt asli di g() (terverifikasi = SHA-256 file base)
+DNSTT_FILE_HASH = {"arm64-v8a": "d4159e146a04cf8a9f1efa06efdcb41b6194effa30b1c8ecfb0e0db62c6c6527",
+                   "armeabi-v7a": "2eb6a2774566268a2dc1eaabb5b5dac3b8c69e58cee6f545384838f56559e490"}
+
+# --- 1) hex ASCII: liboneftunnel-security.so + x3/k.smali ---
+targets_hex = sorted(glob.glob(os.path.join(root, "lib", "*", "liboneftunnel-security.so"))) \
         + [os.path.join(root, "smali", "x3", "k.smali")]
-assert targets, "target patch hash sertifikat tidak ditemukan"
-for p in targets:
-    assert os.path.exists(p), f"target hilang: {p}"
+assert targets_hex, "target patch hash sertifikat tidak ditemukan"
+for p in targets_hex:
     data = open(p, "rb").read()
-    n = data.count(OLD)
-    assert n == 1, f"{os.path.relpath(p, root)}: konstanta hash ditemukan {n}x (harus tepat 1x)"
-    open(p, "wb").write(data.replace(OLD, NEW))
-    print(f"   {os.path.relpath(p, root)}: hash sertifikat -> {new_hash}")
+    n = data.count(OLD_HEX)
+    assert n == 1, f"{os.path.relpath(p, root)}: konstanta hash hex ditemukan {n}x (harus tepat 1x)"
+    open(p, "wb").write(data.replace(OLD_HEX, NEW_HEX))
+    print(f"   {os.path.relpath(p, root)}: hash sertifikat (hex) -> {new_hash}")
+
+# --- 2)+3) raw 32 byte di libdnstt.so + konstanta file-hash g() menyesuaikan ---
+ks_path = os.path.join(root, "smali", "x3", "k.smali")
+ks = open(ks_path, "rb").read()
+for abi, const_old in DNSTT_FILE_HASH.items():
+    lib = os.path.join(root, "lib", abi, "libdnstt.so")
+    assert os.path.exists(lib), f"lib/{abi}/libdnstt.so tidak ada — engine SlowDNS wajib ada"
+    data = open(lib, "rb").read()
+    # pra-cek: file base memang cocok dengan konstanta g() (base APK berganti = abort)
+    pre = hashlib.sha256(data).hexdigest()
+    assert pre == const_old, \
+        f"lib/{abi}/libdnstt.so: hash file {pre} != konstanta g() {const_old} — base APK berubah?"
+    n = data.count(OLD_RAW)
+    assert n == 1, f"lib/{abi}/libdnstt.so: hash mentah ditemukan {n}x (harus tepat 1x)"
+    patched = data.replace(OLD_RAW, NEW_RAW)
+    open(lib, "wb").write(patched)
+    new_file_hash = hashlib.sha256(patched).hexdigest()
+    m = ks.count(const_old.encode())
+    assert m == 1, f"x3/k.smali: konstanta file-hash {abi} ditemukan {m}x (harus tepat 1x)"
+    ks = ks.replace(const_old.encode(), new_file_hash.encode())
+    print(f"   lib/{abi}/libdnstt.so: hash sertifikat (32 byte mentah) -> {new_hash}; "
+          f"g() file-hash -> {new_file_hash}")
+open(ks_path, "wb").write(ks)
+
+# --- verifikasi akhir: hash lama HABIS di semua bentuk ---
+for p in sorted(glob.glob(os.path.join(root, "lib", "*", "*.so"))):
+    d = open(p, "rb").read()
+    assert OLD_HEX not in d, f"{p}: masih ada hash hex lama"
+    assert OLD_RAW not in d, f"{p}: masih ada hash mentah lama"
+print("   verifikasi: 0 sisa hash sertifikat lama (hex + mentah) di semua native lib")
 PY
 fi
 

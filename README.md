@@ -41,6 +41,22 @@ versi **0.7.30 (159)** dan **minSdk 21** (permintaan pemilik 2027-01-02).
   mengirimnya via `SIGNING_CERT_SHA256`; konstanta hex 64-char diganti
   in-place (offset tidak berubah). Ekspor/impor config jalan dan file config
   komunitas 1FTunnel tetap terdekripsi;
+- **FIX SLOWDNS (2027-01-02)** — engine SlowDNS `libdnstt.so` dijalankan
+  sebagai PROSES ANAK dan memverifikasi APK sendiri: membaca `base.apk`
+  (dua direktori di atas `nativeLibraryDir`), parsing APK Signing Block,
+  lalu membandingkan SHA-256 sertifikat dengan **32 byte mentah** yang
+  tertanam (beda bentuk dari hex ASCII di liboneftunnel-security.so —
+  itulah kenapa lolos dari patch lama). Tanpa patch ini SEMUA engine
+  SlowDNS langsung mati di APK re-signed: `SlowDNS engine exited before
+  connecting (exit code 1)` di tiap resolver — dialami semua build
+  re-signed sejak rebrand pertama, sementara APK asli di `rebrand/base`
+  lancar (laporan pemilik 2027-01-02). `rebrand.sh` kini juga menukar
+  32 byte mentah itu dengan byte hash sertifikat keystore CI, DAN
+  memperbarui konstanta hash FILE libdnstt di `x3/k.smali g()`
+  (`d4159e14…`/`2eb6a277…` → hash file hasil patch, pra-cek hash asli
+  divalidasi dulu) supaya cek integritas `g()` tetap lulus seperti APK
+  asli. CI memverifikasi raw hash baru ADA dan raw hash lama HILANG di
+  kedua ABI;
 - **Fitur CONFIG GRATIS**:
   - tab ke-3 nav bawah: **Beranda | Config | Config Gratis** (item tanpa id,
     ikon `ic_nav_free` senada warna ikon asli, dispatch via patch

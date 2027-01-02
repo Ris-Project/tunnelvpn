@@ -131,6 +131,24 @@ jobs:
             echo "::error::Konstanta hash sertifikat native belum ter-patch"
             exit 1
           fi
+          # sanity: engine SlowDNS (libdnstt.so) — FIX 2027-01-02: hash
+          # sertifikat 32-BYTE MENTAH harus re-pin ke keystore build ini.
+          # Tanpa ini engine SlowDNS memverifikasi APK sendiri (baca
+          # /base.apk), menolak APK re-signed, dan exit code 1 sebelum
+          # konek ("SlowDNS engine exited before connecting") — bug semua
+          # build re-signed sejak rebrand pertama.
+          python3 - "$SIGNING_CERT_SHA256" <<'PY'
+          import binascii, sys, zipfile
+          new = binascii.unhexlify(sys.argv[1].strip().lower())
+          old = binascii.unhexlify("d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589")
+          z = zipfile.ZipFile("rebrand/1FTunnel.apk")
+          for abi in ("arm64-v8a", "armeabi-v7a"):
+              d = z.read("lib/%s/libdnstt.so" % abi)
+              assert new in d, f"libdnstt {abi}: hash mentah BARU tidak ditemukan - SlowDNS akan ditolak"
+              assert old not in d, f"libdnstt {abi}: hash mentah ASLI masih ada - SlowDNS akan ditolak"
+              print(f"libdnstt.so {abi}: re-pin hash sertifikat mentah OK")
+          print("Engine SlowDNS (dnstt): verifikasi signature ikut keystore build - OK")
+          PY
 
       - name: Sanity APK (rollback 1FTunnel asli + Config Gratis)
         run: |
