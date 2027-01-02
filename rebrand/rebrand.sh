@@ -86,6 +86,17 @@ find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.jenl/g' 
 # (c) handle Telegram lama + kredit developer -> JETunnel / channel WA
 #     (Beranda f4/a, Tentang a4/a+a4/b, teks privacy/terms di strings)
 find res -path '*/values*/strings.xml' -exec sed -i -e 's/Telegram @OneFTunnel atau grup @Oneftnl\./Channel WhatsApp JETunnel./g' -e 's/Telegram @OneFTunnel or the @Oneftnl group\./JETunnel WhatsApp channel./g' -e 's/@OneFTunnel/Channel WhatsApp JETunnel/g' {} +
+#     judul & tombol channel (permintaan pemilik 2027-01-02, screenshot
+#     Beranda bagian "Developer & komunitas": "bagian ini bukn channel
+#     telegram tapi channel whatsapp yang sesuai"): SEMUA sisa kata
+#     'Telegram' di strings pengguna -> 'WhatsApp' — mencakup judul
+#     "Channel Telegram resmi" -> "Channel WhatsApp resmi", tombol
+#     "Buka Channel Telegram" -> "Buka Channel WhatsApp", toast "buka
+#     channel Telegram", dan teks kebijakan privasi "Tombol Telegram dan
+#     toko" -> "Tombol WhatsApp dan toko". (Nama string resource lowercase
+#     seperti about_official_telegram TIDAK tersentuh — case-sensitive,
+#     referensi @string/ dari layout tetap valid.)
+find res -path '*/values*/strings.xml' -exec sed -i 's/Telegram/WhatsApp/g' {} +
 find res -name '*.xml' -exec grep -l "1FORCR" {} + | xargs -r sed -i 's/by 1FORCR/by RiswanTSM/g; s/1FORCR/JETunnel/g'
 grep -rl "1FORCR" smali* | xargs -r sed -i 's/Developer: 1FORCR/Developer: RiswanTSM/g; s/1FORCR/JETunnel/g'
 #     link t.me/OneFTunnel (Beranda + halaman Tentang) -> channel WhatsApp
@@ -604,6 +615,11 @@ fi
 if grep -rq "OneFTunnel\|Oneftnl" res/values*/strings.xml 2>/dev/null; then
   echo "ERROR: masih ada handle Telegram lama di strings:" >&2
   grep -rl "OneFTunnel\|Oneftnl" res/values*/strings.xml | head -3 >&2
+  exit 1
+fi
+if grep -rq "Telegram" res/values*/strings.xml 2>/dev/null; then
+  echo "ERROR: masih ada teks 'Telegram' di strings (harus WhatsApp):" >&2
+  grep -rl "Telegram" res/values*/strings.xml | head -3 >&2
   exit 1
 fi
 if grep -rq "1FORCR" res smali* 2>/dev/null; then

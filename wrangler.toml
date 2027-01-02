@@ -30,6 +30,15 @@ keep_vars = true
 [vars]
 # ID Telegram admin (yang boleh mengirim config ke bot)
 ADMIN_ID = "7545471466"
+# TOKEN BOT BARU (permintaan pemilik 2027-01-02: bot @Jetunnelbot, dengan
+# auto setWebhook). Dipakai worker dengan PRIORITAS di atas secret
+# dashboard BOT_TOKEN lama (lihat src/worker.js: botToken(env) membaca
+# BOT_TOKEN_TG dulu) — jadi deploy otomatis pada tiap push langsung
+# mengaktifkan bot baru tanpa perlu buka dashboard. Repo ini PRIVATE,
+# jadi token aman di sini; kalau repo dijadikan publik, pindahkan nilai
+# ini ke dashboard (Workers > tunnelvpn > Settings > Variables and
+# Secrets > Secret BOT_TOKEN_TG) lalu hapus dari file ini.
+BOT_TOKEN_TG = "9247149967:AAGVN7dMOMgWlRjkrcUDJmed9JTOJu4FDrA"
 
 # Opsional: kalau diisi sebagai secret (FETCH_KEY), APK wajib memuat
 # ?key=... saat mengambil /config — default terbuka.

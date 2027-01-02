@@ -62,6 +62,14 @@ const RELEASE_APK_URL =
 // channel WhatsApp admin (link Telegram lama sudah tidak dipakai era JETunnel)
 const WA_CHANNEL = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
 
+// TOKEN BOT (pemilik 2027-01-02: bot baru @Jetunnelbot): BOT_TOKEN_TG
+// (wrangler.toml [vars], ikut ter-deploy otomatis tiap push) dipakai
+// dengan PRIORITAS; secret dashboard BOT_TOKEN lama jadi cadangan —
+// nama sengaja BEDA supaya tidak konflik var/secret saat deploy.
+function botToken(env) {
+  return env.BOT_TOKEN_TG || env.BOT_TOKEN || "";
+}
+
 // ---------- util ----------
 
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -98,7 +106,7 @@ function esc(s) {
 }
 
 async function tg(env, method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+  const r = await fetch(`https://api.telegram.org/bot${botToken(env)}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body ?? {}),
@@ -131,7 +139,7 @@ async function sendDocument(env, chatId, filename, content, mime, caption) {
   fd.append("chat_id", String(chatId));
   if (caption) fd.append("caption", caption);
   fd.append("document", new Blob([content], { type: mime }), filename);
-  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, {
+  const r = await fetch(`https://api.telegram.org/bot${botToken(env)}/sendDocument`, {
     method: "POST",
     body: fd,
   });
@@ -372,7 +380,7 @@ function decodeQrFromRGBA(rgba, w, h) {
 async function downloadTgFile(env, fileId) {
   const gf = await tg(env, "getFile", { file_id: fileId });
   if (!gf.ok || !gf.result.file_path) throw new Error("getFile gagal: " + (gf.description || "?"));
-  const r = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${gf.result.file_path}`);
+  const r = await fetch(`https://api.telegram.org/file/bot${botToken(env)}/${gf.result.file_path}`);
   if (!r.ok) throw new Error("unduh file HTTP " + r.status);
   return await r.arrayBuffer();
 }
@@ -683,7 +691,7 @@ async function handleUpdate(env, request, update) {
   const chatId = String(msg.chat.id);
   const adminId = String(env.ADMIN_ID || DEFAULT_ADMIN_ID);
 
-  if (!env.BOT_TOKEN) {
+  if (!botToken(env)) {
     console.error("BOT_TOKEN belum diset (wrangler secret put BOT_TOKEN)");
     return;
   }
@@ -706,7 +714,7 @@ async function handleUpdate(env, request, update) {
 async function handleCallback(env, cb) {
   // hentikan "loading" di tombol apa pun hasilnya
   await tg(env, "answerCallbackQuery", { callback_query_id: cb.id });
-  if (!env.BOT_TOKEN) return;
+  if (!botToken(env)) return;
   const msg = cb.message;
   if (!msg || !msg.chat) return;
   const chatId = String(msg.chat.id);
@@ -798,7 +806,7 @@ export default {
 
     // ---- setWebhook otomatis ----
     if (path === "/setup" && request.method === "GET") {
-      if (!env.BOT_TOKEN) {
+      if (!botToken(env)) {
         return htmlResp("<h1>BOT_TOKEN belum diset</h1><p>Jalankan: <code>wrangler secret put BOT_TOKEN</code></p>", 500);
       }
       const origin = url.origin;
@@ -816,7 +824,7 @@ export default {
     if (path === "/" && request.method === "GET") {
       let count = "?";
       try { count = String((await getList(env)).configs.length); } catch (e) {}
-      const hasToken = env.BOT_TOKEN ? "ya" : "BELUM (wrangler secret put BOT_TOKEN)";
+      const hasToken = botToken(env) ? "ya" : "BELUM (wrangler secret put BOT_TOKEN)";
       return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>JETunnel Admin Bot</title></head>
 <body style="font-family:system-ui;max-width:640px;margin:40px auto;line-height:1.6">
 <h1>JETunnel Admin Bot</h1>

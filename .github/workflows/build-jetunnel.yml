@@ -16,11 +16,10 @@ name: Build JETunnel (rebrand + Config Gratis)
 #     hash sertifikat native) supaya APK yang di-sign keystore sendiri bisa
 #     konek & ekspor/impor, fitur Config Gratis era sebelumnya, AppUpdater,
 #     minSdk 21.
-# VERSI 0.8.1 (161): 161 > 160 -> pemakai build 0.8.0 (160) DITAWARI
-# update otomatis oleh AppUpdater (tombol aksi Config Gratis kini
-# disembunyikan — akses via tekan-tahun banner/kartu). 160 > 159 sudah
-# menjangkau build 1FTunnel-era; build era APTunnel (>= 296) tetap harus
-# install manual (uninstall dulu).
+# VERSI 0.8.2 (162): judul/tombol "Channel Telegram resmi"/"Buka
+# Channel Telegram" -> WhatsApp (Beranda, Developer & komunitas) + bot
+# baru @Jetunnelbot (BOT_TOKEN_TG di wrangler.toml, auto setWebhook via
+# /setup setelah deploy). 162 > 161: pemakai 0.8.1 ditawari update.
 # Nama secrets TETAP APTUNNEL_KEYSTORE_B64 / APTUNNEL_KS_PASS /
 # APTUNNEL_KEY_ALIAS / APTUNNEL_KEY_PASS (isi keystore lama tetap dipakai —
 # ganti nama secrets = harus set ulang di Settings dan build langsung gagal;
@@ -106,11 +105,11 @@ jobs:
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
           AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
-          # VERSI 0.8.1 (161) — tombol aksi Config Gratis DISSEMBUNYIKAN
-          # (permintaan pemilik 2027-01-02, akses via tekan-tahan).
-          # 161 > 160: pemakai build 0.8.0 ditawari update otomatis.
-          export ONEF_VERSION_CODE=161
-          export ONEF_VERSION_NAME="0.8.1"
+          # VERSI 0.8.2 (162) — "Channel Telegram resmi"/"Buka Channel
+          # Telegram" -> WhatsApp (Beranda). 162 > 161: pemakai 0.8.1
+          # ditawari update otomatis.
+          export ONEF_VERSION_CODE=162
+          export ONEF_VERSION_NAME="0.8.2"
           echo "versionCode build ini: $ONEF_VERSION_CODE ($ONEF_VERSION_NAME)"
           # dipersist utk langkah "Publish version.json"
           echo "ONEF_VERSION_CODE=$ONEF_VERSION_CODE" >> "$GITHUB_ENV"
@@ -414,8 +413,8 @@ jobs:
           #  1) asset version.json di GitHub Release "latest"
           #     (sama dengan lokasi APK yang diunduh)
           #  2) branch "release-info" -> update/version.json
-          VC="${ONEF_VERSION_CODE:-161}"
-          VN="${ONEF_VERSION_NAME:-0.8.1}"
+          VC="${ONEF_VERSION_CODE:-162}"
+          VN="${ONEF_VERSION_NAME:-0.8.2}"
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/JETunnel.apk"
           mkdir -p update
           printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \
