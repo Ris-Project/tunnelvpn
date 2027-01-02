@@ -65,13 +65,14 @@ grep -aq "autoconfig_logo" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat badge kartu (autoconfig_logo) — source lama?" >&2
   exit 1
 }
-# banner Password + Join Channel WA (foto pemilik 2026-12-28)
-grep -aq "Config ini berisi Password" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat banner 'Config ini berisi Password'" >&2
+# banner Beli Akun VPN Premium (permintaan pemilik 2027-01-02 — pengganti
+# banner Password + Join Channel yang dihapus dari beranda)
+grep -aq "Beli Akun VPN Premium" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat banner 'Beli Akun VPN Premium'" >&2
   exit 1
 }
-grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$OUT" || {
-  echo "ERROR: dex hasil tidak memuat link Channel WhatsApp (banner Join Channel)" >&2
+grep -aq "wa.me/6285888801241" "$OUT" || {
+  echo "ERROR: dex hasil tidak memuat link WA admin (wa.me banner Beli Premium)" >&2
   exit 1
 }
 grep -aq "autoconfig_lockwarn" "$OUT" || {
@@ -111,15 +112,12 @@ if grep -aq "com/aptunnel" "$OUT"; then
   echo "ERROR: dex masih memuat package com/aptunnel lama" >&2
   exit 1
 fi
-# Fitur PROMO WA DIHAPUS TOTAL (permintaan pemilik 2026-12-31 'hapus
-# beresihkan promo wa') — dex TIDAK BOLEH lagi memuat halaman PromoWaActivity
-# maupun link wa.me admin.
+# Halaman PROMO WA tetap TERHAPUS (permintaan pemilik 2026-12-31 'hapus
+# beresihkan promo wa') — dex TIDAK BOLEH lagi memuat PromoWaActivity.
+# Link wa.me admin kembali DISENGAJA lewat banner "Beli Akun VPN Premium"
+# (permintaan pemilik 2027-01-02); kehadirannya diwajibkan pada cek banner.
 grep -aq "PromoWaActivity" "$OUT" && {
   echo "ERROR: dex masih memuat PromoWaActivity — fitur Promo WA harus sudah dihapus total" >&2
-  exit 1
-}
-grep -aq "wa.me/6285888801241" "$OUT" && {
-  echo "ERROR: dex masih memuat link wa.me admin — fitur Promo WA harus sudah dihapus total" >&2
   exit 1
 }
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30

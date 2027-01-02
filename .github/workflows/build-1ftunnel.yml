@@ -40,8 +40,8 @@ jobs:
       - name: Compile Config Gratis + AppUpdater (javac + d8 -> classes3.dex)
         run: |
           # Fitur Config Gratis v7: daftar config dari Bot Telegram admin via
-          # Worker Cloudflare + banner 'Config ini berisi Password' + tombol
-          # Join Channel WA + tombol Donasi QRIS.
+          # Worker Cloudflare + banner 'Beli Akun VPN Premium' (wa.me admin)
+          # + tombol Donasi QRIS.
           # + AppUpdater — UPDATE APLIKASI DI DALAM APLIKASI: cek version.json
           #   (branch release-info, ditulis CI tiap build), banner/dialog
           #   update, unduh APK di aplikasi, dialog pemasangan.
@@ -222,13 +222,12 @@ jobs:
             echo "::error::classes3.dex tidak memuat URL Worker admin"
             exit 1
           fi
-          # anti-regresi Promo WA (dihapus total 2026-12-31)
+          # anti-regresi Promo WA (dihapus total 2026-12-31) — hanya halaman
+          # PromoWaActivity; link wa.me admin kembali disengaja sejak
+          # 2027-01-02 lewat banner "Beli Akun VPN Premium" (dicek positif
+          # pada blok banner di bawah)
           if unzip -p "$APK" classes3.dex | grep -aq "PromoWaActivity"; then
             echo "::error::classes3.dex masih memuat PromoWaActivity"
-            exit 1
-          fi
-          if unzip -p "$APK" classes3.dex | grep -aq "wa.me/6285888801241"; then
-            echo "::error::classes3.dex masih memuat link wa.me admin"
             exit 1
           fi
           if unzip -l "$APK" | grep -q "assets/configs_1ftunnel.json"; then
@@ -257,17 +256,18 @@ jobs:
             echo "::error::autoconfig_bg.png masih ada di APK — halaman memakai warna solid"
             exit 1
           fi
-          # banner Password + Join Channel WA (foto pemilik 2026-12-28)
-          if unzip -p "$APK" classes3.dex | grep -aq "Config ini berisi Password"; then
-            echo "Banner 'Config ini berisi Password' di classes3.dex: OK"
+          # banner Beli Akun VPN Premium (permintaan pemilik 2027-01-02 —
+          # pengganti banner Password + Join Channel yang dihapus dari beranda)
+          if unzip -p "$APK" classes3.dex | grep -aq "Beli Akun VPN Premium"; then
+            echo "Banner 'Beli Akun VPN Premium' di classes3.dex: OK"
           else
-            echo "::error::classes3.dex tidak memuat banner Password"
+            echo "::error::classes3.dex tidak memuat banner Beli Akun VPN Premium"
             exit 1
           fi
-          if unzip -p "$APK" classes3.dex | grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"; then
-            echo "Link Channel WhatsApp (banner Join Channel): OK"
+          if unzip -p "$APK" classes3.dex | grep -aq "wa.me/6285888801241"; then
+            echo "Link WA admin (wa.me, banner Beli Premium): OK"
           else
-            echo "::error::classes3.dex tidak memuat link Channel WhatsApp"
+            echo "::error::classes3.dex tidak memuat link WA admin wa.me/6285888801241"
             exit 1
           fi
           # nav bawah 3 tombol: Beranda | Config | Config Gratis
