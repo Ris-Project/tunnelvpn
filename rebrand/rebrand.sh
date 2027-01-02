@@ -1618,8 +1618,18 @@ if not vn:
 assert re.fullmatch(r"[0-9A-Za-z._-]+", vn), "APTUNNEL_VERSION_NAME aneh: %r" % vn
 c2, n2 = re.subn(r"versionName:\s*'?[^'\n]*'?", f"versionName: {vn}", c2, count=1)
 assert n2 == 1, "versionName tidak ditemukan di apktool.yml"
+# Perluas dukungan perangkat (permintaan pemilik 2027-01-02 "bisa install
+# untuk semua versi hp android"): minSdkVersion 24 (Android 7.0) -> 21
+# (Android 5.0). Batas aman terendah utk APK ini: native multidex
+# (classes.dex+classes2.dex+classes3.dex) butuh API 21+, AndroidX/Material
+# juga berbasis 21 — di bawah 21 app ter-install tapi pasti crash saat buka.
+# Guard SDK_INT di kode sudah benar (mis. NotificationChannel dibungkus
+# SDK_INT>=26). targetSdk TIDAK diubah (36) supaya Android baru tetap normal;
+# ABI base sudah arm64-v8a + armeabi-v7a (HP 32-bit & 64-bit tercakup).
+c2, n3 = re.subn(r"minSdkVersion:\s*\d+", "minSdkVersion: 21", c2, count=1)
+assert n3 == 1, "minSdkVersion tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
-print(f"   versionCode -> {env} ({src}, versionName {vn})")
+print(f"   versionCode -> {env} ({src}, versionName {vn}, minSdk -> 21)")
 
 # Patch versi yang HARDCODED di smali: base 1FTunnel v0.7.26 (versionCode 152).
 # (a) INT konstanta versionCode tampilan: pola
