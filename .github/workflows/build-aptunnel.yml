@@ -78,12 +78,15 @@ jobs:
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
           AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
-          # versionCode monoton naik per run (152+run_number) supaya build baru
-          # selalu bisa ter-install menggantikan release sebelumnya; tanpa ini
-          # build hasil revert (152+1=153) akan ditolak Android sebagai
-          # downgrade dari APK terakhir yang sudah rilis (165).
-          export APTUNNEL_VERSION_CODE=$((152 + GITHUB_RUN_NUMBER))
-          export APTUNNEL_VERSION_NAME="1.0.$APTUNNEL_VERSION_CODE"
+          # Versi build disamakan persis dengan 1FTunnel asli: 0.7.30 (159)
+          # (permintaan pemilik 2027-01-02). Log beranda akan tampil
+          # "APTunnel 0.7.30 (159)" seperti 1FTunnel 0.7.30 (159).
+          # Catatan: versionCode 159 LEBIH RENDAH dari build CI lama (terakhir
+          # 296) — pengguna lama di-build 296+ tidak ditawarkan update oleh
+          # AppUpdater (159 < 296) dan install manual di atas 296 harus
+          # uninstall dulu; perangkat dengan versi <= 159 naik normal.
+          export APTUNNEL_VERSION_CODE=159
+          export APTUNNEL_VERSION_NAME="0.7.30"
           echo "versionCode build ini: $APTUNNEL_VERSION_CODE ($APTUNNEL_VERSION_NAME)"
           # dipersist utk langkah "Publish version.json"
           echo "APTUNNEL_VERSION_CODE=$APTUNNEL_VERSION_CODE" >> "$GITHUB_ENV"
@@ -430,8 +433,8 @@ jobs:
           #  1) asset version.json di GitHub Release "latest"
           #     (sama dengan lokasi APK yang diunduh)
           #  2) branch "release-info" -> update/version.json
-          VC="${APTUNNEL_VERSION_CODE:-$((152 + GITHUB_RUN_NUMBER))}"
-          VN="${APTUNNEL_VERSION_NAME:-1.0.$VC}"
+          VC="${APTUNNEL_VERSION_CODE:-159}"
+          VN="${APTUNNEL_VERSION_NAME:-0.7.30}"
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/APTunnel.apk"
           mkdir -p update
           printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \

@@ -1588,22 +1588,22 @@ grep -q "move p0, v1" smali*/p3/w.smali \
   || { echo "ERROR: mapping SYSTEM->MODE_NIGHT_YES tidak ada di p3/w" >&2; exit 1; }
 echo "   default gelap (SYSTEM/DARK -> MODE_NIGHT_YES) + LIGHT -> MODE_NIGHT_NO: terpasang"
 
-echo "==> set versionCode + versionName (monoton naik antar build yang dipublish)"
-# Tetap dipertahankan walau konten di-revert ke 37dd2f8: kalau versionCode
-# balik ke 153, build baru tidak bisa ter-install menggantikan APK release
-# terakhir (165) karena Android menolak downgrade. CI memberi
-# APTUNNEL_VERSION_CODE=152+GITHUB_RUN_NUMBER (monoton naik tiap run);
-# build lokal tanpa env: fallback bump +1.
-# versionName ikut diset (APTUNNEL_VERSION_NAME, mis. "1.0.189") supaya yang
-# tampil di Info aplikasi & AppUpdater konsisten dengan version.json.
-python3 - "$WORK/src/apktool.yml" <<'PY'
-import os, re, sys
-p = sys.argv[1]
+echo "==> set versionCode + versionName (disamakan dengan 1FTunnel: 0.7.30 / 159)"
+# CI memberi APTUNNEL_VERSION_CODE=159 + APTUNNEL_VERSION_NAME=0.7.30 agar
+# build tampil persis seperti 1FTunnel asli (permintaan pemilik 2027-01-02).
+# Build lokal tanpa env: fallback bump +1 dari apktool.yml (versionName tetap).
+# versionName ikut diset supaya yang tampil di Info aplikasi & AppUpdater
+# konsisten dengan version.json.
+# String versi yang HARDCODED di smali (log beranda "… 0.7.26 (152)",
+# "… 0.7.26", User-Agent "…/0.7.26") juga dipatch mengikuti versi ini.
+python3 - "$WORK/src/apktool.yml" "$WORK/src" <<'PY'
+import os, re, sys, glob
+p, srcdir = sys.argv[1], sys.argv[2]
 c = open(p, encoding="utf-8").read()
 env = os.environ.get("APTUNNEL_VERSION_CODE", "").strip()
 if env:
     assert re.fullmatch(r"\d+", env), "APTUNNEL_VERSION_CODE harus angka: %r" % env
-    src = "APTUNNEL_VERSION_CODE (CI: 152+run_number)"
+    src = "APTUNNEL_VERSION_CODE (CI: samakan 1FTunnel)"
 else:
     m = re.search(r"versionCode:\s*(\d+)", c)
     assert m, "versionCode tidak ditemukan di apktool.yml"
@@ -1612,13 +1612,34 @@ else:
 c2, n = re.subn(r"versionCode:\s*\d+", f"versionCode: {env}", c, count=1)
 assert n == 1, "versionCode tidak ditemukan di apktool.yml"
 vn = os.environ.get("APTUNNEL_VERSION_NAME", "").strip()
-if vn:
-    assert re.fullmatch(r"[0-9A-Za-z._-]+", vn), "APTUNNEL_VERSION_NAME aneh: %r" % vn
-    c2, n2 = re.subn(r"versionName:\s*'?[^'\n]*'?", f"versionName: {vn}", c2, count=1)
-    assert n2 == 1, "versionName tidak ditemukan di apktool.yml"
-    src += f", versionName {vn}"
+if not vn:
+    m = re.search(r"versionName:\s*'?([^'\n]*)'?", c2)
+    vn = (m.group(1) if m else "0.7.26").strip() or "0.7.26"
+assert re.fullmatch(r"[0-9A-Za-z._-]+", vn), "APTUNNEL_VERSION_NAME aneh: %r" % vn
+c2, n2 = re.subn(r"versionName:\s*'?[^'\n]*'?", f"versionName: {vn}", c2, count=1)
+assert n2 == 1, "versionName tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
-print(f"   versionCode -> {env} ({src})")
+print(f"   versionCode -> {env} ({src}, versionName {vn})")
+
+# Patch string versi hardcoded di smali: base 1FTunnel v0.7.26 (versionCode
+# 152). Pola "0.7.26 (152)" (log beranda, 1 kemunculan) diganti dulu, lalu
+# sisa "0.7.26" (judul, User-Agent "APTunnel/0.7.26", dsb) -> versionName.
+pat_pair = f"0.7.26 (152)"
+hit_pair, hit_all, files = 0, 0, 0
+for f in glob.glob(os.path.join(srcdir, "smali*", "**", "*.smali"), recursive=True):
+    t = open(f, encoding="utf-8", errors="surrogateescape").read()
+    if "0.7.26" not in t:
+        continue
+    t2 = t.replace(pat_pair, f"{vn} ({env})")
+    hit_pair += t.count(pat_pair)
+    t2 = t2.replace("0.7.26", vn)
+    hit_all += t2.count("0.7.26")
+    if t2 != t:
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(t2)
+        files += 1
+assert hit_pair == 1, f"string '0.7.26 (152)' harus tepat 1x di smali, dapat {hit_pair}"
+assert hit_all == 0, f"masih ada sisa '0.7.26' di smali ({hit_all} kemunculan)"
+print(f"   versi tampilan smali -> {vn} ({env}): {files} file dipatch, sisa 0.7.26: 0")
 PY
 
 echo "==> rebuild (unsigned)"
