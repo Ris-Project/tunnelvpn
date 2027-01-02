@@ -17,6 +17,9 @@ captures/
 
 # Output build & kunci signing (keystore via GitHub Secrets)
 rebrand/build/
+rebrand/JETunnel-unsigned.apk
+rebrand/JETunnel-aligned.apk
+rebrand/JETunnel.apk
 rebrand/1FTunnel-unsigned.apk
 rebrand/1FTunnel-aligned.apk
 rebrand/1FTunnel.apk

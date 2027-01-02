@@ -1,4 +1,4 @@
-# Konfigurasi Cloudflare Worker: APTunnel Admin Bot
+# Konfigurasi Cloudflare Worker: JETunnel Admin Bot (rebrand 2027-01-02, sebelumnya 1FTunnel/APTunnel)
 # Deploy OTOMATIS: setiap push ke main, integrasi Cloudflare Workers Builds
 # di repo ini menjalankan wrangler deploy (root repo) dan worker
 # "tunnelvpn" langsung live di:

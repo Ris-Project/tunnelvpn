@@ -1,34 +1,46 @@
 #!/usr/bin/env bash
-# Build 1FTunnel ASLI (v0.7.26) + fitur Config Gratis + update otomatis.
+# Build JETunnel (rebrand 1FTunnel v0.7.26) + fitur Config Gratis + update
+# otomatis.
 #
-# ROLLBACK 2027-01-02 (permintaan pemilik: "kembalikan lagi ke awal 1FTunnel
-# untuk config gratisnya tetap ada namun versi 1FTunnel jangan APTunnel lagi"):
-# APK dasar 1FTunnel TIDAK lagi di-rebrand jadi APTunnel. Nama aplikasi,
-# tema, logo, warna, link Telegram/kontak, scheme 1ftunnel://, ekstensi
-# config .1ftnl, catatan config "Config by 1FTunnel", User-Agent — semuanya
-# PERSIS seperti aplikasi 1FTunnel asli. Semua kustomisasi era APTunnel
-# (tema polos, tombol merah, logo AP, kartu hero, teks berjalan, link WA)
-# sudah dibuang total.
+# REBRAND 2027-01-02 (permintaan pemilik: "ganti nama apk jadi JETunnel ...
+# dan logo juga"): APK dasar 1FTunnel v0.7.26 di-rebrand jadi JETunnel:
+#   - nama aplikasi 1FTunnel -> JETunnel (semua string yang terlihat);
+#   - scheme link 1ftunnel:// -> jetunnel:// (parser, share, intent-filter);
+#   - ekstensi file config .1ftnl -> .jenl (magic file "1FTNL" TIDAK
+#     disentuh — format file tetap kompatibel dengan config lama);
+#   - logo launcher + ikon notifikasi baru (rebrand/icons/logo_jetunnel.png
+#     + ic_stat_jetunnel-*.png, dibuat scripts/gen_jetunnel_logo.py);
+#   - link Telegram lama (t.me/OneFTunnel, Beranda + Tentang) -> channel
+#     WhatsApp admin; kredit "by 1FORCR" -> "by RiswanTSM";
+#   - Package id TETAP com.oneftunnel.app (mengganti package id = membusak
+#     seluruh smali; tidak terlihat pemakai).
 #
-# Patch yang TETAP dipasang di atas APK asli:
+# FITUR BARU di halaman Config Gratis (permintaan pemilik 2027-01-02 —
+# "untuk impor link dan import file dan salin link juga dan import qr code
+# juga dan untuk cadangakn dan pulihkan dan di bot juga"): Impor Link,
+# Impor File, Impor QR (kamera/gambar — ZXing), Salin Link, tampilkan QR
+# per config, Cadangkan, Pulihkan — semua di classes3.dex
+# (com.oneftunnel.auto), hasil impor tersimpan lokal sebagai "Config Kamu".
+# Versi BOT-nya (decode QR dari foto, /backup, /link) di src/worker.js.
+#
+# Patch lain yang dipasang di atas APK dasar:
 #   1. BYPASS VALIDATOR SIGNATURE (smali x3/k e()/c()/d(Z)) + RE-PIN hash
 #      sertifikat di native lib liboneftunnel-security.so — WAJIB agar APK
 #      yang di-sign dengan keystore sendiri bisa konek & ekspor/impor
 #      config (tanpa ini selalu "ERR Invalid config." / "Invalid config.").
 #   2. FITUR CONFIG GRATIS — tab ke-3 nav bawah (Beranda | Config |
-#      Config Gratis) + classes3.dex (AutoConfigActivity + AppUpdater) +
-#      asset offline-first configs_1ftunnel.json + ikon halaman.
+#      Config Gratis) + asset offline-first configs_jetunnel.json.
 #      Sumber daftar live: Worker Bot Telegram admin
 #      https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config
 #      (3 mirror cadangan non-workers.dev otomatis dicoba berurutan).
-#      Link lama era APTunnel (aptunnel://) otomatis dinormalisasi jadi
-#      1ftunnel:// saat dibuka, jadi semua config lama tetap jalan.
-#   3. APP UPDATER — cek version.json (branch release-info, ditulis CI tiap
-#      build), unduh APK di dalam aplikasi + dialog pemasangan.
-#   4. VERSI 0.7.30 (159) + minSdk 21 (permintaan pemilik 2027-01-02,
-#      tetap dipertahankan dari build sebelumnya).
+#      Link lama (1ftunnel:// era 1FTunnel, aptunnel:// era APTunnel,
+#      ftunnel:// hasil bug regex bot) otomatis dinormalisasi ke
+#      jetunnel:// saat dibuka, jadi semua config lama tetap jalan.
+#   3. APP UPDATER — cek version.json (branch release-info, ditulis CI
+#      tiap build), unduh APK di dalam aplikasi + dialog pemasangan.
+#   4. VERSI 0.8.0 (160) + minSdk 21.
 #
-# Dipakai lokal dan oleh CI (.github/workflows/build-1ftunnel.yml).
+# Dipakai lokal dan oleh CI (.github/workflows/build-jetunnel.yml).
 # Butuh: java, python3, APKTOOL_JAR (path jar apktool), AUTOCONFIG_DEX
 # (dex hasil rebrand/autoconfig/compile.sh), dan opsional
 # SIGNING_CERT_SHA256 (hash sertifikat keystore CI, 64 hex lowercase).
@@ -40,7 +52,7 @@ APKTOOL_JAR="${APKTOOL_JAR:?set APKTOOL_JAR=/path/to/apktool.jar}"
 APKTOOL_JAR="$(realpath "$APKTOOL_JAR")"
 BASE_APK="$ROOT/rebrand/base/1ftunnel-v0.7.26.apk"
 WORK="$ROOT/rebrand/build"
-OUT="$ROOT/rebrand/1FTunnel-unsigned.apk"
+OUT="$ROOT/rebrand/JETunnel-unsigned.apk"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
@@ -49,8 +61,48 @@ echo "==> decode $BASE_APK"
 java -jar "$APKTOOL_JAR" d -f --no-debug-info -q -o "$WORK/src" "$BASE_APK"
 cd "$WORK/src"
 
-echo "==> 1FTunnel ASLI: tidak ada rebrand nama/logo/tema (rollback 2027-01-02)"
-echo "   (app_name, tema, logo, link, scheme 1ftunnel:// — persis APK asli)"
+echo "==> REBRAND JETUNNEL: nama, scheme, ekstensi, logo, link"
+# Urutan penting: (a) string branding, (b) scheme/ekstensi, (c) handle
+# Telegram & kredit, (d) rename file resource + pasang logo baru.
+# Package com.oneftunnel.* TIDAK tersentuh ("oneftunnel" tidak memuat
+# "1ftunnel"), begitu juga kelas OneFTunnelApplication dan nama style
+# internal Widget.OneFTunnel.* (tidak terlihat pemakai; rename class =
+# risiko ClassNotFound).
+#
+# (a) 1FTunnel -> JETunnel (smali + res xml + manifest + lisensi)
+grep -rl "1FTunnel" smali* | xargs -r sed -i 's/1FTunnel/JETunnel/g'
+find res -name '*.xml' -exec grep -l "1FTunnel" {} + | xargs -r sed -i 's/1FTunnel/JETunnel/g'
+sed -i 's/1FTunnel/JETunnel/g' AndroidManifest.xml
+sed -i 's/1FTunnel/JETunnel/g; s/1ftunnel/jetunnel/g' assets/licenses/slowdns.txt
+# (b) scheme/MIME/tag internal: 1ftunnel -> jetunnel (parser, share link,
+#     intent-filter, MIME x-1ftunnel-config, tag backup) + ekstensi file
+#     config .1ftnl -> .jenl. MAGIC file "1FTNL" sengaja TIDAK disentuh
+#     (format file ekspor tetap sama, config lama tetap bisa diimpor).
+grep -rl "1ftunnel" smali* | xargs -r sed -i 's/1ftunnel/jetunnel/g'
+find res -name '*.xml' -exec grep -l "1ftunnel" {} + | xargs -r sed -i 's/1ftunnel/jetunnel/g'
+sed -i 's/1ftunnel/jetunnel/g' AndroidManifest.xml
+grep -rl '\.1ftnl' smali* | xargs -r sed -i 's/\.1ftnl/.jenl/g'
+find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.jenl/g' {} +
+# (c) handle Telegram lama + kredit developer -> JETunnel / channel WA
+#     (Beranda f4/a, Tentang a4/a+a4/b, teks privacy/terms di strings)
+find res -path '*/values*/strings.xml' -exec sed -i -e 's/Telegram @OneFTunnel atau grup @Oneftnl\./Channel WhatsApp JETunnel./g' -e 's/Telegram @OneFTunnel or the @Oneftnl group\./JETunnel WhatsApp channel./g' -e 's/@OneFTunnel/Channel WhatsApp JETunnel/g' {} +
+find res -name '*.xml' -exec grep -l "1FORCR" {} + | xargs -r sed -i 's/by 1FORCR/by RiswanTSM/g; s/1FORCR/JETunnel/g'
+grep -rl "1FORCR" smali* | xargs -r sed -i 's/Developer: 1FORCR/Developer: RiswanTSM/g; s/1FORCR/JETunnel/g'
+#     link t.me/OneFTunnel (Beranda + halaman Tentang) -> channel WhatsApp
+grep -rl "https://t.me/OneFTunnel" smali* | xargs -r sed -i 's|https://t.me/OneFTunnel|https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d|g'
+grep -rl "Telegram: https://whatsapp.com" smali* | xargs -r sed -i 's|Telegram: https://whatsapp.com|WhatsApp: https://whatsapp.com|g'
+# (d) rename resource logo/ikon + tema, lalu pasang LOGO BARU JETunnel
+find res -type f \( -name 'logo_1ftunnel*' -o -name 'ic_stat_1ftunnel*' \) | while read -r f; do
+  mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/logo_1ftunnel/logo_jetunnel/; s/ic_stat_1ftunnel/ic_stat_jetunnel/')"
+done
+grep -rl "logo_1ftunnel\|ic_stat_1ftunnel\|Theme.OneFTunnel" res AndroidManifest.xml 2>/dev/null | xargs -r sed -i 's/logo_1ftunnel/logo_jetunnel/g; s/ic_stat_1ftunnel/ic_stat_jetunnel/g; s/Theme.OneFTunnel/Theme.JETunnel/g'
+test -f "$ROOT/rebrand/icons/logo_jetunnel.png" || { echo "ERROR: rebrand/icons/logo_jetunnel.png tidak ada (jalankan scripts/gen_jetunnel_logo.py)" >&2; exit 1; }
+cp "$ROOT/rebrand/icons/logo_jetunnel.png" res/drawable-nodpi/logo_jetunnel.png
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  test -f "$ROOT/rebrand/icons/ic_stat_jetunnel-$d.png" || { echo "ERROR: rebrand/icons/ic_stat_jetunnel-$d.png tidak ada" >&2; exit 1; }
+  cp "$ROOT/rebrand/icons/ic_stat_jetunnel-$d.png" "res/drawable-$d/ic_stat_jetunnel.png"
+done
+echo "   rebrand: nama/scheme/ekstensi/link/logo -> JETunnel (logo + 5 ikon notifikasi baru terpasang)"
 
 echo "==> fix attr Material yang hilang saat dekompilasi"
 python3 - "$WORK/src/res/values/attrs.xml" <<'PY'
@@ -192,21 +244,21 @@ fi
 
 echo "==> pasang fitur CONFIG GRATIS (tab nav + asset + manifest + dispatch)"
 # OFFLINE-FIRST: daftar config di-BUNDEL ke assets APK saat build
-# (configs/configs.json -> assets/configs_1ftunnel.json), jadi daftar
+# (configs/configs.json -> assets/configs_jetunnel.json), jadi daftar
 # langsung tampil tanpa internet; layar otomatis menyegarkan dari worker
 # saat online dan tombol "Perbarui" tersedia manual.
 #   1) bundel daftar config bawaan ke assets APK
 mkdir -p "$WORK/src/assets"
-cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_1ftunnel.json"
-echo "   assets/configs_1ftunnel.json: $(wc -c < "$WORK/src/assets/configs_1ftunnel.json") bytes (bawaan offline)"
+cp "$ROOT/configs/configs.json" "$WORK/src/assets/configs_jetunnel.json"
+echo "   assets/configs_jetunnel.json: $(wc -c < "$WORK/src/assets/configs_jetunnel.json") bytes (bawaan offline)"
 
 #   1c) ikon-ikon tema halaman Config Gratis (hasil
 #       scripts/gen_autoconfig_assets.py / _assets2.py):
 #       perisai header, garis diagonal, ikon segarkan, orang, petir, badge
 #       logo, bar-chart, kalender, perisai centang, pesawat footer — dibaca
 #       AutoConfigActivity via getIdentifier (aman kalau tidak ada).
-#       autoconfig_logo.png = LOGO 1FTUNNEL ASLI (diambil dari APK dasar,
-#       rollback 2027-01-02 — bukan lagi logo era APTunnel).
+#       autoconfig_logo.png = LOGO JETUNNEL BARU (hasil
+#       scripts/gen_jetunnel_logo.py, rebrand 2027-01-02).
 #       + autoconfig_wa / autoconfig_lockwarn / autoconfig_spark —
 #         ikon banner "Config ini berisi Password".
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
@@ -217,7 +269,7 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
     || { echo "ERROR: rebrand/icons/$png.png tidak ada (jalankan scripts/gen_autoconfig_assets.py / _assets2.py)" >&2; exit 1; }
   cp "$ROOT/rebrand/icons/$png.png" "$WORK/src/res/drawable-nodpi/$png.png"
 done
-echo "   ikon halaman Config Gratis: 13 PNG terpasang (logo = 1FTunnel asli)"
+echo "   ikon halaman Config Gratis: 13 PNG terpasang (logo = JETunnel baru)"
 
 #   1d) aset tombol Donasi (FAB emas + dialog QRIS — fitur Config Gratis)
 for png in donasi_heart donasi_qris; do
@@ -238,33 +290,50 @@ if [ -z "${AUTOCONFIG_DEX:-}" ]; then
 fi
 AUTOCONFIG_DEX="$(realpath "$AUTOCONFIG_DEX")"
 # sanity: dex harus berasal dari source TERBARU (package com.oneftunnel,
-# offline-first configs_1ftunnel.json, URL worker, normalisasi aptunnel://,
-# TANPA sisa branding APTunnel)
+# offline-first configs_jetunnel.json, URL worker, normalisasi link lama,
+# fitur baru Impor/Cadangkan/Pulihkan, TANPA branding 1FTunnel/APTunnel)
 if ! grep -aq "com/oneftunnel/auto/AutoConfigActivity" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat com/oneftunnel/auto/AutoConfigActivity (stale/versi lama?)" >&2
   exit 1
 fi
-if ! grep -aq "configs_1ftunnel.json" "$AUTOCONFIG_DEX"; then
+if ! grep -aq "configs_jetunnel.json" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX dex lama/stale — tidak berisi kode offline-first." >&2
+  exit 1
+fi
+for FEAT in "Impor Link" "Impor File" "Impor QR" "Cadangkan" "Pulihkan" \
+           "Salin Link" "my_configs.json"; do
+  if ! grep -aq "$FEAT" "$AUTOCONFIG_DEX"; then
+    echo "ERROR: $AUTOCONFIG_DEX tidak memuat fitur baru '$FEAT' (source lama?)" >&2
+    exit 1
+  fi
+done
+if ! grep -aq "com/google/zxing/qrcode/QRCodeReader" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX tidak memuat ZXing — fitur QR tidak akan jalan (compile ulang)" >&2
   exit 1
 fi
 if ! grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX tidak memuat URL Worker admin (source salah?)" >&2
   exit 1
 fi
-if ! grep -aq "aptunnel://" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX tidak memuat normalisasi link lama aptunnel:// — config era APTunnel tidak akan bisa dibuka." >&2
+for LEGACY in "1ftunnel://" "aptunnel://" "ftunnel://"; do
+  if ! grep -aq "$LEGACY" "$AUTOCONFIG_DEX"; then
+    echo "ERROR: $AUTOCONFIG_DEX tidak memuat normalisasi link lama $LEGACY — config lama tidak akan bisa dibuka." >&2
+    exit 1
+  fi
+done
+if grep -aq "1FTunnel" "$AUTOCONFIG_DEX"; then
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat string '1FTunnel' — branding harus JETunnel (rebrand 2027-01-02)." >&2
   exit 1
 fi
 if grep -aq "APTunnel" "$AUTOCONFIG_DEX"; then
-  echo "ERROR: $AUTOCONFIG_DEX masih memuat string 'APTunnel' — branding harus 1FTunnel (rollback 2027-01-02)." >&2
+  echo "ERROR: $AUTOCONFIG_DEX masih memuat string 'APTunnel' — branding harus JETunnel." >&2
   exit 1
 fi
 if grep -aq "com/aptunnel" "$AUTOCONFIG_DEX"; then
   echo "ERROR: $AUTOCONFIG_DEX masih memuat package com/aptunnel lama — compile ulang dari source com/oneftunnel." >&2
   exit 1
 fi
-echo "   dex Config Gratis: source terbaru, bersih dari branding APTunnel"
+echo "   dex Config Gratis: source terbaru + fitur Impor/Cadangkan/Pulihkan + ZXing, branding JETunnel"
 
 #   3) daftarkan aktivitas di AndroidManifest
 python3 - "$WORK/src/AndroidManifest.xml" <<'PY'
@@ -371,7 +440,7 @@ else:
     # Halaman itu Activity BIASA (bukan AppCompatActivity) — uiMode resource-nya
     # mengikuti SISTEM, jadi pilihan tema di aplikasi tidak mengubahnya.
     # Sumber mode: h/r.h = AppCompat sDefaultNightMode. 2 = gelap ->
-    # extra 1ftunnel_night=true.
+    # extra jetunnel_night=true.
     meth = ("\n.method public onOpenAutoConfig(Landroid/view/View;)V\n"
             "    .locals 4\n\n"
             "    new-instance v0, Landroid/content/Intent;\n\n"
@@ -385,7 +454,7 @@ else:
             "    :cond_terang\n"
             "    const/4 v3, 0x0\n\n"
             "    :goto_put\n"
-            "    const-string v2, \"1ftunnel_night\"\n\n"
+            "    const-string v2, \"jetunnel_night\"\n\n"
             "    invoke-virtual {v0, v2, v3}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Z)Landroid/content/Intent;\n\n"
             "    invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V\n\n"
             "    return-void\n"
@@ -465,7 +534,7 @@ grep -q '@color/teal' res/drawable/ic_nav_free.xml \
   || { echo "ERROR: ic_nav_free harus memakai @color/teal (senada ikon bawaan)" >&2; exit 1; }
 grep -q "onOpenAutoConfig" smali/androidx/lifecycle/c0.smali \
   || { echo "ERROR: patch klik nav Config Gratis tidak ada di c0.smali" >&2; exit 1; }
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_1ftunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_1ftunnel.json"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("configs"), list); print("   assets/configs_jetunnel.json valid: %d config bawaan" % len(d["configs"]))' "$WORK/src/assets/configs_jetunnel.json"
 for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
            autoconfig_person autoconfig_bolt autoconfig_logo \
            autoconfig_bars autoconfig_calendar autoconfig_shieldcheck autoconfig_plane \
@@ -476,31 +545,13 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
 done
 echo "   fitur Config Gratis: terpasang (asset offline + ikon + tab nav + dispatch + Donasi)"
 
-#   7) GANTI LINK (permintaan pemilik 2027-01-02):
-#      - Tombol "Gabung Channel" (Beranda): t.me/OneFTunnel ->
-#        https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d
-#        Jalurnya: listener gabungan View.OnClickListener f4/a.smali,
-#        jalur default (case 5, dipasang di binding field .x =
-#        telegramChannelButton) yang memanggil f4/j->P(String).
-#        Link Telegram di halaman Tentang (a4/a.smali teks, a4/b.smali
-#        tombol) TIDAK disentuh.
+#   7) GANTI LINK (permintaan pemilik 2027-01-02, diperluas rebrand
+#      JETunnel): SEMUA link t.me/OneFTunnel (Beranda f4/a + halaman
+#      Tentang a4/a & a4/b) sudah diganti ke channel WhatsApp di tahap
+#      REBRAND (sed global). Di sini tinggal link drawer:
 #      - Menu drawer "Beli akun VPN premium" (nav_premium_store 0x7f09019f,
 #        handler b2/v.smali): https://www.1forcrkuota.com ->
 #        https://wa.me/6285888801241 (chat WA admin, senada banner).
-python3 - "$WORK/src/smali/f4/a.smali" <<'PY'
-import sys
-p = sys.argv[1]
-c = open(p, encoding="utf-8").read()
-NEW = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"
-if NEW in c:
-    print("   f4/a: link Gabung Channel -> channel WA sudah ada, skip")
-else:
-    old = 'const-string v0, "https://t.me/OneFTunnel"'
-    assert c.count(old) == 1, "const-string t.me/OneFTunnel di f4/a.smali tidak unik (smali berubah?)"
-    c = c.replace(old, 'const-string v0, "%s"' % NEW, 1)
-    open(p, "w", encoding="utf-8").write(c)
-    print("   f4/a: tombol Gabung Channel (Beranda) -> channel WhatsApp")
-PY
 python3 - "$WORK/src/smali/b2/v.smali" <<'PY'
 import sys
 p = sys.argv[1]
@@ -517,41 +568,78 @@ else:
 PY
 grep -q "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$WORK/src/smali/f4/a.smali" \
   || { echo "ERROR: link channel WA tidak ada di f4/a.smali" >&2; exit 1; }
+grep -q "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$WORK/src/smali/a4/b.smali" \
+  || { echo "ERROR: link channel WA tidak ada di a4/b.smali (Tentang)" >&2; exit 1; }
 grep -q "wa.me/6285888801241" "$WORK/src/smali/b2/v.smali" \
   || { echo "ERROR: link wa.me tidak ada di b2/v.smali" >&2; exit 1; }
+if grep -rq "t.me/OneFTunnel" "$WORK/src/smali" 2>/dev/null; then
+  echo "ERROR: masih ada link t.me/OneFTunnel di smali:" >&2
+  grep -rl "t.me/OneFTunnel" "$WORK/src/smali" | head -3 >&2
+  exit 1
+fi
 if grep -rq "1forcrkuota" "$WORK/src/smali" 2>/dev/null; then
   echo "ERROR: masih ada jejak 1forcrkuota di smali:" >&2
   grep -rl "1forcrkuota" "$WORK/src/smali" | head -3 >&2
   exit 1
 fi
-echo "   link diganti: Gabung Channel -> channel WA, Beli Premium -> wa.me admin"
+echo "   link diganti: semua t.me/OneFTunnel -> channel WA, Beli Premium -> wa.me admin"
 
-echo "==> verifikasi ROLLBACK: 0 jejak APTunnel di seluruh APK"
-# APK harus 100% 1FTunnel asli — nama, tema, resource, smali, manifest.
-# Satu-satunya 'aptunnel' yang boleh ada: di dalam classes3.dex (kode
-# normalisasi link lama aptunnel:// — datanya, bukan branding), yang
-# disisipkan SETELAH tahap ini dan diperiksa terpisah di workflow.
+echo "==> verifikasi REBRAND JETUNNEL: 0 jejak 1ftunnel/aptunnel di APK dasar"
+# APK dasar (manifest/res/smali utama) harus BERSIH dari branding lama
+# (case-insensitive '1ftunnel' & 'aptunnel' — kelas OneFTunnelApplication,
+# package com.oneftunnel dan style internal Widget.OneFTunnel.* TIDAK
+# termasuk: 'oneftunnel' bukan '1ftunnel'). Satu-satunya yang boleh ada:
+# MAGIC file ekspor '1FTNL' (format biner, bukan branding) dan string
+# normalisasi di dalam classes3.dex (disisipkan SETELAH tahap ini).
+if grep -rqi "1ftunnel" AndroidManifest.xml res smali* 2>/dev/null; then
+  echo "ERROR: masih ada jejak '1ftunnel' (case-insensitive):" >&2
+  grep -rli "1ftunnel" AndroidManifest.xml res smali* 2>/dev/null | head -5 >&2
+  exit 1
+fi
 if grep -rqi "aptunnel" AndroidManifest.xml res smali* 2>/dev/null; then
   echo "ERROR: masih ada jejak 'aptunnel' (case-insensitive):" >&2
   grep -rli "aptunnel" AndroidManifest.xml res smali* 2>/dev/null | head -5 >&2
   exit 1
 fi
+if grep -rq "OneFTunnel\|Oneftnl" res/values*/strings.xml 2>/dev/null; then
+  echo "ERROR: masih ada handle Telegram lama di strings:" >&2
+  grep -rl "OneFTunnel\|Oneftnl" res/values*/strings.xml | head -3 >&2
+  exit 1
+fi
+if grep -rq "1FORCR" res smali* 2>/dev/null; then
+  echo "ERROR: masih ada kredit 1FORCR:" >&2
+  grep -rl "1FORCR" res smali* 2>/dev/null | head -3 >&2
+  exit 1
+fi
 python3 - res/values/strings.xml <<'PY'
 import sys
 c = open(sys.argv[1], encoding="utf-8").read()
-assert '<string name="app_name">1FTunnel</string>' in c, \
-    "app_name harus tetap '1FTunnel' (APK asli, tanpa rebrand)"
-print("   app_name: 1FTunnel (asli, tidak tersentuh)")
+assert '<string name="app_name">JETunnel</string>' in c, \
+    "app_name harus 'JETunnel' (rebrand)"
+print("   app_name: JETunnel")
 PY
-grep -q 'android:scheme="1ftunnel"' AndroidManifest.xml \
-  || { echo "ERROR: scheme intent-filter harus tetap 1ftunnel (asli)" >&2; exit 1; }
-echo "   rollback bersih: 0 kemunculan 'aptunnel' di manifest/res/smali"
+grep -q 'android:scheme="jetunnel"' AndroidManifest.xml \
+  || { echo "ERROR: scheme intent-filter harus jetunnel" >&2; exit 1; }
+test -f res/drawable-nodpi/logo_jetunnel.png \
+  || { echo "ERROR: logo_jetunnel.png tidak ada" >&2; exit 1; }
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  test -f "res/drawable-$d/ic_stat_jetunnel.png" \
+    || { echo "ERROR: res/drawable-$d/ic_stat_jetunnel.png tidak ada" >&2; exit 1; }
+done
+grep -q 'Theme.JETunnel' AndroidManifest.xml \
+  || { echo "ERROR: manifest harus memakai Theme.JETunnel" >&2; exit 1; }
+if grep -rq "\.1ftnl" res smali* 2>/dev/null; then
+  echo "ERROR: masih ada ekstensi .1ftnl (harus .jenl):" >&2
+  grep -rl "\.1ftnl" res smali* 2>/dev/null | head -3 >&2
+  exit 1
+fi
+echo "   rebrand bersih: 0 '1ftunnel'/'aptunnel'/handle lama di manifest/res/smali; logo baru terpasang"
 
-echo "==> set versionCode + versionName (disamakan dengan 1FTunnel: 0.7.30 / 159)"
-# CI memberi ONEF_VERSION_CODE=159 + ONEF_VERSION_NAME=0.7.30 agar
-# build tampil persis seperti 1FTunnel asli (permintaan pemilik 2027-01-02,
-# dipertahankan dari build sebelumnya). Build lokal tanpa env: fallback
-# bump +1 dari apktool.yml (versionName tetap).
+echo "==> set versionCode + versionName (JETunnel: 0.8.0 / 160)"
+# CI memberi ONEF_VERSION_CODE=160 + ONEF_VERSION_NAME=0.8.0 (rebrand
+# JETunnel + fitur baru Impor/Cadangkan/Pulihkan). 160 > 159 -> pengguna
+# build 1FTunnel-era CI terakhir (159) DITAWARI update otomatis oleh
+# AppUpdater. Build lokal tanpa env: fallback bump +1 dari apktool.yml.
 # String versi yang HARDCODED di smali (log beranda "… 0.7.26 (152)",
 # "… 0.7.26", User-Agent "…/0.7.26") juga dipatch mengikuti versi ini.
 python3 - "$WORK/src/apktool.yml" "$WORK/src" <<'PY'
@@ -647,4 +735,4 @@ with zipfile.ZipFile(apk, "a") as z:
 print(f"   classes3.dex disisipkan: {len(data)} bytes")
 PY
 
-echo "==> selesai: $OUT (1FTunnel asli + Config Gratis)"
+echo "==> selesai: $OUT (JETunnel + Config Gratis + Impor/Cadangkan/Pulihkan)"

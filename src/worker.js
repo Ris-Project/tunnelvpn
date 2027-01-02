@@ -1,7 +1,10 @@
 /**
- * 1FTunnel Admin Bot — Cloudflare Worker
+ * JETunnel Admin Bot — Cloudflare Worker
  * =======================================
- * Backend untuk fitur "Config Gratis" di APK 1FTunnel.
+ * Backend untuk fitur "Config Gratis" di APK JETunnel.
+ * (REBRAND 2027-01-02: 1FTunnel -> JETunnel; semua link lama
+ * 1ftunnel:// / aptunnel:// / ftunnel:// otomatis dinormalisasi ke
+ * jetunnel:// saat disimpan & saat daftar dibaca.)
  *
  * Fungsi:
  *  1. Menjalankan Bot Telegram (webhook) yang dipakai ADMIN untuk mengirim
@@ -15,6 +18,19 @@
  *   GET  /setup       -> setWebhook otomatis ke <origin>/telegram
  *   POST /telegram    -> webhook Telegram (jangan dipanggil manual)
  *   GET  /config      -> daftar config untuk APK (APK AutoConfigActivity)
+ *   GET  /update      -> mirror version.json (cadangan AppUpdater)
+ *   GET  /apk         -> mirror APK release (cadangan AppUpdater)
+ *
+ * PERINTAH BOT (admin):
+ *   Kirim link langsung / "Nama | link | catatan" / file .txt / file .json
+ *   -> tambah/ganti daftar.
+ *   Kirim FOTO atau gambar QR code -> QR didekode di server (jsQR) ->
+ *   config di dalamnya ditambahkan. Caption foto = nama config.
+ *   /backup  -> bot membalas FILE cadangan JSON seluruh daftar (kirim
+ *               balik file itu untuk memulihkan / ganti daftar).
+ *   /link N  -> tampilkan link config nomor N dalam kotak kode (tap untuk
+ *               menyalin cepat).
+ *   /lihat /tambah /ganti /nama /hapus /status /setup — seperti biasa.
  *
  * Env/secret (wrangler):
  *   BOT_TOKEN      (WAJIB, secret)  token bot dari @BotFather
@@ -24,19 +40,27 @@
  *   CONFIG_KV      (binding KV)     penyimpanan daftar config
  */
 
+import jsQR from "./lib/jsQR.js";
+import jpegDecode from "./lib/jpeg-js.js";
+import UPNG from "./lib/UPNG.js";
+
 const KV_KEY = "configs";
 const DEFAULT_ADMIN_ID = "7545471466";
 
-// v5 2027-01-02: fallback updater APK di aplikasi. Operator seluler Indonesia
-// sering melimitir/memblokir github.com & raw.githubusercontent.com di
-// jaringan data, jadi unduhan update APK lewat aplikasi sering TERPOTONG ->
-// installer menolaknya dengan "Aplikasi tidak terinstal". Endpoint di bawah
-// diproxy dari edge Cloudflare dan dipakai AppUpdater sebagai cadangan
-// otomatis (source ke-3 version.json, URL ke-2 unduhan APK).
+// v6 2027-01-02 (rebrand JETunnel): fallback updater APK di aplikasi.
+// Operator seluler Indonesia sering melimitir/memblokir github.com &
+// raw.githubusercontent.com di jaringan data, jadi unduhan update APK
+// lewat aplikasi sering TERPOTONG -> installer menolaknya dengan
+// "Aplikasi tidak terinstal". Endpoint di bawah diproxy dari edge
+// Cloudflare dan dipakai AppUpdater sebagai cadangan otomatis
+// (source ke-3 version.json, URL ke-2 unduhan APK).
 const RELEASE_VERSION_URL =
   "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/release-info/update/version.json";
 const RELEASE_APK_URL =
-  "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/1FTunnel.apk";
+  "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/JETunnel.apk";
+
+// channel WhatsApp admin (link Telegram lama sudah tidak dipakai era JETunnel)
+const WA_CHANNEL = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
 
 // ---------- util ----------
 
@@ -101,6 +125,19 @@ async function replyMarkup(env, chatId, htmlText, markup) {
   });
 }
 
+// kirim FILE ke chat (dipakai /backup). Workers mendukung FormData + Blob.
+async function sendDocument(env, chatId, filename, content, mime, caption) {
+  const fd = new FormData();
+  fd.append("chat_id", String(chatId));
+  if (caption) fd.append("caption", caption);
+  fd.append("document", new Blob([content], { type: mime }), filename);
+  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, {
+    method: "POST",
+    body: fd,
+  });
+  try { return await r.json(); } catch { return { ok: false, description: "respons tidak valid" }; }
+}
+
 // PERBAIKAN OTOMATIS webhook (permintaan pemilik 2026-12-29: 'gak berpungsi
 // tombol berikutnya'): webhook yang dipasang LAMA masih allowed_updates
 // ["message"], jadi tekanan tombol ⬅️➡️ (callback_query) tidak pernah sampai
@@ -135,9 +172,10 @@ async function getList(env) {
     if (raw) {
       const o = JSON.parse(raw);
       if (o && Array.isArray(o.configs)) {
-        // MIGRASI LINK -> 1ftunnel:// (rollback 2027-01-02): semua config era
-        // APTunnel ditulis ulang sekali di KV; begitu data sudah bersih blok
-        // ini tidak mengubah apa pun (tanpa tulis ulang).
+        // MIGRASI LINK -> jetunnel:// (rebrand 2027-01-02): semua config era
+        // 1FTunnel/APTunnel (dan hasil bug regex 'ftunnel://') ditulis ulang
+        // sekali di KV; begitu data sudah bersih blok ini tidak mengubah
+        // apa pun (tanpa tulis ulang).
         let changed = false;
         for (const cfg of o.configs) {
           if (!cfg || typeof cfg.link !== "string") continue;
@@ -160,37 +198,26 @@ async function putList(env, list) {
   await env.CONFIG_KV.put(KV_KEY, JSON.stringify(list));
 }
 
-// FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik 2026-12-31):
-// saklar greeting/petasan/banner tahun baru + endpoint /greeting + perintah
-// bot /petasan_* & /banner_* semuanya dibuang.
-
-
 // ---------- pengolahan config ----------
 
-// FIX 2027-01-02: scheme 1ftunnel DIMULAI DIGIT "1" — regex lama
-// /^[a-zA-Z].../ tidak menganggapnya scheme, dan regex pencari
-// (SCHEME_FIND lama) malah match mulai huruf "f" (index 1) sehingga
-// link "1ftunnel://c/..." DIPOTONG jadi "ftunnel://c/..." saat admin
-// mengirimnya ke bot (inilah sebabnya config gratis jadi tak bisa
-// dipasang di APK: "Belum ada config"). Kedua regex kini mengizinkan
-// satu digit di awal scheme.
+// scheme jetunnel:// — regex mengizinkan satu digit di awal scheme
+// (scheme lama "1ftunnel://" juga diawali digit; FIX 2027-01-02).
 const SCHEME_RE = /^\d?[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
 const SCHEME_FIND = /\d?[a-zA-Z][a-zA-Z0-9+.-]*:\/\/\S*/;
 
-// ROLLBACK 1FTUNNEL (2027-01-02, permintaan pemilik: "beresihkan link aptunnel
-// ... agar sama seperti ori nyah"): link era APTunnel (aptunnel://...) dikonversi
-// ke scheme ASLI 1ftunnel://. Payload setelah scheme identik — hanya prefiks
-// URI yang berganti nama, jadi config lama tetap valid tanpa kirim ulang.
-// FIX 2027-01-02: link "ftunnel://..." (huruf "1" hilang oleh bug regex
-// bot masa lalu) juga dinormalisasi balik ke 1ftunnel:// — data lama di
-// KV menyembuhkan dirinya sendiri lewat migrasi getList (tulis ulang sekali).
-// Dipakai di: (1) parse input bot -> selalu disimpan bersih, (2) migrasi data
-// lama di getList -> KV ditulis ulang SEKALI, setelah bersih jadi no-op.
+// REBRAND JETUNNEL (2027-01-02): semua link era lama dinormalisasi ke
+// jetunnel:// — 1ftunnel:// (era 1FTunnel), aptunnel:// (era APTunnel),
+// ftunnel:// (huruf "1" hilang oleh bug regex bot masa lalu). Payload
+// setelah scheme identik — hanya prefiks URI yang berganti nama, jadi
+// config lama tetap valid tanpa kirim ulang.
+// Dipakai di: (1) parse input bot -> selalu disimpan bersih, (2) migrasi
+// data lama di getList -> KV ditulis ulang SEKALI, setelah bersih no-op.
 function normalizeLink(link) {
   if (typeof link !== "string") return link;
   return link
-    .replace(/^aptunnel:\/\//i, "1ftunnel://")
-    .replace(/^ftunnel:\/\//i, "1ftunnel://");
+    .replace(/^1ftunnel:\/\//i, "jetunnel://")
+    .replace(/^aptunnel:\/\//i, "jetunnel://")
+    .replace(/^ftunnel:\/\//i, "jetunnel://");
 }
 
 // Ambil nama config dari fragment URI di akhir link.
@@ -208,9 +235,10 @@ function nameFromLink(link) {
 }
 
 // Ambil baris-baris config dari teks bebas. Satu baris = satu config.
-// Menerima: 1ftunnel://, vless://, vmess://, trojan://, ss://, ssh:// — link
-// aptunnel:// era APTunnel lama otomatis dikonversi ke 1ftunnel:// (normalizeLink).
-// ssh://, http(s):// (subscription), dan baris lain yang memuat "://".
+// Menerima: jetunnel://, vless://, vmess://, trojan://, ss://, ssh:// — link
+// lama (1ftunnel://, aptunnel://, ftunnel://) otomatis dikonversi ke
+// jetunnel:// (normalizeLink). http(s):// (subscription) dan baris lain
+// yang memuat "://" juga diterima.
 // DUKUNGAN NAMA (permintaan admin):
 //   "Confix XL | vless://uuid@host:443?...#XL1"  -> nama "Confix XL"
 //   "vless://uuid@host:443?...#Confix%20XL"      -> nama dari fragment URI
@@ -241,7 +269,7 @@ function extractEntries(text) {
     const m = link.match(SCHEME_FIND);
     if (m && m.index > 0) link = link.slice(m.index);
     link = link.trim().replace(/^[`"'<\[]+/, "").replace(/[`"'>\]]+$/, "").trim();
-    link = normalizeLink(link); // aptunnel:// & ftunnel:// (huruf 1 hilang oleh bug lama) -> 1ftunnel://
+    link = normalizeLink(link); // 1ftunnel/aptunnel/ftunnel (era lama) -> jetunnel://
     if (!SCHEME_RE.test(link)) continue;
     if (seen.has(link)) continue;
     seen.add(link);
@@ -293,7 +321,7 @@ function validateListObject(o) {
   const cleaned = [];
   for (let i = 0; i < o.configs.length; i++) {
     const e = o.configs[i];
-    const link = String(e && e.link || "").trim();
+    const link = normalizeLink(String(e && e.link || "").trim());
     if (!link.includes("://")) return `configs[${i}].link tidak valid: ${JSON.stringify(e && e.link || null)}`;
     cleaned.push({
       name: String(e.name || "").trim() || `Config Admin #${i + 1}`,
@@ -305,6 +333,48 @@ function validateListObject(o) {
   o.configs = cleaned;
   if (typeof o.updated !== "string" || !o.updated.trim()) o.updated = nowJakarta().date;
   return null;
+}
+
+// ---------- dekode QR dari gambar (foto/gambar yang dikirim admin) ----------
+
+// Dapatkan {rgba: Uint8ClampedArray, width, height} dari buffer JPEG/PNG.
+// Foto Telegram selalu JPEG; gambar yang dikirim sebagai FILE bisa PNG.
+function decodeImageToRGBA(buf, mime) {
+  const m = String(mime || "").toLowerCase();
+  if (m.includes("png")) {
+    const png = UPNG.decode(buf);
+    const frame = UPNG.toRGBA8(png)[0];
+    return { rgba: new Uint8ClampedArray(frame), width: png.width, height: png.height };
+  }
+  // default: JPEG (foto Telegram)
+  const img = jpegDecode(buf, { useTarray: true, formatAsRGBA: true });
+  return { rgba: new Uint8ClampedArray(img.data), width: img.width, height: img.height };
+}
+
+// Dekode QR (jsQR) — coba normal lalu inversi warna (QR putih-di-hitam).
+function decodeQrFromRGBA(rgba, w, h) {
+  try {
+    const r = jsQR(rgba, w, h);
+    if (r && r.data) return r.data;
+  } catch (e) { /* lanjut ke inversi */ }
+  try {
+    const inv = new Uint8ClampedArray(rgba.length);
+    for (let i = 0; i < rgba.length; i += 4) {
+      inv[i] = 255 - rgba[i]; inv[i+1] = 255 - rgba[i+1]; inv[i+2] = 255 - rgba[i+2]; inv[i+3] = rgba[i+3];
+    }
+    const r2 = jsQR(inv, w, h);
+    if (r2 && r2.data) return r2.data;
+  } catch (e) { /* gagal */ }
+  return null;
+}
+
+// Unduh file Telegram (getFile -> fetch) -> ArrayBuffer.
+async function downloadTgFile(env, fileId) {
+  const gf = await tg(env, "getFile", { file_id: fileId });
+  if (!gf.ok || !gf.result.file_path) throw new Error("getFile gagal: " + (gf.description || "?"));
+  const r = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${gf.result.file_path}`);
+  if (!r.ok) throw new Error("unduh file HTTP " + r.status);
+  return await r.arrayBuffer();
 }
 
 // ---------- tampilan daftar config (/lihat) ----------
@@ -362,22 +432,25 @@ function renderConfigPage(list, page) {
 // ---------- perintah bot ----------
 
 const HELP = [
-  "<b>Bot Admin 1FTunnel</b>",
+  "<b>Bot Admin JETunnel</b>",
   "",
-  "Kirim config untuk pengguna APK 1FTunnel:",
-  "&#8226; Kirim/paste <b>link config langsung</b> (1ftunnel://, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
+  "Kirim config untuk pengguna APK JETunnel:",
+  "&#8226; Kirim/paste <b>link config langsung</b> (jetunnel://, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris; link lama 1ftunnel:///aptunnel:// otomatis dikonversi) -&gt; <b>ditambahkan</b> ke daftar.",
   "&#8226; <b>Kasih nama config</b>: <code>Nama | link</code> — satu per baris. Contoh:",
   "<code>Confix XL | vless://uuid@host:443?...#XL1</code>",
   "<code>ILFix | ssh://user:pass@host:22@ip:443</code>",
   "<code>Jabar | vmess://...</code>",
   "&#8226; Nama juga diambil otomatis dari nama di akhir link (tanda <code>#</code>, mis. <code>vless://...#Confix%20XL</code>). Tanpa nama -&gt; otomatis <i>Config Admin #N</i>.",
   "&#8226; Catatan (opsional): <code>Nama | link | bebas kuota</code>",
+  "&#8226; <b>Kirim FOTO/gambar QR code</b> -&gt; QR didekode otomatis di server, config di dalamnya ditambahkan. Caption foto dipakai sebagai nama config.",
+  "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar (dipakai juga untuk <b>memulihkan cadangan</b>).",
+  "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
   "&#8226; <code>/tambah</code> + link -&gt; tambahkan.",
   "&#8226; <code>/ganti</code> + link -&gt; ganti seluruh daftar.",
   "&#8226; <code>/nama 2 Confix XL</code> -&gt; ganti nama config nomor 2.",
-  "&#8226; Kirim <b>file .json</b> berisi daftar lengkap -&gt; ganti seluruh daftar.",
-  "&#8226; Kirim <b>file .txt</b> berisi link -&gt; tambahkan.",
   "&#8226; <code>/lihat</code> -&gt; lihat daftar saat ini (link ditampilkan <b>PENUH</b> &amp; bisa disalin — tap link di dalam kotak; kalau daftar panjang, pindah halaman dengan tombol ⬅️ ➡️).",
+  "&#8226; <code>/link 2</code> -&gt; tampilkan <b>satu link</b> config nomor 2 dalam kotak kode — tap untuk menyalin cepat.",
+  "&#8226; <code>/backup</code> -&gt; bot mengirim <b>file cadangan</b> JSON seluruh daftar. Simpan file itu; kirim balik kapan pun untuk <b>memulihkan</b> daftar (ganti seluruh). File ini juga bisa di-<b>Pulihkan</b> langsung dari halaman <b>Config Gratis</b> APK.",
   "&#8226; <code>/hapus</code> -&gt; kosongkan daftar.",
   "&#8226; <code>/status</code> -&gt; cek webhook &amp; jumlah config.",
   "&#8226; <code>/setup</code> -&gt; pasang webhook otomatis (sekali saja setelah deploy).",
@@ -431,6 +504,42 @@ async function handleAdminCommand(env, request, chatId, msg) {
       return;
     }
 
+    // FITUR BARU 2027-01-02 (permintaan pemilik): tampilkan SATU link dalam
+    // kotak kode — tap kotak -> "Copy Text" -> link penuh tersalin cepat.
+    case "/link": {
+      const n = parseInt(args, 10);
+      if (!n || n < 1) {
+        await reply(env, chatId, `Cara pakai:\n<code>/link 2</code>\n(nomor config dari /lihat — link-nya muncul penuh di kotak kode, tap untuk salin)`);
+        return;
+      }
+      const list = await getList(env);
+      if (n > list.configs.length) {
+        await reply(env, chatId, `Config nomor <b>${n}</b> tidak ada. Daftar hanya berisi <b>${list.configs.length}</b> config — lihat /lihat.`);
+        return;
+      }
+      const c = list.configs[n - 1];
+      await reply(env, chatId,
+        `#${n} — <b>${esc(c.name)}</b>${c.note ? `\n${esc(c.note)}` : ""}\n<code>${esc(c.link)}</code>\n\n&#128073; Tap kotak di atas untuk menyalin link penuh.`);
+      return;
+    }
+
+    // FITUR BARU 2027-01-02 (permintaan pemilik): CADANGKAN — bot mengirim
+    // seluruh daftar sebagai file JSON. Kirim balik file itu (atau Pulihkan
+    // dari halaman Config Gratis APK) untuk memulihkan.
+    case "/backup":
+    case "/cadangkan": {
+      const list = await getList(env);
+      if (!list.configs.length) { await reply(env, chatId, "Daftar config <b>KOSONG</b> — tidak ada yang perlu dicadangkan."); return; }
+      const t2 = nowJakarta();
+      const stamp = `${t2.date}_${t2.time.replace(":", "")}`;
+      const content = JSON.stringify({ updated: list.updated, configs: list.configs }, null, 2);
+      const r = await sendDocument(env, chatId,
+        `JETunnel-backup-${stamp}.json`, content, "application/json",
+        `Cadangan ${list.configs.length} config JETunnel (${t2.date} ${t2.time} WIB). Kirim balik file ini ke bot untuk memulihkan, atau buka di APK: Config Gratis → Pulihkan.`);
+      if (!r.ok) await reply(env, chatId, `Gagal mengirim cadangan: ${esc(r.description || "?")}`);
+      return;
+    }
+
     case "/hapus": {
       await putList(env, emptyList());
       await reply(env, chatId, "Daftar config <b>dikosongkan</b>.");
@@ -450,7 +559,7 @@ async function handleAdminCommand(env, request, chatId, msg) {
       await putList(env, list);
       const names = entries.map(e => e.name || "(otomatis)").join(", ");
       await reply(env, chatId,
-        `${cmd === "/ganti" ? "Daftar DIGANTI" : "Config DITAMBAHKAN"}: <b>${added}</b> baru (total ${list.configs.length}).\nNama: ${esc(names)}\nUpdate: ${esc(list.updated)} ${t.time ? "(" + t.time + " WIB)" : ""}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+        `${cmd === "/ganti" ? "Daftar DIGANTI" : "Config DITAMBAHKAN"}: <b>${added}</b> baru (total ${list.configs.length}).\nNama: ${esc(names)}\nUpdate: ${esc(list.updated)} ${t.time ? "(" + t.time + " WIB)" : ""}\n\nAPK: buka <b>Config Gratis</b> -&gt; daftar menyegarkan sendiri (atau tap <b>Perbarui</b>).`);
       return;
     }
 
@@ -470,7 +579,7 @@ async function handleAdminCommand(env, request, chatId, msg) {
       list.configs[idx].name = m[2].trim().slice(0, 60);
       await putList(env, list);
       await reply(env, chatId,
-        `Config #${idx + 1} ganti nama:\n"${esc(oldName)}" -&gt; <b>"${esc(list.configs[idx].name)}"</b>\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+        `Config #${idx + 1} ganti nama:\n"${esc(oldName)}" -&gt; <b>"${esc(list.configs[idx].name)}"</b>\n\nAPK: buka <b>Config Gratis</b> -&gt; daftar menyegarkan sendiri (atau tap <b>Perbarui</b>).`);
       return;
     }
   }
@@ -482,21 +591,21 @@ async function handleAdminCommand(env, request, chatId, msg) {
     const added = addEntries(list, entries);
     await putList(env, list);
     await reply(env, chatId,
-      `Config DITAMBAHKAN: <b>${added}</b> baru (total ${list.configs.length}).\nUpdate: ${esc(list.updated)}\n\nAPK: buka <b>Config Otomatis</b> -&gt; tap <b>Perbarui</b>.`);
+      `Config DITAMBAHKAN: <b>${added}</b> baru (total ${list.configs.length}).\nUpdate: ${esc(list.updated)}\n\nAPK: buka <b>Config Gratis</b> -&gt; daftar menyegarkan sendiri (atau tap <b>Perbarui</b>).`);
     return;
   }
 
-  await reply(env, chatId, "Pesan tidak dipahami. Kirim link config, atau /help untuk bantuan.");
+  await reply(env, chatId, "Pesan tidak dipahami. Kirim link config / foto QR, atau /help untuk bantuan.");
 }
 
+// Kirim file .json (ganti daftar / PULIHKAN cadangan) atau .txt/.lain
+// (tambah link). Ini juga jalur MEMULIHKAN file hasil /backup.
 async function handleDocument(env, chatId, msg) {
   const doc = msg.document || {};
   const name = String(doc.file_name || "");
   try {
-    const gf = await tg(env, "getFile", { file_id: doc.file_id });
-    if (!gf.ok || !gf.result.file_path) throw new Error("getFile gagal");
-    const r = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${gf.result.file_path}`);
-    const content = await r.text();
+    const buf = await downloadTgFile(env, doc.file_id);
+    const content = new TextDecoder().decode(buf);
 
     if (name.toLowerCase().endsWith(".json")) {
       const o = JSON.parse(content);
@@ -519,6 +628,52 @@ async function handleDocument(env, chatId, msg) {
   }
 }
 
+// FITUR BARU 2027-01-02 (permintaan pemilik: "import qr code ... di bot
+// juga"): admin mengirim FOTO berisi QR code (atau gambar QR sebagai file
+// PNG/JPEG) -> Worker mengunduh gambar, mendekode QR di server (jsQR;
+// JPEG via jpeg-js, PNG via UPNG+pako), lalu config di dalam QR
+// ditambahkan ke daftar. Caption foto (kalau ada) dipakai sebagai nama.
+async function handlePhoto(env, chatId, msg) {
+  try {
+    // photo[] berisi beberapa ukuran — ambil yang TERBESAR (paling akhir)
+    let fileId = null, mime = "image/jpeg";
+    if (msg.photo && msg.photo.length) {
+      fileId = msg.photo[msg.photo.length - 1].file_id;
+    } else if (msg.document && /^image\//.test(String(msg.document.mime_type || ""))) {
+      fileId = msg.document.file_id;
+      mime = String(msg.document.mime_type || "image/jpeg");
+    }
+    if (!fileId) throw new Error("bukan gambar");
+
+    const buf = await downloadTgFile(env, fileId);
+    // Telegram mengonversi foto ke JPEG; file bisa PNG — deteksi dari magic
+    const b = new Uint8Array(buf.slice(0, 8));
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) mime = "image/png";
+    const { rgba, width, height } = decodeImageToRGBA(buf, mime);
+    const text = decodeQrFromRGBA(rgba, width, height);
+    if (!text) throw new Error("QR tidak terbaca dari gambar (coba foto lebih dekat/jelas, QR terlihat penuh)");
+
+    const entries = extractEntries(text);
+    if (!entries.length) {
+      await reply(env, chatId, `QR terbaca, tapi isinya bukan link config:\n<code>${esc(text.slice(0, 200))}</code>`);
+      return;
+    }
+    // caption foto = nama config (kalau bukan link)
+    const caption = String(msg.caption || "").trim();
+    if (caption && !caption.includes("://")) {
+      for (const e of entries) if (!e.name) e.name = caption.slice(0, 60);
+    }
+    const list = await getList(env);
+    const added = addEntries(list, entries);
+    await putList(env, list);
+    const names = entries.map(e => e.name || "(otomatis)").join(", ");
+    await reply(env, chatId,
+      `QR <b>BERHASIL DIDEKODE</b> \u2705\nConfig DITAMBAHKAN: <b>${added}</b> baru (total ${list.configs.length}).\nNama: ${esc(names)}\n\nAPK: buka <b>Config Gratis</b> -&gt; daftar menyegarkan sendiri (atau tap <b>Perbarui</b>).`);
+  } catch (e) {
+    await reply(env, chatId, `Gagal memproses QR: ${esc(e.message)}`);
+  }
+}
+
 async function handleUpdate(env, request, update) {
   // tombol halaman daftar config (⬅️ ➡️) dari pesan /lihat
   if (update.callback_query) { await handleCallback(env, update.callback_query); return; }
@@ -534,10 +689,15 @@ async function handleUpdate(env, request, update) {
   }
 
   if (chatId !== adminId) {
-    await reply(env, chatId, "Bot khusus admin 1FTunnel. Untuk mendapat config: buka aplikasi 1FTunnel &gt; <b>Config Gratis</b>.");
+    await reply(env, chatId, "Bot khusus admin JETunnel. Untuk mendapat config: buka aplikasi JETunnel &gt; <b>Config Gratis</b>.");
     return;
   }
 
+  // FOTO / gambar QR (photo, atau document image/*) -> dekode QR
+  if (msg.photo && msg.photo.length) { await handlePhoto(env, chatId, msg); return; }
+  if (msg.document && /^image\//.test(String(msg.document.mime_type || ""))) {
+    await handlePhoto(env, chatId, msg); return;
+  }
   if (msg.document) { await handleDocument(env, chatId, msg); return; }
   await handleAdminCommand(env, request, chatId, msg);
 }
@@ -636,9 +796,6 @@ export default {
       }
     }
 
-    // endpoint /greeting (saklar tahun baru) DIHAPUS TOTAL 2026-12-31 —
-    // fitur greeting/petasan/banner tahun baru sudah dihapus dari APK.
-
     // ---- setWebhook otomatis ----
     if (path === "/setup" && request.method === "GET") {
       if (!env.BOT_TOKEN) {
@@ -660,15 +817,15 @@ export default {
       let count = "?";
       try { count = String((await getList(env)).configs.length); } catch (e) {}
       const hasToken = env.BOT_TOKEN ? "ya" : "BELUM (wrangler secret put BOT_TOKEN)";
-      return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>1FTunnel Admin Bot</title></head>
+      return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>JETunnel Admin Bot</title></head>
 <body style="font-family:system-ui;max-width:640px;margin:40px auto;line-height:1.6">
-<h1>1FTunnel Admin Bot</h1>
+<h1>JETunnel Admin Bot</h1>
 <p>Worker aktif. BOT_TOKEN: <b>${hasToken}</b>. Config tersimpan: <b>${count}</b>.</p>
 <ul>
 <li>APK mengambil daftar: <a href="/config">/config</a></li>
 <li>Cadangan updater APK: <a href="/update">/update</a> (version.json) &amp; <a href="/apk">/apk</a> (mirror APK release, dipakai otomatis kalau GitHub diblokir operator)</li>
 <li>Pasang webhook otomatis: <a href="/setup">/setup</a> (klik sekali setelah deploy, atau kirim /setup ke bot)</li>
-<li>Admin mengelola config lewat chat Telegram bot: /help</li>
+<li>Admin mengelola config lewat chat Telegram bot: /help (link, file, foto QR, /backup, /link)</li>
 </ul>
 <p>Format /config: <code>{"updated":"...","configs":[{"name","link","date","note"}]}</code></p>
 </body></html>`);

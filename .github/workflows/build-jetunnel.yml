@@ -1,15 +1,24 @@
-name: Build 1FTunnel (APK asli + Config Gratis)
+name: Build JETunnel (rebrand + Config Gratis)
 
-# ROLLBACK 2027-01-02 (permintaan pemilik: "kembalikan lagi ke awal 1FTunnel
-# untuk config gratisnya tetep ada namun versi 1FTunnel jangan Aptunnel lagi"):
-# build TIDAK lagi men-rebrand APK jadi APTunnel. APK dasar 1FTunnel v0.7.26
-# dipakai APA ADANYA (nama, tema, logo, link — semua asli), hanya ditambah:
-#   - patch penandatanganan (bypass validator + re-pin hash sertifikat native)
-#     supaya APK yang di-sign keystore sendiri bisa konek & ekspor/impor;
-#   - fitur CONFIG GRATIS (tab nav ke-3 + daftar config dari Bot Telegram
-#     admin via Worker Cloudflare + Donasi QRIS);
-#   - AppUpdater (cek version.json branch release-info, unduh APK di aplikasi);
-#   - versi 0.7.30 (159) + minSdk 21.
+# REBRAND JETUNNEL 2027-01-02 (permintaan pemilik: "ganti nama apk jadi
+# JETunnel ... dan logo juga" + fitur "impor link dan import file dan
+# salin link juga dan import qr code juga dan untuk cadangakn dan pulihkan
+# dan di bot juga"):
+# APK dasar 1FTunnel v0.7.26 di-REBRAND jadi JETunnel oleh rebrand/rebrand.sh:
+#   - nama aplikasi JETunnel, scheme jetunnel://, ekstensi .jenl, logo baru;
+#   - link Telegram lama (semua t.me/OneFTunnel) -> channel WhatsApp admin;
+#   - FITUR BARU halaman Config Gratis: Impor Link, Impor File, Impor QR
+#     (ZXing: kamera app pemindai / gambar galeri), Salin Link, tampilkan
+#     QR per config, Cadangkan, Pulihkan (Config Kamu tersimpan lokal);
+#   - versi bot-nya (foto QR -> decode jsQR, /backup, /link) di src/worker.js
+#     (deploy otomatis oleh Cloudflare Workers Builds pada tiap push);
+#   - tetap dipertahankan: patch penandatanganan (bypass validator + re-pin
+#     hash sertifikat native) supaya APK yang di-sign keystore sendiri bisa
+#     konek & ekspor/impor, fitur Config Gratis era sebelumnya, AppUpdater,
+#     minSdk 21.
+# VERSI 0.8.0 (160): 160 > 159 -> pemakai build 1FTunnel-era CI terakhir
+# (159) DITAWARI update otomatis oleh AppUpdater. Pengguna build era
+# APTunnel (>= 296) tetap harus install manual (uninstall dulu).
 # Nama secrets TETAP APTUNNEL_KEYSTORE_B64 / APTUNNEL_KS_PASS /
 # APTUNNEL_KEY_ALIAS / APTUNNEL_KEY_PASS (isi keystore lama tetap dipakai —
 # ganti nama secrets = harus set ulang di Settings dan build langsung gagal;
@@ -39,13 +48,16 @@ jobs:
 
       - name: Compile Config Gratis + AppUpdater (javac + d8 -> classes3.dex)
         run: |
-          # Fitur Config Gratis v7: daftar config dari Bot Telegram admin via
-          # Worker Cloudflare + banner 'Beli Akun VPN Premium' (wa.me admin)
-          # + tombol Donasi QRIS.
+          # Fitur Config Gratis v8 (rebrand JETunnel 2027-01-02): daftar
+          # config dari Bot Telegram admin via Worker Cloudflare + banner
+          # 'Beli Akun VPN Premium' (wa.me admin) + tombol Donasi QRIS
+          # + FITUR BARU: Impor Link / Impor File / Impor QR (ZXing) /
+          # Salin Link / QR per config / Cadangkan / Pulihkan.
           # + AppUpdater — UPDATE APLIKASI DI DALAM APLIKASI: cek version.json
           #   (branch release-info, ditulis CI tiap build), banner/dialog
           #   update, unduh APK di aplikasi, dialog pemasangan.
-          # v7: package com.oneftunnel.* + teks 1FTunnel (rollback 2027-01-02).
+          # compile.sh otomatis mengunduh ZXing core (QR reader/writer)
+          # dari Maven Central (cadangan: Aliyun / Google maven).
           ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
           if [ -z "$ANDROID_JAR" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
@@ -86,20 +98,16 @@ jobs:
           echo "SIGNING_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
           echo "SHA-256 sertifikat signing: $CERT_SHA256"
 
-      - name: Decode + patch Config Gratis + rebuild (unsigned)
+      - name: Rebrand JETunnel + patch Config Gratis + rebuild (unsigned)
         env:
           APKTOOL_JAR: apktool.jar
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
           AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
-          # Versi build disamakan persis dengan 1FTunnel asli: 0.7.30 (159)
-          # (permintaan pemilik 2027-01-02, dipertahankan dari build sebelumnya).
-          # Catatan: versionCode 159 LEBIH RENDAH dari build CI lama (terakhir
-          # 296) — pengguna lama di-built 296+ tidak ditawarkan update oleh
-          # AppUpdater (159 < 296) dan install manual di atas 296 harus
-          # uninstall dulu; perangkat dengan versi <= 159 naik normal.
-          export ONEF_VERSION_CODE=159
-          export ONEF_VERSION_NAME="0.7.30"
+          # VERSI 0.8.0 (160) — rebrand JETunnel + fitur Impor/Cadangkan/
+          # Pulihkan. 160 > 159: pemakai build 159 ditawari update otomatis.
+          export ONEF_VERSION_CODE=160
+          export ONEF_VERSION_NAME="0.8.0"
           echo "versionCode build ini: $ONEF_VERSION_CODE ($ONEF_VERSION_NAME)"
           # dipersist utk langkah "Publish version.json"
           echo "ONEF_VERSION_CODE=$ONEF_VERSION_CODE" >> "$GITHUB_ENV"
@@ -114,34 +122,32 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -1)
           echo "build-tools: $BT"
-          "$BT/zipalign" -f 4 rebrand/1FTunnel-unsigned.apk rebrand/1FTunnel-aligned.apk
+          "$BT/zipalign" -f 4 rebrand/JETunnel-unsigned.apk rebrand/JETunnel-aligned.apk
           "$BT/apksigner" sign \
             --ks rebrand/1ftunnel.keystore \
             --ks-pass "pass:$KS_PASS" \
             --key-pass "pass:$KEY_PASS" \
             --ks-key-alias "$KEY_ALIAS" \
-            --out rebrand/1FTunnel.apk \
-            rebrand/1FTunnel-aligned.apk
-          "$BT/apksigner" verify rebrand/1FTunnel.apk
+            --out rebrand/JETunnel.apk \
+            rebrand/JETunnel-aligned.apk
+          "$BT/apksigner" verify rebrand/JETunnel.apk
           # sanity: pastikan konstanta native sudah memakai hash sertifikat baru
-          if unzip -p rebrand/1FTunnel.apk lib/arm64-v8a/liboneftunnel-security.so | \
+          if unzip -p rebrand/JETunnel.apk lib/arm64-v8a/liboneftunnel-security.so | \
             grep -aqc "$SIGNING_CERT_SHA256"; then
             echo "Konstanta hash sertifikat native: OK (cocok dengan keystore)"
           else
             echo "::error::Konstanta hash sertifikat native belum ter-patch"
             exit 1
           fi
-          # sanity: engine SlowDNS (libdnstt.so) — FIX 2027-01-02: hash
-          # sertifikat 32-BYTE MENTAH harus re-pin ke keystore build ini.
-          # Tanpa ini engine SlowDNS memverifikasi APK sendiri (baca
-          # /base.apk), menolak APK re-signed, dan exit code 1 sebelum
-          # konek ("SlowDNS engine exited before connecting") — bug semua
-          # build re-signed sejak rebrand pertama.
+          # sanity: engine SlowDNS (libdnstt.so) — hash sertifikat 32-BYTE
+          # MENTAH harus re-pin ke keystore build ini. Tanpa ini engine
+          # SlowDNS memverifikasi APK sendiri (baca /base.apk), menolak APK
+          # re-signed, dan exit code 1 sebelum konek.
           python3 - "$SIGNING_CERT_SHA256" <<'PY'
           import binascii, sys, zipfile
           new = binascii.unhexlify(sys.argv[1].strip().lower())
           old = binascii.unhexlify("d5d6665868244981a7ce3e9ea543610af83ed3b9c00322f0a7ffed88d327d589")
-          z = zipfile.ZipFile("rebrand/1FTunnel.apk")
+          z = zipfile.ZipFile("rebrand/JETunnel.apk")
           for abi in ("arm64-v8a", "armeabi-v7a"):
               d = z.read("lib/%s/libdnstt.so" % abi)
               assert new in d, f"libdnstt {abi}: hash mentah BARU tidak ditemukan - SlowDNS akan ditolak"
@@ -150,48 +156,70 @@ jobs:
           print("Engine SlowDNS (dnstt): verifikasi signature ikut keystore build - OK")
           PY
 
-      - name: Sanity APK (rollback 1FTunnel asli + Config Gratis)
+      - name: Sanity APK (rebrand JETunnel + Config Gratis + fitur baru)
         run: |
-          APK=rebrand/1FTunnel.apk
-          # === ROLLBACK: APK harus 100% 1FTunnel asli, TANPA jejak APTunnel ===
-          # 1) tidak ada string 'APTunnel' (huruf besar) di dex mana pun
-          if unzip -p "$APK" classes.dex classes2.dex classes3.dex | grep -aq "APTunnel"; then
-            echo "::error::dex masih memuat string 'APTunnel' — build harus 100% 1FTunnel"
+          APK=rebrand/JETunnel.apk
+          # === REBRAND JETUNNEL: identitas baru ADA, identitas lama HABIS ===
+          # 1) dex dasar (classes/classes2): 0 branding lama (case-insensitive
+          #    '1ftunnel'/'aptunnel' — kelas OneFTunnelApplication/package
+          #    com.oneftunnel tidak termasuk: 'oneftunnel' tanpa digit 1)
+          if unzip -p "$APK" classes.dex classes2.dex | grep -aqi "1ftunnel"; then
+            echo "::error::dex dasar masih memuat '1ftunnel' — rebrand belum bersih"
             exit 1
           fi
-          echo "dex: 0 kemunculan 'APTunnel' — OK"
-          # 2) tidak ada 'aptunnel' (case-insensitive) di resource & manifest
-          #    (string pool binary bisa UTF-8 atau UTF-16 → cek keduanya)
+          if unzip -p "$APK" classes.dex classes2.dex | grep -aqi "aptunnel"; then
+            echo "::error::dex dasar masih memuat 'aptunnel'"
+            exit 1
+          fi
+          echo "dex dasar: 0 '1ftunnel'/'aptunnel' — OK"
+          # 2) resources.arsc: JETunnel ada, lama tidak ada, ekstensi .jenl ada
+          if ! unzip -p "$APK" resources.arsc | grep -aq "JETunnel"; then
+            echo "::error::'JETunnel' tidak ditemukan di resources — rebrand gagal?"
+            exit 1
+          fi
+          if unzip -p "$APK" resources.arsc | grep -aqi "1ftunnel"; then
+            echo "::error::resources.arsc masih memuat '1ftunnel'"
+            exit 1
+          fi
           if unzip -p "$APK" resources.arsc | grep -aqi "aptunnel"; then
-            echo "::error::resources.arsc masih memuat 'aptunnel' — harus 100% 1FTunnel"
+            echo "::error::resources.arsc masih memuat 'aptunnel'"
             exit 1
           fi
-          if unzip -p "$APK" AndroidManifest.xml | strings | grep -aqi "aptunnel" \
-            || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aqi "aptunnel"; then
-            echo "::error::AndroidManifest masih memuat 'aptunnel' — harus 100% 1FTunnel"
+          if ! unzip -p "$APK" resources.arsc | grep -aq "jenl"; then
+            echo "::error::ekstensi config .jenl tidak ada di resources"
             exit 1
           fi
-          echo "resource + manifest: 0 kemunculan 'aptunnel' — OK"
-          # 3) identitas asli harus ADA: app_name 1FTunnel, scheme 1ftunnel,
-          #    logo launcher asli logo_1ftunnel.png
-          if ! unzip -p "$APK" resources.arsc | grep -aq "1FTunnel"; then
-            echo "::error::'1FTunnel' tidak ditemukan di resources — identitas asli hilang?"
+          echo "resources.arsc: JETunnel + .jenl ada, 0 jejak lama — OK"
+          # 3) manifest: scheme jetunnel, tanpa jejak lama (UTF-8 & UTF-16)
+          for pat in aptunnel 1ftunnel; do
+            if unzip -p "$APK" AndroidManifest.xml | strings | grep -aqi "$pat" \
+              || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aqi "$pat"; then
+              echo "::error::AndroidManifest masih memuat '$pat'"
+              exit 1
+            fi
+          done
+          if ! { unzip -p "$APK" AndroidManifest.xml | strings | grep -aq "jetunnel" \
+             || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aq "jetunnel"; }; then
+            echo "::error::scheme 'jetunnel' tidak ada di manifest"
             exit 1
           fi
-          if ! { unzip -p "$APK" AndroidManifest.xml | strings | grep -aq "1ftunnel" \
-             || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aq "1ftunnel"; }; then
-            echo "::error::scheme '1ftunnel' tidak ada di manifest — intent-filter asli hilang?"
+          echo "manifest: scheme jetunnel, 0 jejak lama — OK"
+          # 4) logo & ikon baru ADA, lama HABIS
+          if ! unzip -l "$APK" | grep -q "res/drawable-nodpi/logo_jetunnel.png"; then
+            echo "::error::logo baru logo_jetunnel.png tidak ada di APK"
             exit 1
           fi
-          if ! unzip -l "$APK" | grep -q "res/drawable-nodpi/logo_1ftunnel.png"; then
-            echo "::error::logo asli logo_1ftunnel.png tidak ada di APK"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            if ! unzip -l "$APK" | grep -q "res/drawable-$d/ic_stat_jetunnel.png"; then
+              echo "::error::res/drawable-$d/ic_stat_jetunnel.png tidak ada di APK"
+              exit 1
+            fi
+          done
+          if unzip -l "$APK" | grep -q "logo_1ftunnel"; then
+            echo "::error::logo lama logo_1ftunnel masih ada di APK"
             exit 1
           fi
-          if unzip -l "$APK" | grep -q "logo_aptunnel"; then
-            echo "::error::masih ada aset logo_aptunnel di APK"
-            exit 1
-          fi
-          echo "Identitas 1FTunnel asli (nama + scheme + logo): OK"
+          echo "Logo JETunnel baru (launcher + 5 ikon notifikasi): OK"
           # === FITUR CONFIG GRATIS ===
           if unzip -l "$APK" | grep -q "classes3.dex"; then
             echo "classes3.dex (Config Gratis): ADA"
@@ -209,35 +237,51 @@ jobs:
             echo "::error::classes3.dex masih memuat package com/aptunnel lama"
             exit 1
           fi
-          # normalisasi link lama: config era APTunnel (aptunnel://) tetap bisa dibuka
-          if unzip -p "$APK" classes3.dex | grep -aq "aptunnel://"; then
-            echo "Normalisasi link lama aptunnel:// -> 1ftunnel://: OK"
-          else
-            echo "::error::classes3.dex tidak memuat normalisasi aptunnel:// (link lama tidak akan bisa dibuka)"
-            exit 1
-          fi
+          # FITUR BARU (permintaan pemilik 2027-01-02): Impor Link / Impor
+          # File / Impor QR (ZXing) / Salin Link / QR / Cadangkan / Pulihkan
+          for MARK in "Impor Link" "Impor File" "Impor QR" "Cadangkan" "Pulihkan" \
+                      "Salin Link" "CONFIG KAMU" "my_configs.json"; do
+            if unzip -p "$APK" classes3.dex | grep -aq "$MARK"; then
+              echo "fitur '$MARK': OK"
+            else
+              echo "::error::classes3.dex tidak memuat fitur '$MARK'"
+              exit 1
+            fi
+          done
+          for ZX in "com/google/zxing/qrcode/QRCodeReader" \
+                    "com/google/zxing/qrcode/QRCodeWriter" \
+                    "com/google/zxing/RGBLuminanceSource"; do
+            if ! unzip -p "$APK" classes3.dex | grep -aq "$ZX"; then
+              echo "::error::classes3.dex tidak memuat ZXing ($ZX) — fitur QR mati"
+              exit 1
+            fi
+          done
+          echo "ZXing (QR decode/encode) di classes3.dex: OK"
+          # normalisasi link lama: config era 1FTunnel/APTunnel + bug regex
+          # bot ('ftunnel://') tetap bisa dibuka
+          for LEGACY in "1ftunnel://" "aptunnel://" "ftunnel://"; do
+            if unzip -p "$APK" classes3.dex | grep -aq "$LEGACY"; then
+              echo "normalisasi link lama $LEGACY -> jetunnel://: OK"
+            else
+              echo "::error::classes3.dex tidak memuat normalisasi $LEGACY"
+              exit 1
+            fi
+          done
           if unzip -p "$APK" classes3.dex | grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config"; then
             echo "URL Worker admin di classes3.dex: OK"
           else
             echo "::error::classes3.dex tidak memuat URL Worker admin"
             exit 1
           fi
-          # anti-regresi Promo WA (dihapus total 2026-12-31) — hanya halaman
-          # PromoWaActivity; link wa.me admin kembali disengaja sejak
-          # 2027-01-02 lewat banner "Beli Akun VPN Premium" (dicek positif
-          # pada blok banner di bawah)
+          # anti-regresi Promo WA (dihapus total 2026-12-31)
           if unzip -p "$APK" classes3.dex | grep -aq "PromoWaActivity"; then
             echo "::error::classes3.dex masih memuat PromoWaActivity"
             exit 1
           fi
-          if unzip -l "$APK" | grep -q "assets/configs_1ftunnel.json"; then
-            echo "Daftar config bawaan offline (assets/configs_1ftunnel.json): OK"
+          if unzip -l "$APK" | grep -q "assets/configs_jetunnel.json"; then
+            echo "Daftar config bawaan offline (assets/configs_jetunnel.json): OK"
           else
-            echo "::error::assets/configs_1ftunnel.json tidak ada di APK"
-            exit 1
-          fi
-          if unzip -l "$APK" | grep -q "configs_aptunnel"; then
-            echo "::error::masih ada asset configs_aptunnel lama di APK"
+            echo "::error::assets/configs_jetunnel.json tidak ada di APK"
             exit 1
           fi
           # ikon halaman Config Gratis (13) + Donasi (2)
@@ -256,8 +300,7 @@ jobs:
             echo "::error::autoconfig_bg.png masih ada di APK — halaman memakai warna solid"
             exit 1
           fi
-          # banner Beli Akun VPN Premium (permintaan pemilik 2027-01-02 —
-          # pengganti banner Password + Join Channel yang dihapus dari beranda)
+          # banner Beli Akun VPN Premium + link WA admin
           if unzip -p "$APK" classes3.dex | grep -aq "Beli Akun VPN Premium"; then
             echo "Banner 'Beli Akun VPN Premium' di classes3.dex: OK"
           else
@@ -270,12 +313,12 @@ jobs:
             echo "::error::classes3.dex tidak memuat link WA admin wa.me/6285888801241"
             exit 1
           fi
-          # ganti link (permintaan pemilik 2027-01-02):
-          # Gabung Channel (Beranda) -> channel WA; Beli Premium (drawer) -> wa.me
+          # ganti link: SEMUA t.me/OneFTunnel (Beranda + Tentang) -> channel
+          # WhatsApp; drawer Beli Premium -> wa.me
           if unzip -p "$APK" classes.dex | grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"; then
-            echo "Tombol Gabung Channel -> channel WhatsApp: OK"
+            echo "Link channel WA (Beranda + Tentang): OK"
           else
-            echo "::error::classes.dex tidak memuat link channel WA (patch f4/a)"
+            echo "::error::classes.dex tidak memuat link channel WA (patch t.me)"
             exit 1
           fi
           if unzip -p "$APK" classes.dex | grep -aq "wa.me/6285888801241"; then
@@ -284,13 +327,16 @@ jobs:
             echo "::error::classes.dex tidak memuat wa.me admin (patch b2/v)"
             exit 1
           fi
+          if unzip -p "$APK" classes.dex classes2.dex classes3.dex 2>/dev/null | grep -aq "t.me/OneFTunnel"; then
+            echo "::error::masih ada link t.me/OneFTunnel di dex"
+            exit 1
+          fi
           if unzip -p "$APK" classes.dex classes2.dex classes3.dex classes4.dex 2>/dev/null | grep -aq "1forcrkuota"; then
             echo "::error::masih ada jejak link 1forcrkuota di dex"
             exit 1
           fi
-          echo "Ganti link: 1forcrkuota hilang dari semua dex: OK"
+          echo "Ganti link (channel WA + wa.me; t.me/1forcrkuota hilang): OK"
           # nav bawah 3 tombol: Beranda | Config | Config Gratis
-          # (string pool binary XML bisa UTF-8 atau UTF-16 → cek keduanya)
           if unzip -p "$APK" res/menu/bottom_nav.xml | strings | grep -aq "Config Gratis" \
             || unzip -p "$APK" res/menu/bottom_nav.xml | strings -e l | grep -aq "Config Gratis"; then
             echo "Nav bawah: judul 'Config Gratis' ada"
@@ -309,10 +355,6 @@ jobs:
             echo "::error::res/drawable/ic_nav_free.xml tidak ada di APK"
             exit 1
           fi
-          if unzip -l "$APK" | grep -q "res/drawable/ic_nav_promo.xml"; then
-            echo "::error::res/drawable/ic_nav_promo.xml masih ada di APK"
-            exit 1
-          fi
           if unzip -p "$APK" classes.dex classes2.dex classes3.dex | grep -aq "onOpenAutoConfig"; then
             echo "Patch klik nav Config Gratis (onOpenAutoConfig): OK"
           else
@@ -326,6 +368,12 @@ jobs:
             echo "::error::classes3.dex tidak memuat URL version.json"
             exit 1
           fi
+          if unzip -p "$APK" classes3.dex | grep -aq "JETunnel.apk"; then
+            echo "AppUpdater (URL APK JETunnel.apk): OK"
+          else
+            echo "::error::classes3.dex tidak memuat URL APK JETunnel.apk"
+            exit 1
+          fi
           if unzip -p "$APK" classes3.dex | grep -aq "Donasi Server"; then
             echo "Tombol Donasi Server (dialog QRIS): OK"
           else
@@ -337,21 +385,21 @@ jobs:
       - name: Upload APK (artifact Actions)
         uses: actions/upload-artifact@v4
         with:
-          name: 1FTunnel-apk
-          path: rebrand/1FTunnel.apk
+          name: JETunnel-apk
+          path: rebrand/JETunnel.apk
 
       - name: Publish APK ke GitHub Release "latest"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view latest >/dev/null 2>&1 || \
-            gh release create latest --title "1FTunnel (build otomatis)" \
-              --notes "APK 1FTunnel terbaru (asli + Config Gratis), dibangun otomatis oleh CI. Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
-          # Aset release berganti nama APTunnel.apk -> 1FTunnel.apk (rollback
-          # 2027-01-02). versi lama TIDAK putus: AppUpdater selalu membaca
+            gh release create latest --title "JETunnel (build otomatis)" \
+              --notes "APK JETunnel terbaru (rebrand + Config Gratis + Impor/Cadangkan/Pulihkan), dibangun otomatis oleh CI. Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
+          # Aset release berganti nama 1FTunnel.apk -> JETunnel.apk (rebrand
+          # 2027-01-02). Versi lama TIDAK putus: AppUpdater selalu membaca
           # apkUrl terbaru dari version.json tiap cek update.
-          gh release upload latest rebrand/1FTunnel.apk --clobber
-          echo "Release latest diperbarui."
+          gh release upload latest rebrand/JETunnel.apk --clobber
+          echo "Release latest diperbarui (asset JETunnel.apk)."
 
       - name: Publish version.json (update di aplikasi — versi lama ikut terupdate)
         env:
@@ -363,9 +411,9 @@ jobs:
           #  1) asset version.json di GitHub Release "latest"
           #     (sama dengan lokasi APK yang diunduh)
           #  2) branch "release-info" -> update/version.json
-          VC="${ONEF_VERSION_CODE:-159}"
-          VN="${ONEF_VERSION_NAME:-0.7.30}"
-          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/1FTunnel.apk"
+          VC="${ONEF_VERSION_CODE:-160}"
+          VN="${ONEF_VERSION_NAME:-0.8.0}"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/JETunnel.apk"
           mkdir -p update
           printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \
             "$VC" "$VN" "$APK_URL" > update/version.json
@@ -378,7 +426,7 @@ jobs:
           cd release-info-wc
           # identitas commit harus diset DI DALAM clone (config lokal checkout
           # tidak berlaku untuk folder clone ini)
-          git config user.name "1FTunnel CI"
+          git config user.name "JETunnel CI"
           git config user.email "actions@github.com"
           cp "${GITHUB_WORKSPACE}/update/version.json" update/version.json
           git add update/version.json

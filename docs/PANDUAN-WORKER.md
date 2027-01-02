@@ -1,8 +1,9 @@
-# Worker Bot Telegram 1FTunnel — Panduan Deploy & Penggunaan
+# Worker Bot Telegram JETunnel — Panduan Deploy & Penggunaan
 
 Worker ini menjalankan **Bot Telegram admin** + endpoint **/config** yang
-dibaca fitur **Config Otomatis** di APK 1FTunnel. Admin mengirim config lewat
-chat Telegram, semua pengguna APK mendapatkannya lewat tombol **Perbarui**.
+dibaca fitur **Config Gratis** di APK JETunnel (rebrand 2027-01-02 dari
+1FTunnel). Admin mengirim config lewat chat Telegram (link, file, atau FOTO
+QR code), semua pengguna APK mendapatkannya otomatis saat online.
 
 Target: `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev`
 
@@ -10,6 +11,9 @@ File di repo:
 - `wrangler.toml` (root) — konfigurasi worker + var ADMIN_ID + `keep_vars`
   (BOT_TOKEN sengaja TIDAK di file ini; di-set sebagai Secret dashboard)
 - `src/worker.js` — kode worker (bot + endpoint)
+- `src/lib/` — library QR di-vendor (tanpa npm install): `jsQR.js`
+  (dekode QR), `jpeg-js.js` (dekode JPEG — foto Telegram), `UPNG.js` +
+  `pako.js` (dekode PNG — gambar QR yang dikirim sebagai file)
 
 ---
 
@@ -53,8 +57,11 @@ Cek status kapan saja: `/status` di chat bot (webhook, pending, jumlah config).
 | `/tambah` + link               | ditambahkan                                |
 | `/ganti` + link                | ganti seluruh daftar                       |
 | `/nama 2 Confix XL`            | ganti nama config nomor 2                  |
-| Kirim file **.json** daftar    | ganti seluruh daftar (format di bawah)     |
+| Kirim file **.json** daftar    | ganti seluruh daftar (format di bawah) — dipakai juga untuk **memulihkan cadangan** |
 | Kirim file **.txt** berisi link| ditambahkan                                |
+| Kirim **FOTO/gambar QR code**  | QR didekode otomatis di server (jsQR) — config di dalamnya **ditambahkan**; caption foto = nama config |
+| `/backup`                      | bot mengirim **file cadangan JSON** seluruh daftar (kirim balik untuk memulihkan; bisa juga di-Pulihkan langsung dari APK) |
+| `/link 2`                      | tampilkan **satu link** config nomor 2 dalam kotak kode — tap untuk salin cepat |
 | `/lihat`                       | lihat daftar aktif — **link penuh bisa disalin** (tap link di dalam kotak); daftar panjang dipaging dengan tombol ⬅️ ➡️ |
 | `/hapus`                       | kosongkan daftar                           |
 | `/status`                      | cek webhook & jumlah config                |
@@ -106,7 +113,7 @@ Format file `.json` (sama dengan yang dibaca APK):
 ```
 
 **Isi `link` boleh:**
-- `1ftunnel://c/...` — link share bawaan aplikasi (dibuat dari fitur Bagikan
+- `jetunnel://c/...` — link share bawaan aplikasi (dibuat dari fitur Bagikan
   di aplikasi). Dipasang lewat dialog impor resmi.
 - `vless://`, `vmess://`, `trojan://`, `ss://` — Xray langsung diimpor.
 - `ssh://` atau format akun SSH yang dikenali dialog impor aplikasi.
@@ -114,7 +121,7 @@ Format file `.json` (sama dengan yang dibaca APK):
 
 ## D. Sisi pengguna (APK)
 
-1. Buka 1FTunnel → tab **Config Gratis** di nav bawah.
+1. Buka JETunnel → tab **Config Gratis** di nav bawah.
 2. Layar otomatis mengambil daftar terbaru dari worker ini saat online.
 3. Tap salah satu config → dialog impor bawaan aplikasi terbuka → config
    masuk seperti impor biasa.

@@ -3,6 +3,10 @@ package com.oneftunnel.auto;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -32,8 +36,11 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.animation.LinearInterpolator;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -41,10 +48,24 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.LuminanceSource;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.Result;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -53,19 +74,28 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.oneftunnel.update.AppUpdater;
 
 /**
- * Config Otomatis 1FTunnel (v2 — sumber: Bot Telegram admin via Worker).
+ * Config Otomatis JETunnel (v3 — sumber: Bot Telegram admin via Worker).
+ *
+ * REBRAND 2027-01-02: 1FTunnel -> JETunnel (nama, teks, scheme jetunnel://,
+ * logo baru). Semua fitur lama dipertahankan.
  *
  * DAFTAR LANGSUNG TAMPIL TANPA INTERNET:
  *   1) Saat layar dibuka, daftar config BAWAAN yang tertanam di dalam APK
- *      (assets/configs_1ftunnel.json, di-bundel saat build) langsung
+ *      (assets/configs_jetunnel.json, di-bundel saat build) langsung
  *      dirender — tidak butuh koneksi internet sama sekali.
  *   2) Kalau sebelumnya pengguna pernah tap "Perbarui" saat online, hasil
  *      pengambilan terakhir dicache (autoconfig_cache_v2.json, format v2 —
@@ -77,6 +107,26 @@ import com.oneftunnel.update.AppUpdater;
  *      (Worker Cloudflare yang menjalankan Bot Telegram) saat dibuka
  *      online, dan tombol "Perbarui" bisa selalu dipakai manual.
  *
+ * FITUR BARU v3 (permintaan pemilik 2027-01-02 — sama seperti Aksi Config
+ * di halaman Config, tapi untuk daftar Config Gratis + tersimpan sendiri):
+ *   - IMPOR LINK  : tempel link config (jetunnel://, vless://, vmess://,
+ *                   trojan://, ss://, ssh:// — satu per baris, boleh
+ *                   "Nama | link | catatan") -> masuk "Config Kamu".
+ *   - IMPOR FILE  : pilih file .txt/.json berisi link -> Config Kamu.
+ *   - IMPOR QR    : pindai QR dengan app pemindai (kalau terpasang) atau
+ *                   pilih gambar QR dari galeri/screenshot -> didekode
+ *                   ZXing di dalam aplikasi -> Config Kamu.
+ *   - SALIN LINK  : tiap kartu config punya tombol salin link penuh ke
+ *                   clipboard (satu tap, langsung bisa di-paste).
+ *   - QR          : tiap kartu config bisa DITAMPILKAN sebagai QR —
+ *                   pindahkan config ke HP lain tanpa ketik.
+ *   - CADANGKAN   : simpan SEMUA config (Config Kamu + daftar admin yang
+ *                   sedang tampil) ke satu file JSON (SAF, pilih lokasi).
+ *   - PULIHKAN    : baca file cadangan (format yang sama dengan /backup
+ *                   bot & impor file) -> masuk Config Kamu.
+ *   Config Kamu tersimpan di HP (my_configs.json) — tidak hilang saat
+ *   daftar admin berubah, dan ikut dicadangkan.
+ *
  * SUMBER DAFTAR: Worker Cloudflare milik admin
  *   https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config
  *   - Admin mengirim config ke Bot Telegram (webhook di Worker), Worker
@@ -84,18 +134,12 @@ import com.oneftunnel.update.AppUpdater;
  *     daftar {updated, configs:[{name, link, date, note}]}.
  *   - PRIMARY: langsung dari Worker — isinya paling baru, tidak ada cache
  *     CDN basi, tidak kena rate-limit.
- *   - CADANGAN (laporan pemilik 2026-12-29: "kalo pake WiFi bisa tapi kalo
- *     pake data kuota gabisa"): operator seluler Indonesia memblokir
- *     *.workers.dev di jaringan data, jadi kalau sumber utama gagal,
- *     SALINAN OTOMATIS dari CI (workflow mirror-configs.yml — tiap 6 jam +
- *     tiap push main) dicoba berurutan, sumber pertama yang berhasil dipakai:
- *       2) GitHub Pages (ris-project.github.io)
- *       3) raw.githubusercontent.com branch "mirror"
- *       4) cdn.jsdelivr.net @mirror (cache jsDelivr bisa basi ±12 jam,
- *          hanya jaring terakhir)
+ *   - CADANGAN: kalau operator memblokir *.workers.dev di jaringan data,
+ *     SALINAN OTOMATIS dari CI (workflow mirror-configs.yml) dicoba
+ *     berurutan: GitHub Pages -> raw.githubusercontent -> jsDelivr.
  *
  * Tap salah satu config -> dibuka lewat jalur impor resmi aplikasi:
- *   - link 1ftunnel:// (link share bawaan aplikasi) -> ACTION_VIEW;
+ *   - link jetunnel:// (link share bawaan aplikasi) -> ACTION_VIEW;
  *   - link lain (vless://, vmess://, trojan://, ss://, ssh://, dst.) ->
  *     ACTION_SEND text/plain ke aplikasi ini sendiri (dialog impor bawaan
  *     menerima teks/URI mentah).
@@ -119,12 +163,33 @@ public class AutoConfigActivity extends Activity {
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
-    private static final String ASSET_FILE = "configs_1ftunnel.json";
+    private static final String ASSET_FILE = "configs_jetunnel.json";
     // cache hasil "Perbarui" terakhir yang berhasil (internal storage).
     // v2: nama+format BARU — cache versi lama otomatis diabaikan total, jadi
     // isi basi/lama dari mirror CDN yang pernah tersimpan di HP pengguna
     // tidak akan pernah menimpa daftar bawaan lagi.
     private static final String CACHE_FILE = "autoconfig_cache_v2.json";
+    // daftar "Config Kamu" (hasil Impor Link/File/QR + Pulihkan) — tersimpan
+    // di internal storage, tidak pernah ditimpa daftar admin.
+    private static final String MY_FILE = "my_configs.json";
+
+    // kode permintaan onActivityResult (SAF + pemindai QR eksternal)
+    private static final int REQ_IMPORT_FILE = 21;
+    private static final int REQ_PICK_QR = 22;
+    private static final int REQ_RESTORE = 23;
+    private static final int REQ_SCAN_CAMERA = 24;
+    private static final int REQ_BACKUP = 25;
+
+    // scheme yang dianggap link config (urutan bebas — prefiks unik)
+    private static final String[] LEGACY_PREFIX = {
+        "aptunnel://", "ftunnel://", "1ftunnel://",
+    };
+
+    // pola scheme link config — digit pertama diizinkan (jetunnel/1ftunnel)
+    private static final Pattern SCHEME_RE =
+            Pattern.compile("^\\d?[a-zA-Z][a-zA-Z0-9+.-]*://");
+    private static final Pattern SCHEME_FIND =
+            Pattern.compile("\\d?[a-zA-Z][a-zA-Z0-9+.-]*://\\S*");
 
     // tema POLOS (flat minimalis — satu aksen hijau kalem, tanpa glow/neon)
     // v4 2027-01-01: SADAR TEMA TERANG/GELAP — palet dipilih di onCreate
@@ -157,6 +222,9 @@ public class AutoConfigActivity extends Activity {
     private static final int C_DONASI_B = 0xFFE8A312; // gradien FAB Donasi: emas gelap
     private static final int C_WA_BTN_A = 0xFFEF4444;   // gradien tombol WA (merah — permintaan pemilik 2026-12-31)
     private static final int C_WA_BTN_DK = 0xFFDC2626;
+    // chip aksi (Impor Link / File / QR, Cadangkan, Pulihkan): hijau lembut
+    private static final int C_CHIP_TEXT = 0xFF15803D;
+    private static final int C_CHIP_TEXT_DK = 0xFFBBF7D0;
 
     /** Palet POLOS per mode (v4 2027-01-01 'add mode tema terang'). */
     private static void applyPalette(boolean night) {
@@ -221,7 +289,8 @@ public class AutoConfigActivity extends Activity {
     // dialog QRIS donasi server (permintaan pemilik 2026-12-29)
     private FrameLayout donasiWrap;
 
-    private final List<Item> items = new ArrayList<Item>();
+    private final List<Item> items = new ArrayList<Item>();      // daftar admin
+    private final List<Item> myItems = new ArrayList<Item>();    // Config Kamu
     private boolean hasLocal = false;
     // handler crash bawaan sebelum halaman ini menggantinya (dipulihkan di
     // onDestroy supaya layar lain tidak terpengaruh)
@@ -245,13 +314,13 @@ public class AutoConfigActivity extends Activity {
         // jadi uiMode resource-nya mengikuti SISTEM, bukan toggle bulan di
         // aplikasi (keluhan pemilik: 'di mode gelap kok gak berubah masih
         // terang'). Mode efektif aplikasi dikirim MainActivity lewat extra
-        // "1ftunnel_night" (dari AppCompat sDefaultNightMode); fallback sistem.
+        // "jetunnel_night" (dari AppCompat sDefaultNightMode); fallback sistem.
         boolean sysNight = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         android.content.Intent ini = getIntent();
         boolean night = (ini != null)
-                ? ini.getBooleanExtra("1ftunnel_night", sysNight) : sysNight;
+                ? ini.getBooleanExtra("jetunnel_night", sysNight) : sysNight;
         applyPalette(night);
 
         // ==== v4.2.1 2027-01-01: STATUS BAR & NAV BAR IKUT TEMA HALAMAN ====
@@ -339,7 +408,7 @@ public class AutoConfigActivity extends Activity {
                     } catch (Throwable ignore) { }
                     try {
                         Toast.makeText(AutoConfigActivity.this,
-                                "1FTunnel error: " + e.getClass().getSimpleName()
+                                "JETunnel error: " + e.getClass().getSimpleName()
                                         + " " + e.getMessage(),
                                 Toast.LENGTH_LONG).show();
                     } catch (Throwable ignore) { }
@@ -401,12 +470,12 @@ public class AutoConfigActivity extends Activity {
             }
         });
 
-        // [=== header: logo 1FTunnel | judul 2 warna | perisai ===]
+        // [=== header: logo JETunnel | judul 2 warna | perisai ===]
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        // logo bulat 1FTunnel asli (dari APK dasar) besar di kiri
+        // logo bulat JETunnel (baru, rebrand 2027-01-02) besar di kiri
         ImageView logo = iconView("autoconfig_logo", dp(56), dp(56));
         if (logo != null) {
             headerRow.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
@@ -442,7 +511,7 @@ public class AutoConfigActivity extends Activity {
         // deskripsi 4 baris di bawah header (lebar penuh, menjorok sejajar judul)
         // — teks terang, penutup "tap Perbarui." disorot cyan (mockup pemilik)
         TextView subtitle = new TextView(this);
-        String subText = "Daftar config resmi dari Admin 1FTunnel. Config langsung "
+        String subText = "Daftar config resmi dari Admin JETunnel. Config langsung "
                 + "tampil tanpa internet (bawaan/tersimpan). Config baru dari admin "
                 + "muncul OTOMATIS saat online \u2014 tanpa perlu tap Perbarui.";
         SpannableString ss = new SpannableString(subText);
@@ -601,6 +670,13 @@ public class AutoConfigActivity extends Activity {
         stlp.topMargin = dp(6);
         root.addView(statusPill, stlp);
 
+        // ==== BARIS AKSI (FITUR BARU 2027-01-02): Impor Link | Impor File |
+        //      Impor QR | Cadangkan | Pulihkan — chip pill gulir horizontal,
+        //      gaya senada pill status. Semua hasil impor masuk "Config Kamu"
+        //      (tersimpan di HP, tidak tertimpa daftar admin).
+        root.addView(buildActionChips(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         progress = new ProgressBar(this);
         progress.setVisibility(View.GONE); // hanya muncul saat benar-benar mengambil data
         root.addView(progress, new LinearLayout.LayoutParams(
@@ -727,6 +803,9 @@ public class AutoConfigActivity extends Activity {
             AppUpdater.attachBanner(this, root, 0);
         } catch (Throwable ignore) { /* fitur update opsional */ }
 
+        // muat "Config Kamu" (hasil impor/pulihkan sebelumnya) dari storage
+        loadMyConfigs();
+
         // LANGSUNG TAMPIL: render daftar bawaan/cache tanpa jaringan.
         // Parsing JSON-nya kecil (beberapa KB), aman di UI thread.
         showLocalList();
@@ -735,6 +814,981 @@ public class AutoConfigActivity extends Activity {
         // admin (dibatasi maksimal 1x per menit biar tidak spam request).
         autoRefreshMaybe();
     }
+
+    // ================== BARIS AKSI: chip Impor/Cadangkan/Pulihkan ==================
+
+    /** Baris chip aksi yang bisa digulir ke samping. */
+    private View buildActionChips() {
+        HorizontalScrollView hsv = new HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setFillViewport(true);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int pad = dp(0);
+        row.setPadding(pad, dp(8), pad, 0);
+        hsv.addView(row, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        addChip(row, "\uD83D\uDD17 Impor Link", new Runnable() {
+            @Override public void run() { openImportLinkDialog(); }
+        });
+        addChip(row, "\uD83D\uDCC4 Impor File", new Runnable() {
+            @Override public void run() { openImportFileDialog(); }
+        });
+        addChip(row, "\uD83D\uDCF7 Impor QR", new Runnable() {
+            @Override public void run() { openImportQrDialog(); }
+        });
+        addChip(row, "\uD83D\uDCBE Cadangkan", new Runnable() {
+            @Override public void run() { startBackup(); }
+        });
+        addChip(row, "\u267B\uFE0F Pulihkan", new Runnable() {
+            @Override public void run() { startRestore(); }
+        });
+        return hsv;
+    }
+
+    private void addChip(LinearLayout row, String label, final Runnable action) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextColor(isNightPalette() ? C_CHIP_TEXT_DK : C_CHIP_TEXT);
+        chip.setTextSize(12.5f);
+        chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+        chip.setClickable(true);
+        chip.setFocusable(true);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(C_PILL_FILL);
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(1), 0x5922C55E);
+        chip.setBackground(bg);
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    action.run();
+                } catch (Throwable t) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Gagal: " + t.getClass().getSimpleName(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        row.addView(chip, lp);
+    }
+
+    /** Palet gelap? (dipakai chip utk warna teks — palet statik diset onCreate). */
+    private boolean isNightPalette() {
+        return C_BG == 0xFF0F1512;
+    }
+
+    // ================== IMPOR LINK ==================
+
+    /** Dialog tempel link config (mirip "Impor Link" di Aksi Config app,
+     *  tapi hasilnya masuk daftar Config Kamu di halaman ini). */
+    private void openImportLinkDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        panel.setPadding(pad, dp(14), pad, dp(6));
+
+        TextView title = new TextView(this);
+        title.setText("\uD83D\uDD17 Impor Link");
+        title.setTextColor(C_TEXT);
+        title.setTextSize(17f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("Tempel link config — satu per baris. Format: jetunnel://, "
+                + "vless://, vmess://, trojan://, ss://, ssh://. Boleh kasih nama: "
+                + "Nama | link | catatan.");
+        hint.setTextColor(C_DIM);
+        hint.setTextSize(12f);
+        hint.setPadding(0, dp(6), 0, dp(8));
+        panel.addView(hint);
+
+        final EditText input = new EditText(this);
+        input.setHint("jetunnel://c/... atau vless://...");
+        input.setTextColor(C_TEXT);
+        input.setHintTextColor(C_DIM);
+        input.setTextSize(13f);
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setGravity(Gravity.TOP);
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setBackground(new GradientDrawable());
+        GradientDrawable eb = new GradientDrawable();
+        eb.setColor(C_PILL_FILL);
+        eb.setCornerRadius(dp(12));
+        eb.setStroke(dp(1), C_PANEL_STROKE);
+        input.setBackground(eb);
+        input.setPadding(dp(10), dp(10), dp(10), dp(10));
+        panel.addView(input, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dlg = new AlertDialog.Builder(this).create();
+        dlg.setView(panel);
+        dlg.setCanceledOnTouchOutside(true);
+
+        Button ok = new Button(this);
+        ok.setText("Impor");
+        ok.setTextColor(Color.WHITE);
+        ok.setAllCaps(false);
+        ok.setTypeface(Typeface.DEFAULT_BOLD);
+        ok.setBackgroundTintList(null);
+        GradientDrawable obg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
+        obg.setCornerRadius(dp(18));
+        obg.setStroke(dp(1), 0xFFFCA5A5);
+        ok.setBackground(obg);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        olp.topMargin = dp(12);
+        olp.bottomMargin = dp(10);
+        panel.addView(ok, olp);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+                String txt = input.getText() == null ? "" : input.getText().toString();
+                int n = addMyEntries(extractEntries(txt), "Impor Link");
+                toastImportResult(n);
+            }
+        });
+        dlg.show();
+    }
+
+    // ================== IMPOR FILE ==================
+
+    /** Pilih file berisi link config (.txt / .json daftar) lewat SAF. */
+    private void openImportFileDialog() {
+        Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        it.addCategory(Intent.CATEGORY_OPENABLE);
+        it.setType("*/*");
+        String[] mimes = {"text/*", "application/json", "application/octet-stream"};
+        it.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+        try {
+            startActivityForResult(it, REQ_IMPORT_FILE);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Tidak bisa membuka pemilih file: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ================== IMPOR QR CODE ==================
+
+    /** Dialog pilih cara impor QR: kamera (app pemindai eksternal) atau
+     *  pilih gambar QR dari galeri/screenshot (didekode ZXing lokal). */
+    private void openImportQrDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        panel.setPadding(pad, dp(14), pad, dp(14));
+
+        TextView title = new TextView(this);
+        title.setText("\uD83D\uDCF7 Impor QR Code");
+        title.setTextColor(C_TEXT);
+        title.setTextSize(17f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("QR berisi link config (jetunnel://, vless://, dsb.). "
+                + "Pindai lewat kamera, atau pilih gambar QR dari galeri / "
+                + "screenshot / chat.");
+        hint.setTextColor(C_DIM);
+        hint.setTextSize(12f);
+        hint.setPadding(0, dp(6), 0, dp(10));
+        panel.addView(hint);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this).create();
+        dlg.setView(panel);
+        dlg.setCanceledOnTouchOutside(true);
+
+        // tombol 1: pindai dengan kamera (app pemindai QR eksternal).
+        // Kalau tidak ada app pemindai -> toast arahkan ke pilih gambar.
+        Button cam = new Button(this);
+        cam.setText("\uD83D\uDCF8  Pindai dengan kamera");
+        cam.setTextColor(Color.WHITE);
+        cam.setAllCaps(false);
+        cam.setTypeface(Typeface.DEFAULT_BOLD);
+        cam.setBackgroundTintList(null);
+        GradientDrawable cbg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{C_BTN_FILL_A, C_BTN_FILL_B});
+        cbg.setCornerRadius(dp(18));
+        cbg.setStroke(dp(1), 0xFFFCA5A5);
+        cam.setBackground(cbg);
+        panel.addView(cam, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        cam.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent it = new Intent("com.google.zing.client.android.SCAN");
+                    it.putExtra("SCAN_MODE", "QR_CODE_MODE");
+                    startActivityForResult(it, REQ_SCAN_CAMERA);
+                    dlg.dismiss();
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Tidak ada aplikasi pemindai QR terpasang — "
+                            + "pakai \"Pilih gambar QR\".",
+                            Toast.LENGTH_LONG).show();
+                } catch (Throwable t) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Kamera: " + t.getClass().getSimpleName(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+
+        // tombol 2: pilih gambar QR (galeri/screenshot) -> dekode ZXing
+        Button img = new Button(this);
+        img.setText("\uD83D\uDDBC  Pilih gambar QR");
+        img.setTextColor(0xFF15803D);
+        img.setAllCaps(false);
+        img.setTypeface(Typeface.DEFAULT_BOLD);
+        img.setBackgroundTintList(null);
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setColor(C_INSTALL_FILL);
+        ibg.setCornerRadius(dp(18));
+        ibg.setStroke(dp(1), 0x99EF4444);
+        img.setBackground(ibg);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        ilp.topMargin = dp(10);
+        panel.addView(img, ilp);
+        img.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+                Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                it.addCategory(Intent.CATEGORY_OPENABLE);
+                it.setType("image/*");
+                try {
+                    startActivityForResult(it, REQ_PICK_QR);
+                } catch (Throwable t) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Tidak bisa membuka galeri: "
+                                    + t.getClass().getSimpleName(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        dlg.show();
+    }
+
+    /** Dekode QR dari stream gambar (ZXing) — null kalau tidak terbaca.
+     *  Gambar besar di-downsample (maks sisi ~1600px) supaya hemat memori;
+     *  QR terang-gelap terbalik (screenshot dark mode) ikut dicoba. */
+    private String decodeQr(InputStream in) {
+        try {
+            byte[] data = readAllBytes(in);
+            if (data.length == 0) return null;
+            // ukuran asli (tanpa alokasi piksel)
+            BitmapFactory.Options bo = new BitmapFactory.Options();
+            bo.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bo);
+            int sample = 1;
+            while ((bo.outWidth / sample > 1600 || bo.outHeight / sample > 1600)
+                    && sample < 64) {
+                sample *= 2;
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (bmp == null) return null;
+            try {
+                return decodeQrBitmap(bmp);
+            } finally {
+                bmp.recycle();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String decodeQrBitmap(Bitmap bmp) {
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        Map<DecodeHintType, Object> hints = new EnumMap<DecodeHintType, Object>(DecodeHintType.class);
+        hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        QRCodeReader reader = new QRCodeReader();
+        // 1) coba normal
+        try {
+            LuminanceSource src = new RGBLuminanceSource(w, h, px);
+            Result r = reader.decode(new BinaryBitmap(new HybridBinarizer(src)), hints);
+            if (r != null && r.getText() != null) return r.getText();
+        } catch (Throwable ignore) { }
+        // 2) coba terbalik (QR putih-di-hitam, tema gelap)
+        try {
+            LuminanceSource src = new RGBLuminanceSource(w, h, px).invert();
+            Result r = reader.decode(new BinaryBitmap(new HybridBinarizer(src)), hints);
+            if (r != null && r.getText() != null) return r.getText();
+        } catch (Throwable ignore) { }
+        return null;
+    }
+
+    /** Hasil QR (teks) -> config: tampilkan kalau bukan link. */
+    private void handleQrText(String text) {
+        if (text == null || text.trim().length() == 0) {
+            Toast.makeText(this, "QR tidak terbaca dari gambar itu — coba "
+                    + "gambar yang lebih jelas/penuh.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        List<Item> parsed = extractEntries(text);
+        if (parsed.isEmpty()) {
+            // QR valid tapi bukan link config — tampilkan isinya supaya
+            // pengguna tahu apa yang tersimpan di QR itu
+            showQrTextDialog(text.trim());
+            return;
+        }
+        int n = addMyEntries(parsed, "Impor QR");
+        toastImportResult(n);
+    }
+
+    /** QR berisi teks non-config: tampilkan di dialog (bisa dibaca/salin). */
+    private void showQrTextDialog(String text) {
+        try {
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            int pad = dp(18);
+            panel.setPadding(pad, dp(14), pad, dp(14));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(C_PANEL);
+            bg.setCornerRadius(dp(20));
+            bg.setStroke(dp(1), C_PANEL_STROKE);
+            panel.setBackground(bg);
+
+            TextView t = new TextView(this);
+            t.setText("QR ini bukan link config");
+            t.setTextColor(C_TEXT);
+            t.setTextSize(16f);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            panel.addView(t);
+
+            TextView body = new TextView(this);
+            String show = text.length() > 800 ? text.substring(0, 800) + "…" : text;
+            body.setText(show);
+            body.setTextColor(C_BRIGHT);
+            body.setTextSize(13f);
+            body.setPadding(0, dp(8), 0, 0);
+            panel.addView(body);
+
+            Button close = new Button(this);
+            close.setText("Tutup");
+            close.setTextColor(Color.WHITE);
+            close.setAllCaps(false);
+            close.setBackgroundTintList(null);
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setColor(C_INSTALL_FILL);
+            cbg.setCornerRadius(dp(18));
+            cbg.setStroke(dp(1), 0x99EF4444);
+            close.setBackground(cbg);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+            clp.topMargin = dp(12);
+            panel.addView(close, clp);
+
+            AlertDialog dlg = new AlertDialog.Builder(this).create();
+            Window w = dlg.getWindow();
+            if (w != null) w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ScrollView sc = new ScrollView(this);
+            sc.addView(panel, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            dlg.setView(sc);
+            dlg.setCanceledOnTouchOutside(true);
+            dlg.show();
+            close.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { dlg.dismiss(); }
+            });
+        } catch (Throwable t) {
+            Toast.makeText(this, "QR: " + text.substring(0, Math.min(60, text.length())),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ================== CADANGKAN / PULIHKAN ==================
+
+    /** Cadangkan: tulis SEMUA config yang tampil (Config Kamu + daftar admin
+     *  saat ini) ke satu file JSON — pengguna memilih lokasi (SAF). */
+    private void startBackup() {
+        int total = myItems.size() + items.size();
+        if (total == 0) {
+            Toast.makeText(this, "Belum ada config untuk dicadangkan.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm").format(new Date());
+        Intent it = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        it.addCategory(Intent.CATEGORY_OPENABLE);
+        it.setType("application/json");
+        it.putExtra(Intent.EXTRA_TITLE, "JETunnel-backup-" + stamp + ".json");
+        try {
+            startActivityForResult(it, REQ_BACKUP);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Tidak bisa membuat file cadangan: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Tulis isi cadangan ke Uri hasil ACTION_CREATE_DOCUMENT. */
+    private void writeBackup(Uri uri) {
+        try {
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < myItems.size(); i++) arr.put(itemJson(myItems.get(i)));
+            for (int i = 0; i < items.size(); i++) arr.put(itemJson(items.get(i)));
+            JSONObject o = new JSONObject();
+            o.put("app", "JETunnel");
+            o.put("updated", new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
+            o.put("configs", arr);
+            OutputStream os = getContentResolver().openOutputStream(uri, "w");
+            if (os == null) throw new Exception("stream null");
+            try {
+                os.write(o.toString().getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { os.close(); } catch (Throwable ignore) { }
+            }
+            Toast.makeText(this, "Cadangan tersimpan: " + arr.length()
+                    + " config (Config Kamu + daftar admin).", Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal menulis cadangan: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private JSONObject itemJson(Item it) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("name", it.name);
+        o.put("link", it.link);
+        o.put("date", it.date);
+        o.put("note", it.note);
+        return o;
+    }
+
+    /** Pulihkan: pilih file cadangan (.json hasil Cadangkan / file daftar
+     *  dari bot /backup) -> isinya masuk Config Kamu. */
+    private void startRestore() {
+        Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        it.addCategory(Intent.CATEGORY_OPENABLE);
+        it.setType("*/*");
+        String[] mimes = {"application/json", "text/*", "application/octet-stream"};
+        it.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+        try {
+            startActivityForResult(it, REQ_RESTORE);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Tidak bisa membuka pemilih file: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ================== HASIL ACTIVITY (SAF + pemindai kamera) ==================
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        try {
+            if (requestCode == REQ_SCAN_CAMERA) {
+                // hasil pemindai QR eksternal (SCAN_RESULT)
+                if (resultCode == RESULT_OK && data != null) {
+                    String r = data.getStringExtra("SCAN_RESULT");
+                    handleQrText(r);
+                } else if (resultCode == RESULT_CANCELED) {
+                    Toast.makeText(this, "Pindai dibatalkan.", Toast.LENGTH_SHORT).show();
+                }
+                return;
+            }
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            Uri uri = data.getData();
+            if (requestCode == REQ_PICK_QR) {
+                // gambar QR -> dekode di thread belakang (gambar bisa besar)
+                final Uri fUri = uri;
+                statusView.setTextColor(C_DIM);
+                statusView.setText("Membaca QR dari gambar...");
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        String text = null;
+                        try {
+                            InputStream in = getContentResolver().openInputStream(fUri);
+                            if (in != null) {
+                                try { text = decodeQr(in); }
+                                finally { try { in.close(); } catch (Throwable ignore) { } }
+                            }
+                        } catch (Throwable ignore) { }
+                        final String fText = text;
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                statusView.setText("");
+                                handleQrText(fText);
+                            }
+                        });
+                    }
+                }, "jetunnel-qr").start();
+                return;
+            }
+            if (requestCode == REQ_IMPORT_FILE || requestCode == REQ_RESTORE) {
+                String src = (requestCode == REQ_RESTORE) ? "Pulihkan" : "Impor File";
+                String content = null;
+                try {
+                    InputStream in = getContentResolver().openInputStream(uri);
+                    if (in != null) {
+                        try { content = readAllCapped(in); }
+                        finally { try { in.close(); } catch (Throwable ignore) { } }
+                    }
+                } catch (Throwable t) {
+                    Toast.makeText(this, "Gagal membaca file: "
+                            + t.getMessage(), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (content == null || content.trim().length() == 0) {
+                    Toast.makeText(this, "File kosong / tidak bisa dibaca.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                List<Item> parsed = parseConfigFile(content);
+                if (parsed == null) {
+                    // null = file config terenkripsi app (ekspor asli .jenl)
+                    Toast.makeText(this, "File ini config terenkripsi JETunnel "
+                            + "(hasil Ekspor File asli). Buka lewat halaman "
+                            + "Config \u2192 Aksi Config \u2192 Impor File.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (parsed.isEmpty()) {
+                    Toast.makeText(this, "Tidak ada link config ditemukan di file itu.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                int n = addMyEntries(parsed, src);
+                if (n > 0) {
+                    Toast.makeText(this, (requestCode == REQ_RESTORE
+                            ? "Pulihkan: " : "Impor File: ") + n
+                            + " config masuk Config Kamu.", Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, "Semua config di file sudah ada di "
+                            + "Config Kamu (link sama).", Toast.LENGTH_LONG).show();
+                }
+                return;
+            }
+            if (requestCode == REQ_BACKUP) {
+                writeBackup(uri);
+                return;
+            }
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal memproses hasil: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ================== PARSER LINK (port logika bot) ==================
+
+    /** Parse isi file config: .json daftar {configs:[...]} atau teks berisi
+     *  link (satu per baris, "Nama | link | catatan" didukung).
+     *  return null = file config terenkripsi app (bukan teks/JSON). */
+    private List<Item> parseConfigFile(String content) {
+        String c = content.trim();
+        // JSON daftar (format /config worker, /backup bot, hasil Cadangkan)
+        if (c.startsWith("{")) {
+            try {
+                JSONObject o = new JSONObject(c);
+                JSONArray arr = o.optJSONArray("configs");
+                if (arr != null) {
+                    List<Item> out = new ArrayList<Item>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject e = arr.optJSONObject(i);
+                        if (e == null) continue;
+                        String link = normalizeLink(e.optString("link", "").trim());
+                        if (!SCHEME_RE.matcher(link).find()) continue;
+                        Item it = new Item();
+                        it.link = link;
+                        it.name = e.optString("name", "").trim();
+                        it.date = e.optString("date", "").trim();
+                        it.note = e.optString("note", "").trim();
+                        out.add(it);
+                    }
+                    return out;
+                }
+                return new ArrayList<Item>();
+            } catch (Throwable t) {
+                return new ArrayList<Item>();
+            }
+        }
+        // biner / config terenkripsi app (ekspor asli) — bukan teks
+        if (c.indexOf('\u0000') >= 0 || !c.contains("://")) {
+            return null;
+        }
+        return extractEntries(c);
+    }
+
+    /** Ambil config dari teks bebas. Satu baris = satu config.
+     *  Menerima jetunnel://, vless://, vmess://, trojan://, ss://, ssh:// —
+     *  link lama (1ftunnel:// era 1FTunnel, aptunnel:// era APTunnel,
+     *  ftunnel:// hasil bug regex bot) otomatis dinormalisasi ke jetunnel://.
+     *  "Nama | link | catatan" didukung. */
+    private static List<Item> extractEntries(String text) {
+        List<Item> out = new ArrayList<Item>();
+        Set<String> seen = new HashSet<String>();
+        if (text == null) return out;
+        String[] lines = text.split("\\r?\\n");
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.length() == 0) continue;
+            String name = "", note = "", link = line;
+            String[] parts = line.split("\\|");
+            if (parts.length >= 2) {
+                int idx = -1;
+                for (int i = 0; i < parts.length; i++) {
+                    if (SCHEME_RE.matcher(parts[i].trim()).find()) { idx = i; break; }
+                }
+                if (idx > 0) {
+                    StringBuilder nb = new StringBuilder();
+                    for (int i = 0; i < idx; i++) {
+                        if (nb.length() > 0) nb.append(" | ");
+                        nb.append(parts[i].trim());
+                    }
+                    name = nb.toString().trim();
+                    link = parts[idx].trim();
+                    StringBuilder nb2 = new StringBuilder();
+                    for (int i = idx + 1; i < parts.length; i++) {
+                        if (nb2.length() > 0) nb2.append(" | ");
+                        nb2.append(parts[i].trim());
+                    }
+                    note = nb2.toString().trim();
+                } else if (idx == 0) {
+                    link = parts[0].trim();
+                    StringBuilder nb2 = new StringBuilder();
+                    for (int i = 1; i < parts.length; i++) {
+                        if (nb2.length() > 0) nb2.append(" | ");
+                        nb2.append(parts[i].trim());
+                    }
+                    note = nb2.toString().trim();
+                }
+            }
+            // baris dengan awalan teks (mis. "config baru: vless://..") -> ambil dari skema
+            Matcher m = SCHEME_FIND.matcher(link);
+            if (m.find() && m.start() > 0) link = link.substring(m.start());
+            link = link.trim();
+            link = link.replaceAll("^[`\"'<\\[]+", "").replaceAll("[`\"'>\\]]+$", "").trim();
+            link = normalizeLink(link);
+            if (!SCHEME_RE.matcher(link).find()) continue;
+            if (seen.contains(link)) continue;
+            seen.add(link);
+            Item it = new Item();
+            it.link = link;
+            it.name = name;
+            it.note = note;
+            out.add(it);
+        }
+        return out;
+    }
+
+    /** Nama config dari fragment URI di akhir link (#Nama). */
+    private static String nameFromLink(String link) {
+        int idx = link.lastIndexOf('#');
+        if (idx < 0 || idx == link.length() - 1) return "";
+        String raw = link.substring(idx + 1);
+        // decode %20 dsb.
+        try {
+            raw = java.net.URLDecoder.decode(raw, "UTF-8");
+        } catch (Throwable ignore) { }
+        raw = raw.replace('+', ' ').replaceAll("[_\\s]+", " ").trim();
+        return raw.length() > 60 ? raw.substring(0, 60) : raw;
+    }
+
+    // ================== CONFIG KAMU (storage lokal) ==================
+
+    private void loadMyConfigs() {
+        myItems.clear();
+        try {
+            File f = getFileStreamPath(MY_FILE);
+            if (!f.exists() || f.length() == 0) return;
+            FileInputStream in = new FileInputStream(f);
+            String s;
+            try { s = readAll(in); }
+            finally { try { in.close(); } catch (Throwable ignore) { } }
+            JSONObject o = new JSONObject(s);
+            JSONArray arr = o.optJSONArray("configs");
+            if (arr == null) return;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject e = arr.optJSONObject(i);
+                if (e == null) continue;
+                String link = normalizeLink(e.optString("link", "").trim());
+                if (link.length() == 0) continue;
+                Item it = new Item();
+                it.link = link;
+                it.name = e.optString("name", "").trim();
+                it.date = e.optString("date", "").trim();
+                it.note = e.optString("note", "").trim();
+                myItems.add(it);
+            }
+        } catch (Throwable ignore) {
+            // file rusak -> mulai kosong (jangan crash halaman)
+            myItems.clear();
+        }
+    }
+
+    private void saveMyConfigs() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < myItems.size(); i++) arr.put(itemJson(myItems.get(i)));
+            JSONObject o = new JSONObject();
+            o.put("configs", arr);
+            OutputStream os = openFileOutput(MY_FILE, MODE_PRIVATE);
+            try {
+                os.write(o.toString().getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { os.close(); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) {
+            // penyimpanan lokal — gagal simpan tidak boleh crash
+        }
+    }
+
+    /** Tambah config ke Config Kamu (dedup by link), simpan + render ulang.
+     *  return jumlah config BENAR-BENAR baru yang ditambahkan. */
+    private int addMyEntries(List<Item> parsed, String source) {
+        if (parsed == null || parsed.isEmpty()) return 0;
+        Set<String> seen = new HashSet<String>();
+        for (int i = 0; i < myItems.size(); i++) seen.add(myItems.get(i).link);
+        String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        int num = myItems.size();
+        int added = 0;
+        for (int i = 0; i < parsed.size(); i++) {
+            Item p = parsed.get(i);
+            if (p.link == null || p.link.length() == 0 || seen.contains(p.link)) continue;
+            seen.add(p.link);
+            num++;
+            Item it = new Item();
+            it.link = p.link;
+            it.name = (p.name != null && p.name.trim().length() > 0)
+                    ? p.name.trim()
+                    : (nameFromLink(p.link).length() > 0
+                        ? nameFromLink(p.link)
+                        : "Config Kamu #" + num);
+            it.date = p.date != null && p.date.trim().length() > 0 ? p.date.trim() : today;
+            it.note = p.note != null && p.note.trim().length() > 0
+                    ? p.note.trim() : source;
+            myItems.add(it);
+            added++;
+        }
+        if (added > 0) {
+            saveMyConfigs();
+            rerenderList();
+        }
+        return added;
+    }
+
+    private void deleteMyConfig(Item it) {
+        for (int i = 0; i < myItems.size(); i++) {
+            if (myItems.get(i).link.equals(it.link)) {
+                myItems.remove(i);
+                break;
+            }
+        }
+        saveMyConfigs();
+        rerenderList();
+        Toast.makeText(this, "Config dihapus dari Config Kamu.",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void toastImportResult(int n) {
+        if (n > 0) {
+            Toast.makeText(this, n + " config masuk Config Kamu \u2713",
+                    Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "Tidak ada link config valid "
+                    + "(atau semuanya sudah ada).", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ================== SALIN LINK + QR ==================
+
+    /** Salin link config penuh ke clipboard. */
+    private void copyLink(Item it) {
+        try {
+            String link = normalizeLink(it.link);
+            ClipboardManager cm = (ClipboardManager)
+                    getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) throw new Exception("clipboard null");
+            cm.setPrimaryClip(ClipData.newPlainText("Config", link));
+            Toast.makeText(this, "Link config tersalin \u2713 (paste di mana saja).",
+                    Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal menyalin: "
+                    + t.getClass().getSimpleName(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Dialog QR berisi link config — pindahkan config ke HP lain tanpa
+     *  ketik: HP lain pindai QR ini (kamera / pilih gambar). */
+    private void showQrDialog(final Item it) {
+        try {
+            final String link = normalizeLink(it.link);
+            // gambar QR digambar di belakang (encode bisa berat utk link panjang)
+            statusView.setTextColor(C_DIM);
+            statusView.setText("Membuat QR...");
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    final Bitmap qr = makeQr(link, dp(320));
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            statusView.setText("");
+                            if (qr == null) {
+                                Toast.makeText(AutoConfigActivity.this,
+                                        "Gagal membuat QR (link terlalu panjang?).",
+                                        Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            showQrBitmapDialog(it.name, link, qr);
+                        }
+                    });
+                }
+            }, "jetunnel-qrgen").start();
+        } catch (Throwable t) {
+            Toast.makeText(this, "QR: " + t.getClass().getSimpleName(),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showQrBitmapDialog(String name, String link, final Bitmap qr) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        panel.setPadding(pad, dp(14), pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(C_PANEL);
+        bg.setCornerRadius(dp(22));
+        bg.setStroke(dp(2), C_ACCENT);
+        panel.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("\uD83D\uDCC4 QR Config \u2014 " + name);
+        title.setTextColor(C_TEXT);
+        title.setTextSize(16f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        panel.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("Pindai QR ini dari HP lain (Impor QR \u2192 kamera / gambar) "
+                + "untuk memasang config yang sama.");
+        sub.setTextColor(C_DIM);
+        sub.setTextSize(12f);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, dp(6), 0, dp(10));
+        panel.addView(sub);
+
+        // QR di kartu PUTIH (QR wajib latar terang & quiet zone)
+        FrameLayout card = new FrameLayout(this);
+        GradientDrawable qbg = new GradientDrawable();
+        qbg.setColor(0xFFFFFFFF);
+        qbg.setCornerRadius(dp(14));
+        card.setBackground(qbg);
+        int qsz = dp(300);
+        card.setPadding(dp(10), dp(10), dp(10), dp(10));
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(qr);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        card.addView(iv, new FrameLayout.LayoutParams(qsz, qsz, Gravity.CENTER));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.gravity = Gravity.CENTER;
+        panel.addView(card, clp);
+
+        Button copy = new Button(this);
+        copy.setText("\uD83D\uDCCB Salin Link");
+        copy.setTextColor(Color.WHITE);
+        copy.setAllCaps(false);
+        copy.setTypeface(Typeface.DEFAULT_BOLD);
+        copy.setBackgroundTintList(null);
+        GradientDrawable cbg = new GradientDrawable();
+        cbg.setColor(C_INSTALL_FILL);
+        cbg.setCornerRadius(dp(18));
+        cbg.setStroke(dp(1), 0x99EF4444);
+        copy.setBackground(cbg);
+        LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(
+                0, dp(44), 1f);
+        colp.topMargin = dp(12);
+        panel.addView(copy, colp);
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager)
+                        getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Config", link));
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Link tersalin \u2713", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+
+        Button close = new Button(this);
+        close.setText("Tutup");
+        close.setTextColor(Color.WHITE);
+        close.setAllCaps(false);
+        close.setTypeface(Typeface.DEFAULT_BOLD);
+        close.setBackgroundTintList(null);
+        GradientDrawable xbg = new GradientDrawable();
+        xbg.setColor(0x33FFFFFF);
+        xbg.setCornerRadius(dp(18));
+        xbg.setStroke(dp(1), C_PANEL_STROKE);
+        close.setBackground(xbg);
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
+                0, dp(44), 1f);
+        xlp.topMargin = dp(12);
+        xlp.leftMargin = dp(8);
+        panel.addView(close, xlp);
+
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlgRef[0].dismiss(); }
+        });
+
+        AlertDialog dlg = new AlertDialog.Builder(this).create();
+        dlgRef[0] = dlg;
+        Window w = dlg.getWindow();
+        if (w != null) w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        ScrollView sc = new ScrollView(this);
+        sc.addView(panel, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dlg.setView(sc);
+        dlg.setCanceledOnTouchOutside(true);
+        dlg.show();
+    }
+
+    /** Buat bitmap QR dari teks (ZXing, error correction M, margin 1). */
+    private static Bitmap makeQr(String content, int size) {
+        try {
+            Map<EncodeHintType, Object> hints = new EnumMap<EncodeHintType, Object>(EncodeHintType.class);
+            hints.put(EncodeHintType.MARGIN, Integer.valueOf(1));
+            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+            QRCodeWriter w = new QRCodeWriter();
+            BitMatrix m = w.encode(content, BarcodeFormat.QR_CODE,
+                    size, size, hints);
+            int wid = m.getWidth(), hei = m.getHeight();
+            int[] px = new int[wid * hei];
+            for (int y = 0; y < hei; y++) {
+                for (int x = 0; x < wid; x++) {
+                    px[y * wid + x] = m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+                }
+            }
+            return Bitmap.createBitmap(px, wid, hei, Bitmap.Config.ARGB_8888);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // ================== banner premium & donasi (fitur lama) ==================
 
     /** Banner "Beli Akun VPN Premium" (permintaan pemilik 2027-01-02):
      *  kartu gelap bergaris emas neon + halo glow, gembok emas di atas bar
@@ -1245,6 +2299,37 @@ public class AutoConfigActivity extends Activity {
         return b.toString();
     }
 
+    private static byte[] readAllBytes(InputStream in) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            b.write(buf, 0, n);
+        }
+        return b.toByteArray();
+    }
+
+    /** Baca stream teks maksimal 2 MB — kirim file gambar/raksasa ke
+     *  pemilih teks tidak boleh memakan memori / menggantung layar. */
+    private static String readAllCapped(InputStream in) throws Exception {
+        BufferedReader r = new BufferedReader(
+                new InputStreamReader(in, StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        try {
+            char[] buf = new char[8192];
+            int n;
+            while ((n = r.read(buf)) > 0) {
+                b.append(buf, 0, n);
+                if (b.length() > 2_000_000) {
+                    throw new Exception("file terlalu besar (>2 MB)");
+                }
+            }
+        } finally {
+            try { r.close(); } catch (Throwable ignore) { }
+        }
+        return b.toString();
+    }
+
     // ---------- networking (tombol Perbarui + auto-refresh saat dibuka) ----------
 
     private final Runnable autoTick = new Runnable() {
@@ -1263,7 +2348,7 @@ public class AutoConfigActivity extends Activity {
      *  langsung muncul sendiri di layar saat aplikasi online. */
     private void autoRefreshMaybe() {
         try {
-            SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
+            SharedPreferences p = getSharedPreferences("jetunnel_auto", MODE_PRIVATE);
             long last = p.getLong("last_attempt", 0L);
             if (System.currentTimeMillis() - last > 15000L) {
                 fetchList();
@@ -1289,7 +2374,7 @@ public class AutoConfigActivity extends Activity {
     private void fetchList() {
         // catat waktu percobaan (sukses/gagal) untuk jeda auto-refresh
         try {
-            getSharedPreferences("1ftunnel_auto", MODE_PRIVATE)
+            getSharedPreferences("jetunnel_auto", MODE_PRIVATE)
                     .edit().putLong("last_attempt", System.currentTimeMillis()).apply();
         } catch (Throwable ignore) { }
         setBusy(true);
@@ -1357,12 +2442,12 @@ public class AutoConfigActivity extends Activity {
                             if (compareUpdated(updatedOf(fBody), shownUpdated) >= 0) {
                                 saveCache(fBody);
                                 hasLocal = true;
-                                // label sumber SELALU "Admin 1FTunnel (Bot)" —
+                                // label sumber SELALU "Admin JETunnel (Bot)" —
                                 // jalur yang dipakai (worker/mirror github.io/
                                 // github-raw/jsdelivr) TIDAK ditampilkan di UI
                                 // (permintaan pemilik 2026-12-29: 'sembunyikan
                                 // via github.io nya')
-                                render(fBody, "Admin 1FTunnel (Bot)");
+                                render(fBody, "Admin JETunnel (Bot)");
                             } else {
                                 statusView.setText("Server masih menyimpan daftar lebih lama."
                                         + " Daftar di layar sudah paling baru \u2014 coba lagi nanti.");
@@ -1378,11 +2463,9 @@ public class AutoConfigActivity extends Activity {
                     }
                 });
             }
-        }, "1ftunnel-autoconfig").start();
+        }, "jetunnel-autoconfig").start();
     }
 
-    /** Validasi isi daftar: harus JSON dengan array "configs" — menolak
-     *  respons sampah (halaman HTML / pesan blokir operator yang balas 200). */
     /** Ringkas penyebab gagal satu sumber (untuk teks diagnosa di bar status). */
     private static String errOf(Throwable t) {
         if (t instanceof java.net.SocketTimeoutException) return "timeout";
@@ -1432,7 +2515,7 @@ public class AutoConfigActivity extends Activity {
         c.setReadTimeout(8000);
         c.setRequestProperty("Cache-Control", "no-cache");
         c.setRequestProperty("Accept", "*/*");
-        c.setRequestProperty("User-Agent", "1FTunnel-AutoConfig");
+        c.setRequestProperty("User-Agent", "JETunnel-AutoConfig");
         int code = c.getResponseCode();
         if (code != 200) {
             throw new Exception("HTTP " + code);
@@ -1468,9 +2551,9 @@ public class AutoConfigActivity extends Activity {
                 // kosong juga tampil (kartunya memberi tahu "link kosong")
                 // supaya jumlah kartu selalu sama dengan jumlah config admin.
                 Item it = new Item();
-                // FIX 2027-01-02: link dinormalisasi saat dirender juga —
-                // cache lama di HP (ftunnel:// hasil bug regex bot) ikut
-                // tersembuhkan tanpa menunggu daftar baru dari server
+                // link dinormalisasi saat dirender — cache lama di HP
+                // (era 1FTunnel/APTunnel) ikut tersembuhkan tanpa menunggu
+                // daftar baru dari server
                 it.link = normalizeLink(e.optString("link", "").trim());
                 it.name = e.optString("name", "").trim();
                 if (TextUtils.isEmpty(it.name)) it.name = "Config " + (i + 1);
@@ -1480,65 +2563,115 @@ public class AutoConfigActivity extends Activity {
             }
         }
 
-        SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
-        Set<String> seen = p.getStringSet("seen", new HashSet<String>());
-
         updatedView.setText(updatedText(sourceLabel, updated));
+        rerenderList();
+    }
+
+    /** Render ulang seluruh daftar (Config Kamu + Config Admin) — dipanggil
+     *  setiap daftar berubah (render / tambah / hapus / pulihkan). */
+    private void rerenderList() {
+        SharedPreferences p = getSharedPreferences("jetunnel_auto", MODE_PRIVATE);
+        Set<String> seen = p.getStringSet("seen", new HashSet<String>());
 
         statusView.setTextColor(C_DIM);
         statusView.setText("");
         listContainer.removeAllViews();
 
-        if (items.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText("Belum ada config otomatis dari admin.");
-            empty.setTextColor(C_DIM);
-            empty.setTextSize(14f);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, dp(24), 0, 0);
-            listContainer.addView(empty, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            listContainer.addView(buildFooter(), new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        } else {
-            // deteksi link duplikat: dua config atau lebih yang link-nya sama
-            // persis akan menghasilkan SATU config yang sama saat dipasang —
-            // ditandai jelas di kartunya supaya admin langsung tahu
-            java.util.HashMap<String, Integer> linkCount = new java.util.HashMap<String, Integer>();
-            for (int i = 0; i < items.size(); i++) {
-                String lk = items.get(i).link;
-                Integer n = linkCount.get(lk);
-                linkCount.put(lk, n == null ? 1 : n + 1);
+        // ==== bagian CONFIG KAMU (hasil Impor Link/File/QR + Pulihkan) ====
+        if (!myItems.isEmpty()) {
+            listContainer.addView(sectionHeader("\uD83D\uDC64 CONFIG KAMU (" + myItems.size()
+                    + ") — hasil impor & pulihkan, tersimpan di HP ini"));
+            java.util.HashMap<String, Integer> myLinkCount = new java.util.HashMap<String, Integer>();
+            for (int i = 0; i < myItems.size(); i++) {
+                String lk = myItems.get(i).link;
+                Integer n = myLinkCount.get(lk);
+                myLinkCount.put(lk, n == null ? 1 : n + 1);
             }
-            int fresh = 0;
-            for (int i = 0; i < items.size(); i++) {
-                final Item it = items.get(i);
-                boolean isNew = !seen.contains(key(it));
-                if (isNew) fresh++;
-                Integer cnt = linkCount.get(it.link);
+            for (int i = 0; i < myItems.size(); i++) {
+                final Item it = myItems.get(i);
+                Integer cnt = myLinkCount.get(it.link);
                 try {
-                    // satu kartu gagal tidak boleh menggagalkan seluruh daftar
-                    listContainer.addView(buildRow(it, isNew, cnt == null ? 1 : cnt),
+                    listContainer.addView(buildRow(it, false, cnt == null ? 1 : cnt, true),
                             new LinearLayout.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                } catch (Throwable t) { /* lanjut ke config berikutnya */ }
+                } catch (Throwable t) { /* satu kartu gagal -> lanjut */ }
             }
-            if (fresh > 0) {
-                // v4.2: dulu 0xFFE7EDE9 (putih permanen) — di pill PUTIH mode
-                // terang teks "Total: N config ( N baru )" tidak terlihat.
-                // Kini ikut palet: terang di mode gelap, gelap di mode terang.
-                statusView.setTextColor(C_TEXT);
-                statusView.setText(totalText(items.size(), fresh));
-            } else {
-                statusView.setTextColor(C_DIM);
-                statusView.setText("Total: " + items.size()
-                        + " config. Semua sudah pernah dipasang. Tap untuk memasang ulang.");
-            }
-            // footer tagline di bawah kartu terakhir (mockup pemilik)
-            listContainer.addView(buildFooter(), new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
+        // ==== bagian CONFIG ADMIN (daftar dari bot/bawaan/cache) ====
+        if (!items.isEmpty()) {
+            listContainer.addView(sectionHeader("\uD83D\uDD17 CONFIG ADMIN (" + items.size()
+                    + ") — dari Bot Telegram admin"));
+        }
+
+        if (items.isEmpty()) {
+            if (myItems.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText("Belum ada config. Impor lewat tombol Impor Link / "
+                        + "Impor File / Impor QR di atas — daftar admin muncul "
+                        + "otomatis saat online.");
+                empty.setTextColor(C_DIM);
+                empty.setTextSize(14f);
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(0, dp(24), 0, 0);
+                listContainer.addView(empty, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            listContainer.addView(buildFooter(), new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return;
+        }
+
+        // deteksi link duplikat: dua config atau lebih yang link-nya sama
+        // persis akan menghasilkan SATU config yang sama saat dipasang —
+        // ditandai jelas di kartunya supaya admin langsung tahu
+        java.util.HashMap<String, Integer> linkCount = new java.util.HashMap<String, Integer>();
+        for (int i = 0; i < items.size(); i++) {
+            String lk = items.get(i).link;
+            Integer n = linkCount.get(lk);
+            linkCount.put(lk, n == null ? 1 : n + 1);
+        }
+        int fresh = 0;
+        for (int i = 0; i < items.size(); i++) {
+            final Item it = items.get(i);
+            boolean isNew = !seen.contains(key(it));
+            if (isNew) fresh++;
+            Integer cnt = linkCount.get(it.link);
+            try {
+                // satu kartu gagal tidak boleh menggagalkan seluruh daftar
+                listContainer.addView(buildRow(it, isNew, cnt == null ? 1 : cnt, false),
+                        new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            } catch (Throwable t) { /* lanjut ke config berikutnya */ }
+        }
+
+        int total = items.size() + myItems.size();
+        if (fresh > 0) {
+            // v4.2: dulu 0xFFE7EDE9 (putih permanen) — di pill PUTIH mode
+            // terang teks "Total: N config ( N baru )" tidak terlihat.
+            // Kini ikut palet: terang di mode gelap, gelap di mode terang.
+            statusView.setTextColor(C_TEXT);
+            statusView.setText(totalText(total, fresh));
+        } else {
+            statusView.setTextColor(C_DIM);
+            statusView.setText("Total: " + total + " config"
+                    + (myItems.isEmpty() ? "" : " (" + myItems.size() + " punyamu)")
+                    + ". Semua sudah pernah dipasang. Tap untuk memasang ulang.");
+        }
+        // footer tagline di bawah kartu terakhir (mockup pemilik)
+        listContainer.addView(buildFooter(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** Judul bagian (Config Kamu / Config Admin) — pill kecil di atas daftar. */
+    private View sectionHeader(String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(C_ACCENT);
+        t.setTextSize(11.5f);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(4), dp(10), dp(4), dp(2));
+        return t;
     }
 
     /** Teks status "Total: N config ( [badge hijau X baru] ). Tap untuk memasang
@@ -1576,10 +2709,10 @@ public class AutoConfigActivity extends Activity {
     }
 
     /** Kartu config RAPI & PADAT (mockup pemilik): kolom kiri logo + petir,
-     *  kolom kanan: ikon bar-chart oranye + nama + badge BARU\uD83D\uDD25, baris
+     *  kolom kanan: ikon bar-chart + nama + badge BARU\uD83D\uDD25, baris
      *  tanggal/note (kalender + perisai hijau), lalu tombol pemasangan pill
-     *  neon cyan dengan panah putih. */
-    private View buildRow(final Item it, boolean isNew, int dupCount) {
+     *  neon cyan dengan panah putih + baris aksi SALIN LINK / QR / HAPUS. */
+    private View buildRow(final Item it, boolean isNew, int dupCount, final boolean isMine) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1592,13 +2725,14 @@ public class AutoConfigActivity extends Activity {
         GradientDrawable panel = new GradientDrawable();
         panel.setColor(C_PANEL);
         panel.setCornerRadius(dp(20));
-        // garis tepi neon — senada tema layar utama
-        panel.setStroke(dp(1), C_PANEL_STROKE);
+        // garis tepi neon — senada tema layar utama (Config Kamu: garis
+        // aksen lebih pekat supaya beda dari kartu admin)
+        panel.setStroke(dp(1), isMine ? 0x6622C55E : C_PANEL_STROKE);
         row.setBackground(panel);
         row.setClickable(true);
         row.setFocusable(true);
 
-        // ==== kolom kiri: logo bulat A + petir cyan di bawahnya (mockup) ====
+        // ==== kolom kiri: logo bulat JETunnel + petir cyan di bawahnya ====
         LinearLayout leftCol = new LinearLayout(this);
         leftCol.setOrientation(LinearLayout.VERTICAL);
         ImageView logo = iconView("autoconfig_logo", dp(54), dp(54));
@@ -1620,7 +2754,7 @@ public class AutoConfigActivity extends Activity {
         rightCol.setOrientation(LinearLayout.VERTICAL);
         rightCol.setPadding(dp(12), 0, 0, 0);
 
-        // baris nama: ikon bar-chart oranye + nama + badge BARU🔥
+        // baris nama: ikon bar-chart + nama + badge BARU🔥
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -1703,7 +2837,7 @@ public class AutoConfigActivity extends Activity {
             if (hasDate && hasNote) {
                 View sep = new View(this);
                 GradientDrawable sepBg = new GradientDrawable();
-                sepBg.setColor(C_PANEL_STROKE); // ikut mode (dulu putih 0x55FFFFFF)
+                sepBg.setColor(C_PANEL_STROKE);
                 sep.setBackground(sepBg);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(1), dp(14));
                 slp.leftMargin = dp(10);
@@ -1719,7 +2853,7 @@ public class AutoConfigActivity extends Activity {
                 }
                 TextView note = new TextView(this);
                 note.setText(it.note);
-                note.setTextColor(C_DIM); // ikut mode (dulu 0xFFBFD4C6 — tak terbaca di kartu putih)
+                note.setTextColor(C_DIM);
                 note.setTextSize(12f);
                 note.setMaxLines(2);
                 note.setEllipsize(TextUtils.TruncateAt.END);
@@ -1730,7 +2864,7 @@ public class AutoConfigActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        // ==== tombol pemasangan config: pill neon cyan + panah putih (mockup) ====
+        // ==== tombol pemasangan config: pill neon cyan + panah putih ====
         boolean noLink = TextUtils.isEmpty(it.link);
         LinearLayout install = new LinearLayout(this);
         install.setOrientation(LinearLayout.HORIZONTAL);
@@ -1785,6 +2919,29 @@ public class AutoConfigActivity extends Activity {
         }
         rightCol.addView(install, ilp);
 
+        // ==== baris AKSI kartu: SALIN LINK | QR | HAPUS (khusus Config Kamu) ====
+        if (!noLink) {
+            LinearLayout acts = new LinearLayout(this);
+            acts.setOrientation(LinearLayout.HORIZONTAL);
+            acts.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            alp2.topMargin = dp(6);
+
+            acts.addView(actionPill("\uD83D\uDCCB Salin Link", 1f, new Runnable() {
+                @Override public void run() { copyLink(it); }
+            }));
+            acts.addView(actionPill("\uD83D\uDCC4 QR", 0f, new Runnable() {
+                @Override public void run() { showQrDialog(it); }
+            }));
+            if (isMine) {
+                acts.addView(actionPill("\u2715 Hapus", 0f, new Runnable() {
+                    @Override public void run() { deleteMyConfig(it); }
+                }));
+            }
+            rightCol.addView(acts, alp2);
+        }
+
         row.addView(rightCol, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1805,8 +2962,46 @@ public class AutoConfigActivity extends Activity {
         return wrap;
     }
 
-    /** Footer tagline di bawah daftar (mockup pemilik): garis | pesawat +
-     *  "1FTunnel" | garis, lalu "Koneksi Stabil, Akses Tanpa Batas". */
+    /** Pill aksi kecil (Salin Link / QR / Hapus) di kartu config.
+     *  weight > 0 = mengisi sisa lebar; 0 = lebar isi. */
+    private View actionPill(String label, float weight, final Runnable action) {
+        TextView pill = new TextView(this);
+        pill.setText(label);
+        pill.setTextColor(isNightPalette() ? 0xFFBBF7D0 : 0xFF15803D);
+        pill.setTextSize(11.5f);
+        pill.setTypeface(Typeface.DEFAULT_BOLD);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(10), dp(6), dp(10), dp(6));
+        pill.setClickable(true);
+        pill.setFocusable(true);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x1A22C55E);
+        bg.setCornerRadius(dp(14));
+        bg.setStroke(dp(1), 0x4022C55E);
+        pill.setBackground(bg);
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    action.run();
+                } catch (Throwable t) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Gagal: " + t.getClass().getSimpleName(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                weight > 0 ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, weight);
+        lp.topMargin = dp(4);
+        if (weight == 0) lp.leftMargin = dp(6);
+        pill.setLayoutParams(lp);
+        return pill;
+    }
+
+    /** Footer tagline di bawah daftar: garis | pesawat + "JETunnel" | garis,
+     *  lalu "Koneksi Stabil, Akses Tanpa Batas". */
     private View buildFooter() {
         LinearLayout foot = new LinearLayout(this);
         foot.setOrientation(LinearLayout.VERTICAL);
@@ -1828,11 +3023,10 @@ public class AutoConfigActivity extends Activity {
         }
 
         TextView t1 = new TextView(this);
-        t1.setText("1FTunnel");
+        t1.setText("JETunnel");
         t1.setTextColor(C_TEXT);
         t1.setTextSize(19f);
         t1.setTypeface(Typeface.DEFAULT_BOLD);
-        // tema polos: tanpa glow
         frow.addView(t1, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1862,16 +3056,12 @@ public class AutoConfigActivity extends Activity {
     private void openConfig(Item it) {
         try {
             Intent i;
-            // NORMALISASI SCHEME: daftar lama (era build APTunnel) masih
-            // memuat link aptunnel://, sedangkan app 1FTunnel asli hanya
-            // mengenal 1ftunnel:// (intent-filter + parser) — jadi link
-            // lama diterjemahkan dulu, payload-nya sama persis.
-            // FIX 2027-01-02: daftar/cache lama juga bisa memuat
-            // "ftunnel://..." (huruf "1" hilang oleh bug regex bot masa
-            // lalu) — dinormalisasi balik supaya config lama tetap bisa
-            // dipasang tanpa menunggu daftar baru dari server.
+            // NORMALISASI SCHEME: daftar lama (era 1FTunnel/APTunnel) masih
+            // memuat link 1ftunnel:// / aptunnel:// / ftunnel://, sedangkan
+            // app hasil rebrand ini mengenal jetunnel:// — link lama
+            // diterjemahkan dulu, payload-nya sama persis.
             String link = normalizeLink(it.link);
-            if (link.startsWith("1ftunnel://")) {
+            if (link.startsWith("jetunnel://")) {
                 // link share bawaan aplikasi -> jalur VIEW resmi (dialog impor)
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
             } else {
@@ -1884,7 +3074,7 @@ public class AutoConfigActivity extends Activity {
             i.setPackage(getPackageName());
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
-            SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
+            SharedPreferences p = getSharedPreferences("jetunnel_auto", MODE_PRIVATE);
             Set<String> seen = new HashSet<String>(p.getStringSet("seen", new HashSet<String>()));
             seen.add(key(it));
             p.edit().putStringSet("seen", seen).apply();
@@ -1897,19 +3087,21 @@ public class AutoConfigActivity extends Activity {
         return it.name + "|" + String.valueOf(it.link.hashCode());
     }
 
-    /** Normalisasi scheme link config ke bentuk yang dikenali app 1FTunnel asli:
-     *  aptunnel:// (era APTunnel lama) dan ftunnel:// (huruf "1" hilang oleh
-     *  bug regex bot masa lalu) -> 1ftunnel://. Payload setelah scheme sama
-     *  persis, jadi link tetap valid. Link lain dikembalikan apa adanya. */
+    /** Normalisasi scheme link config ke bentuk yang dikenali app hasil
+     *  rebrand ini (jetunnel://): link era 1FTunnel (1ftunnel://), era
+     *  APTunnel (aptunnel://), dan hasil bug regex bot lama (ftunnel://)
+     *  semua diterjemahkan. Payload setelah scheme sama persis, jadi link
+     *  tetap valid. Link lain dikembalikan apa adanya. */
     private static String normalizeLink(String link) {
         if (link == null) return "";
-        if (link.startsWith("aptunnel://")) {
-            return "1ftunnel://" + link.substring("aptunnel://".length());
+        String l = link.trim();
+        for (int i = 0; i < LEGACY_PREFIX.length; i++) {
+            String p = LEGACY_PREFIX[i];
+            if (l.startsWith(p)) {
+                return "jetunnel://" + l.substring(p.length());
+            }
         }
-        if (link.startsWith("ftunnel://")) {
-            return "1ftunnel://" + link.substring("ftunnel://".length());
-        }
-        return link;
+        return l;
     }
 
     private void setBusy(boolean busy) {
