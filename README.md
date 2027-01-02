@@ -83,6 +83,14 @@ versi **0.7.30 (159)** dan **minSdk 21** (permintaan pemilik 2027-01-02).
     tetap bisa dipakai tanpa admin perlu mengirim ulang.
     (Link yang di-paste MANUAL ke dialog Impor Link tetap harus
     `1ftunnel://…` — link share baru dari app otomatis memakai format itu.);
+  - **FIX LINK "1" HILANG (2027-01-02)**: regex bot lama memotong huruf
+    "1" di awal scheme — link `1ftunnel://c/…` yang dikirim admin ke bot
+    tersimpan sebagai `ftunnel://c/…` sehingga config tak bisa dipasang
+    ("Belum ada config" di Beranda). Kini: regex bot diperbaiki (digit awal
+    scheme diizinkan), data lama di KV otomatis dinormalisasi balik ke
+    `1ftunnel://` (self-heal saat /config dibaca), dan APK juga
+    menormalisasi `ftunnel://` saat merender/membuka config (cache lama di
+    HP ikut tersembuhkan).;
 - **APP UPDATER** (`com.oneftunnel.update.AppUpdater`): cek
   `update/version.json` di branch `release-info` (+ asset version.json di
   release "latest" + mirror Worker `/update`), dialog/banner update,

@@ -1468,7 +1468,10 @@ public class AutoConfigActivity extends Activity {
                 // kosong juga tampil (kartunya memberi tahu "link kosong")
                 // supaya jumlah kartu selalu sama dengan jumlah config admin.
                 Item it = new Item();
-                it.link = e.optString("link", "").trim();
+                // FIX 2027-01-02: link dinormalisasi saat dirender juga —
+                // cache lama di HP (ftunnel:// hasil bug regex bot) ikut
+                // tersembuhkan tanpa menunggu daftar baru dari server
+                it.link = normalizeLink(e.optString("link", "").trim());
                 it.name = e.optString("name", "").trim();
                 if (TextUtils.isEmpty(it.name)) it.name = "Config " + (i + 1);
                 it.date = e.optString("date", "").trim();
@@ -1863,10 +1866,11 @@ public class AutoConfigActivity extends Activity {
             // memuat link aptunnel://, sedangkan app 1FTunnel asli hanya
             // mengenal 1ftunnel:// (intent-filter + parser) — jadi link
             // lama diterjemahkan dulu, payload-nya sama persis.
-            String link = it.link;
-            if (link.startsWith("aptunnel://")) {
-                link = "1ftunnel://" + link.substring("aptunnel://".length());
-            }
+            // FIX 2027-01-02: daftar/cache lama juga bisa memuat
+            // "ftunnel://..." (huruf "1" hilang oleh bug regex bot masa
+            // lalu) — dinormalisasi balik supaya config lama tetap bisa
+            // dipasang tanpa menunggu daftar baru dari server.
+            String link = normalizeLink(it.link);
             if (link.startsWith("1ftunnel://")) {
                 // link share bawaan aplikasi -> jalur VIEW resmi (dialog impor)
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
@@ -1891,6 +1895,21 @@ public class AutoConfigActivity extends Activity {
 
     private static String key(Item it) {
         return it.name + "|" + String.valueOf(it.link.hashCode());
+    }
+
+    /** Normalisasi scheme link config ke bentuk yang dikenali app 1FTunnel asli:
+     *  aptunnel:// (era APTunnel lama) dan ftunnel:// (huruf "1" hilang oleh
+     *  bug regex bot masa lalu) -> 1ftunnel://. Payload setelah scheme sama
+     *  persis, jadi link tetap valid. Link lain dikembalikan apa adanya. */
+    private static String normalizeLink(String link) {
+        if (link == null) return "";
+        if (link.startsWith("aptunnel://")) {
+            return "1ftunnel://" + link.substring("aptunnel://".length());
+        }
+        if (link.startsWith("ftunnel://")) {
+            return "1ftunnel://" + link.substring("ftunnel://".length());
+        }
+        return link;
     }
 
     private void setBusy(boolean busy) {
