@@ -45,7 +45,7 @@ jobs:
       - name: Ambil daftar config dari Worker admin
         run: |
           mkdir -p site
-          CODE=$(curl -sS -A "APTunnel-CI-Mirror" \
+          CODE=$(curl -sS -A "1FTunnel-CI-Mirror" \
             -o site/configs.json -w '%{http_code}' \
             "https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config?cb=$(date +%s)")
           echo "HTTP $CODE"
@@ -62,9 +62,9 @@ jobs:
       - name: Index kecil untuk Pages
         run: |
           cat > site/index.html <<'HTML'
-          <!doctype html><html><head><meta charset="utf-8"><title>APTunnel config mirror</title></head>
+          <!doctype html><html><head><meta charset="utf-8"><title>1FTunnel config mirror</title></head>
           <body style="font-family:system-ui;max-width:640px;margin:40px auto;line-height:1.6">
-          <h1>APTunnel config mirror</h1>
+          <h1>1FTunnel config mirror</h1>
           <p>Salinan otomatis (max basi 6 jam) dari Worker admin. APK membaca
           <a href="configs.json">configs.json</a> hanya saat
           <code>workers.dev</code> diblokir operator.</p>
@@ -82,7 +82,7 @@ jobs:
 
       - name: Push snapshot ke branch "mirror" (raw.githubusercontent + jsDelivr)
         run: |
-          git config --global user.name  "APTunnel CI"
+          git config --global user.name  "1FTunnel CI"
           git config --global user.email "actions@github.com"
           mkdir mirror-wc
           cd mirror-wc

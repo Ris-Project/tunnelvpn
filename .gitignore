@@ -15,12 +15,12 @@ captures/
 .DS_Store
 *.log
 
-# APTunnel rebrand build outputs & signing key (keystore via GitHub Secrets)
+# Output build & kunci signing (keystore via GitHub Secrets)
 rebrand/build/
-rebrand/APTunnel-unsigned.apk
-rebrand/APTunnel-aligned.apk
-rebrand/APTunnel.apk
-rebrand/aptunnel.keystore
+rebrand/1FTunnel-unsigned.apk
+rebrand/1FTunnel-aligned.apk
+rebrand/1FTunnel.apk
+rebrand/1ftunnel.keystore
 apktool.jar
 rebrand/autoconfig-classes3.dex
 # dex hasil compile lokal (default compile.sh tanpa argumen)

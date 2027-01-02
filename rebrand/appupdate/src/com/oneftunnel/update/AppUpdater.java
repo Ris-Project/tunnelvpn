@@ -1,4 +1,4 @@
-package com.aptunnel.update;
+package com.oneftunnel.update;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -37,7 +37,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * APTunnel AppUpdater — UPDATE APLIKASI DI DALAM APLIKASI (permintaan
+ * 1FTunnel AppUpdater — UPDATE APLIKASI DI DALAM APLIKASI (permintaan
  * pemilik 2026-12-28: "add update aplikasi agar versi lama ikut terupdate,
  * untuk update download nyah di aplikasi aja").
  *
@@ -55,7 +55,7 @@ import java.nio.charset.StandardCharsets;
  *       patch smali onCreate).
  *     - Halaman Config Otomatis: banner neon di atas layar (attachBanner).
  *  3) Tombol Update: APK DIUNDUH DI DALAM APLIKASI (HttpURLConnection ke
- *     apkUrl, tanpa browser) ke files/update/APTunnel-update.apk, progress
+ *     apkUrl, tanpa browser) ke files/update/1FTunnel-update.apk, progress
  *     ditampilkan, lalu langsung memunculkan dialog pemasangan (Pasang).
  *  4) Android 8+: kalau izin "Install unknown apps" belum aktif, halaman
  *     izin dibuka sekali; setelah diaktifkan, tap Update lagi -> pasang.
@@ -86,9 +86,9 @@ public final class AppUpdater {
     };
     // apk default kalau apkUrl di version.json kosong
     private static final String APK_URL_DEFAULT =
-            "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/APTunnel.apk";
+            "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/1FTunnel.apk";
 
-    private static final String PREFS = "aptunnel_update";
+    private static final String PREFS = "1ftunnel_update";
     private static final String KEY_DISMISSED = "dismissed_code";
     private static final String KEY_LAST_CHECK = "last_check";
 
@@ -107,7 +107,7 @@ public final class AppUpdater {
 
     // v4.2 2027-01-01: pemanggil BISA memaksa mode (halaman Config Otomatis
     // mengikuti toggle bulan aplikasi, bukan uiMode sistem — extra
-    // aptunnel_night). null = ikut uiMode Context seperti biasa. WAJIB
+    // 1ftunnel_night). null = ikut uiMode Context seperti biasa. WAJIB
     // dilepas lagi pemanggil (setNightOverride(null)) saat layarnya ditutup,
     // karena nilainya statik.
     private static volatile Boolean nightOverride = null;
@@ -325,7 +325,7 @@ public final class AppUpdater {
                     }
                 });
             }
-        }, "aptunnel-appupdate").start();
+        }, "1ftunnel-appupdate").start();
     }
 
     private static String httpGet(String url) throws Exception {
@@ -333,7 +333,7 @@ public final class AppUpdater {
         c.setConnectTimeout(10000);
         c.setReadTimeout(12000);
         c.setRequestProperty("Cache-Control", "no-cache");
-        c.setRequestProperty("User-Agent", "APTunnel-AppUpdate");
+        c.setRequestProperty("User-Agent", "1FTunnel-AppUpdate");
         int code = c.getResponseCode();
         if (code != 200) throw new Exception("HTTP " + code);
         InputStream in = c.getInputStream();
@@ -605,7 +605,7 @@ public final class AppUpdater {
             public void run() {
                 File dir = new File(act.getFilesDir(), "update");
                 if (!dir.exists()) dir.mkdirs();
-                final File apk = new File(dir, "APTunnel-update.apk");
+                final File apk = new File(dir, "1FTunnel-update.apk");
                 // v5 2027-01-02: unduhan DIVERIFIKASI + retry + mirror Worker.
                 // Dulu: koneksi terpotong di tengah menghasilkan APK SETENGAH
                 // JADI yang lolos cek 100KB dan tetap ditawarkan ke installer
@@ -666,7 +666,7 @@ public final class AppUpdater {
                     }
                 });
             }
-        }, "aptunnel-apkdl").start();
+        }, "1ftunnel-apkdl").start();
     }
 
     /** v5 2027-01-02: unduh SATU URL ke file APK + VERIFIKASI LENGKAP.
@@ -684,7 +684,7 @@ public final class AppUpdater {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "APTunnel-AppUpdate");
+        c.setRequestProperty("User-Agent", "1FTunnel-AppUpdate");
         c.setRequestProperty("Accept", "application/vnd.android.package-archive, */*");
         int code;
         try {
@@ -792,11 +792,11 @@ public final class AppUpdater {
                             Uri.parse("package:" + act.getPackageName()));
                     act.startActivity(st);
                     Toast.makeText(act, "Aktifkan 'Izinkan dari sumber ini' untuk "
-                            + "APTunnel, lalu tap Update lagi untuk memasang.",
+                            + "1FTunnel, lalu tap Update lagi untuk memasang.",
                             Toast.LENGTH_LONG).show();
                 } catch (Throwable t2) {
                     Toast.makeText(act, "Aktifkan izin install aplikasi dari "
-                            + "sumber tidak dikenal untuk APTunnel di Pengaturan.",
+                            + "sumber tidak dikenal untuk 1FTunnel di Pengaturan.",
                             Toast.LENGTH_LONG).show();
                 }
                 return;

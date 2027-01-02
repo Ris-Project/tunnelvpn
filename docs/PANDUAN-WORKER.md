@@ -1,7 +1,7 @@
-# Worker Bot Telegram APTunnel — Panduan Deploy & Penggunaan
+# Worker Bot Telegram 1FTunnel — Panduan Deploy & Penggunaan
 
 Worker ini menjalankan **Bot Telegram admin** + endpoint **/config** yang
-dibaca fitur **Config Otomatis** di APK APTunnel. Admin mengirim config lewat
+dibaca fitur **Config Otomatis** di APK 1FTunnel. Admin mengirim config lewat
 chat Telegram, semua pengguna APK mendapatkannya lewat tombol **Perbarui**.
 
 Target: `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev`
@@ -106,7 +106,7 @@ Format file `.json` (sama dengan yang dibaca APK):
 ```
 
 **Isi `link` boleh:**
-- `aptunnel://c/...` — link share bawaan aplikasi (dibuat dari fitur Bagikan
+- `1ftunnel://c/...` — link share bawaan aplikasi (dibuat dari fitur Bagikan
   di aplikasi). Dipasang lewat dialog impor resmi.
 - `vless://`, `vmess://`, `trojan://`, `ss://` — Xray langsung diimpor.
 - `ssh://` atau format akun SSH yang dikenali dialog impor aplikasi.
@@ -114,7 +114,7 @@ Format file `.json` (sama dengan yang dibaca APK):
 
 ## D. Sisi pengguna (APK)
 
-1. Buka APTunnel → tab **Config Gratis** di nav bawah.
+1. Buka 1FTunnel → tab **Config Gratis** di nav bawah.
 2. Layar otomatis mengambil daftar terbaru dari worker ini saat online.
 3. Tap salah satu config → dialog impor bawaan aplikasi terbuka → config
    masuk seperti impor biasa.

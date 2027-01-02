@@ -14,28 +14,15 @@
 # -> menghasilkan rebrand/autoconfig/classes3.dex, lalu:
 #   AUTOCONFIG_DEX=rebrand/autoconfig/classes3.dex bash rebrand/rebrand.sh
 #
-# Di CI (.github/workflows/build-aptunnel.yml) langkah "Compile Config
-# Otomatis" mengerjakan hal yang sama otomatis pada setiap build.
+# Di CI (.github/workflows/build-1ftunnel.yml) langkah "Compile Config
+# Gratis" mengerjakan hal yang sama otomatis pada setiap build.
 #
-# v2: AutoConfigActivity (sumber daftar config = Worker Cloudflare admin,
-#      backend Bot Telegram, bukan GitHub).
-# v3: + PromoWaActivity — halaman tombol ke-4 nav bawah 'Promo WA'
-#      (kartu promosi WA Business pindah dari Beranda ke halaman sendiri;
-#      permintaan pemilik 2026-12-25). [DIHAPUS LAGI di v6]
-# v4: + AppUpdater (com.aptunnel.update) — UPDATE APLIKASI DI DALAM
-#      APLIKASI (permintaan pemilik 2026-12-28): cek version.json dari
-#      branch release-info, banner/dialog update, unduh APK di aplikasi,
-#      lalu dialog pemasangan. Kelas bernama AppUpdater — BUKAN
-#      "UpdateChecker" (nama fitur lama yang dulu dihapus).
-# v5 (2026-12-31): - NewYearGreeting DIHAPUS TOTAL (permintaan pemilik:
-#      'untuk tahun baru hapus juga dan menuju tahun baru juga hapus') —
-#      greeting, petasan, banner tahun baru, saklar bot. Modul
-#      rebrand/newyear/ sudah tidak ada. Tema halaman juga ganti POLOS
-#      (flat, satu aksen hijau, tanpa gambar latar/banner).
-# v6 (2026-12-31): - PromoWaActivity DIHAPUS TOTAL (permintaan pemilik:
-#      'hapus beresihkan promo wa') — tombol nav ke-4 'Promo WA', halaman
-#      promo, kartu, nomor WA admin & link wa.me tidak ada lagi; modul
-#      rebrand/promowa/ sudah tidak ada. Nav bawah kembali 3 tombol.
+# v7 (2027-01-02, ROLLBACK KE 1FTUNNEL ASLI): package berganti
+#      com.aptunnel.* -> com.oneftunnel.* , semua teks terlihat pemakai
+#      "APTunnel" -> "1FTunnel", asset configs_aptunnel.json ->
+#      configs_1ftunnel.json, link lama aptunnel:// otomatis
+#      dinormalisasi jadi 1ftunnel:// di openConfig (daftar lama tetap
+#      jalan di app 1FTunnel asli yang parser-nya hanya mengenal 1ftunnel).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -48,9 +35,9 @@ trap 'rm -rf "$WORK"' EXIT
 
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -Xlint:-options \
       -d "$WORK/classes" \
-      "$HERE/src/com/aptunnel/auto/AutoConfigActivity.java" \
-      "$HERE/../appupdate/src/com/aptunnel/update/AppUpdater.java" \
-      "$HERE/../appupdate/src/com/aptunnel/update/UpdateFileProvider.java"
+      "$HERE/src/com/oneftunnel/auto/AutoConfigActivity.java" \
+      "$HERE/../appupdate/src/com/oneftunnel/update/AppUpdater.java" \
+      "$HERE/../appupdate/src/com/oneftunnel/update/UpdateFileProvider.java"
 
 jar cf "$WORK/autoconfig.jar" -C "$WORK/classes" .
 
@@ -62,16 +49,12 @@ mkdir -p "$WORK/dex"
 mv "$WORK/dex/classes.dex" "$OUT"
 
 # sanity: dex hasil compile harus memuat kode offline-first + URL worker
-grep -aq "configs_aptunnel.json" "$OUT" || {
+grep -aq "configs_1ftunnel.json" "$OUT" || {
   echo "ERROR: dex hasil tidak berisi kode offline-first (stale?)" >&2
   exit 1
 }
 grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL Worker admin (source salah?)" >&2
-  exit 1
-}
-grep -aq "autoconfig_bg" "$OUT" && {
-  echo "ERROR: dex masih memuat autoconfig_bg — tema polos tanpa gambar latar (source lama?)" >&2
   exit 1
 }
 grep -aq "autoconfig_shield" "$OUT" || {
@@ -80,17 +63,6 @@ grep -aq "autoconfig_shield" "$OUT" || {
 }
 grep -aq "autoconfig_logo" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat badge kartu (autoconfig_logo) — source lama?" >&2
-  exit 1
-}
-# Fitur PROMO WA DIHAPUS TOTAL (permintaan pemilik 2026-12-31 'hapus
-# beresihkan promo wa') — dex TIDAK BOLEH lagi memuat halaman PromoWaActivity
-# maupun link wa.me admin.
-grep -aq "PromoWaActivity" "$OUT" && {
-  echo "ERROR: dex masih memuat PromoWaActivity — fitur Promo WA harus sudah dihapus total" >&2
-  exit 1
-}
-grep -aq "wa.me/6285888801241" "$OUT" && {
-  echo "ERROR: dex masih memuat link wa.me admin — fitur Promo WA harus sudah dihapus total" >&2
   exit 1
 }
 # banner Password + Join Channel WA (foto pemilik 2026-12-28)
@@ -106,7 +78,7 @@ grep -aq "autoconfig_lockwarn" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat ikon gembok banner Password — source lama?" >&2
   exit 1
 }
-# AppUpdater: update aplikasi di dalam aplikasi (permintaan pemilik 2026-12-28)
+# AppUpdater: update aplikasi di dalam aplikasi
 grep -aq "AppUpdater" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat AppUpdater (update aplikasi di aplikasi)" >&2
   exit 1
@@ -115,7 +87,7 @@ grep -aq "release-info/update/version.json" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat URL version.json (sumber update)" >&2
   exit 1
 }
-# tombol bulat Donasi + dialog QRIS (permintaan pemilik 2026-12-29)
+# tombol bulat Donasi + dialog QRIS
 grep -aq "Donasi Server" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat dialog 'Donasi Server' (source lama?)" >&2
   exit 1
@@ -124,9 +96,33 @@ grep -aq "donasi_qris" "$OUT" || {
   echo "ERROR: dex hasil tidak memuat nama aset donasi_qris (source lama?)" >&2
   exit 1
 }
+# v7 ROLLBACK 1FTUNNEL: dex WAJIB memuat normalisasi link lama aptunnel://
+# (config era APTunnel di Worker/bot tetap bisa dibuka) dan WAJIB BERSIH
+# dari branding APTunnel.
+grep -aq "aptunnel://" "$OUT" || {
+  echo "ERROR: dex tidak memuat normalisasi aptunnel:// — link lama tidak akan bisa dibuka" >&2
+  exit 1
+}
+if grep -aq "APTunnel" "$OUT"; then
+  echo "ERROR: dex masih memuat string 'APTunnel' — branding harus 1FTunnel (rollback 2027-01-02)" >&2
+  exit 1
+fi
+if grep -aq "com/aptunnel" "$OUT"; then
+  echo "ERROR: dex masih memuat package com/aptunnel lama" >&2
+  exit 1
+fi
+# Fitur PROMO WA DIHAPUS TOTAL (permintaan pemilik 2026-12-31 'hapus
+# beresihkan promo wa') — dex TIDAK BOLEH lagi memuat halaman PromoWaActivity
+# maupun link wa.me admin.
+grep -aq "PromoWaActivity" "$OUT" && {
+  echo "ERROR: dex masih memuat PromoWaActivity — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+}
+grep -aq "wa.me/6285888801241" "$OUT" && {
+  echo "ERROR: dex masih memuat link wa.me admin — fitur Promo WA harus sudah dihapus total" >&2
+  exit 1
+}
 # Fitur KUOTA config DIHAPUS TOTAL atas permintaan pemilik 2026-12-30
-# ('hapus aja lagi batasan kuota') — dex TIDAK BOLEH lagi memuat baris
-# kuota (persen + bar) di kartu config.
 grep -aq "buildUsageRow" "$OUT" && {
   echo "ERROR: dex masih memuat sisa baris kuota (buildUsageRow) — fitur kuota harus sudah dihapus" >&2
   exit 1
@@ -135,10 +131,8 @@ grep -aq "Kuota " "$OUT" && {
   echo "ERROR: dex masih memuat label 'Kuota ' — fitur kuota harus sudah dihapus" >&2
   exit 1
 }
-# Fitur INDIKATOR PERSENTASE SERVER DIHAPUS TOTAL atas permintaan pemilik
-# 2026-12-30 ('dahlah hapus lagi bersihkan kaya seblumnya') — dex TIDAK
-# BOLEH lagi memuat sisa indikator kestabilan/kecepatan/status aktif
-# (progress bar persen + pengujian server) di kartu config.
+# Fitur INDIKATOR PERSENTASE SERVER DIHAPUS TOTAL atas permintaan
+# pemilik 2026-12-30 — dex TIDAK BOLEH memuat sisa indikator.
 for MARK in "Kestabilan" "STATUS SERVER" "Belum diuji" "OFFLINE" \
             "retestNow" "aptunnel-metrics" "CardHud"; do
   grep -aq "$MARK" "$OUT" && {
@@ -146,10 +140,7 @@ for MARK in "Kestabilan" "STATUS SERVER" "Belum diuji" "OFFLINE" \
     exit 1
   }
 done
-# FITUR TAHUN BARU DIHAPUS TOTAL (permintaan pemilik 2026-12-31: 'untuk tahun
-# baru hapus juga dan menuju tahun baru juga hapus') — greeting "Selamat
-# Menuju Tahun Baru", kembang api/petasan bersuara, banner tahun baru, dan
-# saklar botnya. Dex TIDAK BOLEH lagi memuat sisa-sisanya.
+# FITUR TAHUN BARU DIHAPUS TOTAL atas permintaan pemilik 2026-12-31.
 for MARK in "NewYearGreeting" "workers.dev/greeting" "banner_tahunbaru" \
             "lagu.ogg" "petasan.ogg"; do
   grep -aq "$MARK" "$OUT" && {
@@ -158,21 +149,19 @@ for MARK in "NewYearGreeting" "workers.dev/greeting" "banner_tahunbaru" \
   }
 done
 # Fitur pengumuman admin (/announce) DIHAPUS TOTAL atas permintaan
-# pemilik 2026-12-29 — dex TIDAK BOLEH lagi memuat sisa-sisanya.
-grep -aq "aptunnel_announce" "$OUT" && {
-  echo "ERROR: dex masih memuat sisa Announcer (aptunnel_announce) — fitur /announce harus sudah dihapus" >&2
-  exit 1
-}
-grep -aq "aptunnel_pengumuman2" "$OUT" && {
-  echo "ERROR: dex masih memuat sisa channel aptunnel_pengumuman2 — fitur /announce harus sudah dihapus" >&2
-  exit 1
-}
-grep -aq "Announcer" "$OUT" && {
-  echo "ERROR: dex masih memuat kelas Announcer — fitur /announce harus sudah dihapus" >&2
-  exit 1
-}
+# pemilik 2026-12-29.
+for MARK in "aptunnel_announce" "aptunnel_pengumuman2" "Announcer"; do
+  grep -aq "$MARK" "$OUT" && {
+    echo "ERROR: dex masih memuat sisa fitur /announce ('$MARK') — harus sudah dihapus" >&2
+    exit 1
+  }
+done
 if grep -aq "UpdateChecker" "$OUT"; then
   echo "ERROR: dex hasil memuat UpdateChecker — pakai nama kelas AppUpdater" >&2
+  exit 1
+fi
+if grep -aq "autoconfig_bg" "$OUT"; then
+  echo "ERROR: dex masih memuat autoconfig_bg — halaman Config Gratis tanpa gambar latar (source lama?)" >&2
   exit 1
 fi
 echo "OK: $OUT ($(wc -c < "$OUT") bytes)"

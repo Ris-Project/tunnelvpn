@@ -1,4 +1,4 @@
-package com.aptunnel.update;
+package com.oneftunnel.update;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -18,7 +18,7 @@ import java.io.FileNotFoundException;
  * 1FTunnel di-build dengan R8 minify — kelas FileProvider (unused) DIHAPUS
  * dari dex, jadi referensi ke sana akan NoClassDefFoundError saat runtime.
  * Provider ini hanya pakai API framework Android, self-contained di dex
- * classes3 milik fitur APTunnel.
+ * classes3 milik fitur Config Gratis 1FTunnel.
  *
  * Aman: exported=false (hanya app ini + komponen yang diberi grant URI
  * permission bisa membaca), path dibatasi folder files/update dan nama file

@@ -1,9 +1,9 @@
-# Config Otomatis APTunnel — Panduan Admin
+# Config Gratis 1FTunnel — Panduan Admin
 
 ## Cara memberi NAMA config (tanpa "Config Admin #1")
 
 Di Bot Telegram admin, config dikirim dengan format **`Nama | link`** (satu
-config per baris). Nama inilah yang tampil di layar **Config Otomatis** APK:
+config per baris). Nama inilah yang tampil di layar **Config Gratis** APK:
 
 ```
 Confix XL | vless://uuid@host:443?...#XL1

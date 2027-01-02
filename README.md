@@ -1,283 +1,153 @@
-# APTunnel — rebrand & reconstruction of 1FTunnel v0.7.26
+# 1FTunnel — APK asli + fitur Config Gratis
 
-## Fitur Promo WA — DIHAPUS TOTAL
+## ROLLBACK KE 1FTUNNEL ASLI (2027-01-02)
 
-Permintaan pemilik 2026-12-31 (**"hapus beresihkan promo wa"**): tombol nav
-ke-4 **"Promo WA"**, halaman PromoWaActivity, kartu promosi "OPEN JASA WA
-BUSINESS", nomor WA admin 085888801241 + link wa.me, ikon `ic_nav_promo`,
-id `navPromoWa`, dan semua drawable promosi (`bg_promo_card`,
-`bg_btn_wa_green`, `bg_btn_wa_outline`, `banner_promo_wa`) DIHAPUS dari
-APK. Nav bawah kembali **3 tombol** (Beranda | Config | Config Gratis).
-Source `rebrand/promowa/` sudah tidak ada, dan CI memverifikasi APK bersih
-total dari semua sisa fitur ini (aktivitas, link, judul menu, ikon, aset).
+Permintaan pemilik 2027-01-02 (**"kembalikan lagi ke awal 1FTunnel untuk
+config gratisnya tetep ada namun versi 1FTunnel jangan Aptunnel lagi**"):
+build di repo ini **TIDAK lagi men-rebrand** APK menjadi APTunnel. Seluruh
+era kustomisasi APTunnel (tema polos, tombol merah, logo AP, kartu hero,
+teks berjalan, link WA, catatan config "Config by APTunnel", scheme
+`aptunnel://`, ekstensi `.aptnl`) **sudah dibuang total**.
 
-**Redesign Bottom Navigation Bar (2026-12-30)**: ketiga tab (Beranda | Config
-| Config Gratis) masing-masing tetap membuka halamannya sendiri —
-fungsi, ikon, dan navigasi asli TIDAK berubah. Yang baru hanya tampilan:
-container pill penuh mengambang (margin 16dip, radius 32dip), **pill
-indikator** (Widget.APTunnel.NavIndicator 56x32dip) di belakang ikon tab
-terpilih, ikon terpilih jadi gelap kontras di atas pill (`nav_icon_tint`),
-label terpilih tetap hijau (`nav_item_tint`), ripple tekan halus. Perhatian
-teknis: attr ukuran indikator library Material APK ini adalah
-`android:width`/`android:height` (BUKAN minWidth/minHeight — diabaikan
-parser d2/o, pill jadi 0x0; terverifikasi dari smali + arsc).
+APK yang dihasilkan sekarang adalah **1FTunnel v0.7.26 ASLI, apa adanya** —
+nama aplikasi `1FTunnel`, tema hijau/teal asli, logo `logo_1ftunnel` asli,
+menu & link Telegram asli, scheme `1ftunnel://`, ekstensi `.1ftnl`, catatan
+config `<h3>Config by 1FTunnel</h3>` — ditambah **fitur Config Gratis** dan
+**update otomatis di dalam aplikasi**. Identitas asli diverifikasi CI: build
+**GAGAL** jika ada satu saja string `APTunnel`/`aptunnel` tersisa di dex,
+resource, atau manifest.
 
-**Tampilan POLOS (2026-12-31, permintaan pemilik: "ganti tampilan polos" +
-"untuk banner hapus" + "untuk tahun baru hapus juga dan menuju tahun baru
-juga hapus" + "hapus beresihkan promo wa")**: seluruh aplikasi di-reskin
-jadi flat minimalis — latar gelap netral, kartu flat putih/gelap dgn garis
-tipis, SATU aksen hijau kalem #22c55e, tanpa glow/gradien/neon; latar gambar
-(bg_app/bg_config/autoconfig_bg) jadi warna solid; banner gambar Beranda
-DIHAPUS (diganti kartu hero polos); fitur Tahun Baru (greeting "Selamat
-Menuju Tahun Baru" + kembang api/petasan bersuara + banner tahun baru +
-saklar bot /petasan_*/banner_* + endpoint Worker /greeting) DIHAPUS TOTAL;
-fitur Promo WA DIHAPUS TOTAL (lihat di atas). CI memverifikasi APK bersih
-dari semua sisa itu.
-
-**Selalu gelap (2027-01-01)**: laporan pemilik "kenapa saat mode terang malah
-ginih" (strip putih di atas + ikon tak terlihat saat tap bulan). Penyebab:
-reskin POLOS mengunci palet gelap di values & values-night, tapi warna yang
-TIDAK terkunci (windowBackground `background_material_light` putih, dll.)
-bocor dari config terang asli 1FTunnel saat night OFF; di HP Android 15+
-(targetSdk 36) `statusBarColor/navigationBarColor` diabaikan sistem
-(edge-to-edge), jadi strip itu tampak putih dgn ikon putih tak terlihat.
-Perbaikan: mapping `ThemeMode.LIGHT` di `p3/w.c` juga dipetakan
-`MODE_NIGHT_YES` — night selalu ON apa pun pilihan (default DARK, SYSTEM,
-LIGHT via tombol bulan), aplikasi selalu tampil gelap polos, strip putih
-hilang. Tombol bulan tetap ada tapi tidak mengubah tampilan lagi.
+Yang tetap dipertahankan dari build sebelumnya (bukan branding, jadi aman):
+versi **0.7.30 (159)** dan **minSdk 21** (permintaan pemilik 2027-01-02).
 
 ---
 
-Two builds live in this repo:
+## Build di repo ini
 
-1. **APTunnel (rebranded original APK)** — `rebrand/` + workflow
-   `build-aptunnel.yml`. The original `1FTunnel v0.7.26` APK is decompiled with
-   apktool, every `1FTunnel` string (app name, notifications, User-Agent) is
-   replaced with `APTunnel`, missing Material attrs are re-declared, rebuilt,
-   zipaligned and signed (v1+v2) with the repo's own keystore (stored in GitHub
-   Secrets). The package id stays `com.oneftunnel.app` so all engines keep working.
-   Artifact name: `APTunnel-apk`.
-   Extra patches applied by `rebrand/rebrand.sh`:
-   - the connect-time validator (`x3/k.e(TunnelConfig)`), which pins the APK's
-     signing-certificate SHA-256 to the original 1FTunnel cert and fails
-     connects with `ERR Invalid config.`, is neutralized so this re-signed
-     build can actually tunnel;
-   - the export/import config-file validator (`x3/k.d(Z)`, `c()`) is neutralized
-     as well;
-   - **certificate-hash constants are re-pinned to the CI keystore**: the native
-     `liboneftunnel-security.so` verifies the APK certificate *natively* (reads
-     `/base.apk`, parses the APK Signing Block, SHA-256-compares the cert against
-     the hardcoded hex of the original 1FTunnel cert) inside
-     `NativeSecurity.encrypt/decrypt` — so before this patch, exporting or
-     importing a config file always failed with `Invalid config.` even though
-     the smali validators were neutralized. The workflow now computes the
-     SHA-256 of the signing certificate from the keystore secret
-     (`keytool -exportcert | sha256sum`) and passes it to `rebrand.sh` via
-     `SIGNING_CERT_SHA256`, which replaces the 64-char hex constant in both
-     ABIs of `liboneftunnel-security.so` and in `smali/x3/k.smali` (same length,
-     in-place, offsets untouched). Export/import now work and community 1FTunnel
-     config files/links keep decrypting;
-   - the "Impor Link" placeholder shows `aptunnel://` (link parser and share
-     builder still use/accept `1ftunnel://` so community config links keep
-     working);
-   - exported config files are now named `<config>.aptnl` (was `.1ftnl`);
-     import stays MIME-based so old `.1ftnl` files keep importing;
-   - developer credits and the channel gateway follow the owner's rebrand:
-     every visible "1FORCR" becomes "APTunnel" (Developer & community panel,
-     Terms items 5-6, app-info dialog), the About footer becomes
-     "APTunnel by RiswanTSM", and every Telegram mention (panel title,
-     description, open-channel button, no-app error, privacy/terms contact
-     lines, app-info label) becomes the official WhatsApp channel
-     "CHANNEL WA APPTUNNEL" (https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d)
-     — `rebrand.sh` fails the build if any of these stop applying;
-     the drawer "Beli akun VPN premium" item opens a WhatsApp CHAT with the
-     admin number (https://wa.me/6285888801241 — owner's request 2026-12-31
-     "menuju ke nomer wa", restored from before the Promo WA removal) with an
-     auto-filled message ("Halo Admin, saya berminat membeli akun VPN Premium
-     APTunnel. Apakah masih tersedia?" via `?text=` — wording chosen by the
-     owner, so customers just press send);
-     the other Telegram-turned-channel links keep pointing at the channel);
-   - the "Gabung Grup WA SniffConfig" button was REMOVED (owner's request,
-     2026-12-31): the `waGroupButton` id (`0x7f090333`), its MaterialButton in
-     `fragment_home.xml`, the `f4/a` selector `0x6` (group URL) and its
-     listener in `f4/j` are all gone from `rebrand.sh` — the home screen now
-     shows no WhatsApp group button at all;
-   - a scrolling warning line ("Gunakan dengan bijak, resiko ditanggung
-     sendiri!") sits between the plain hero card and the profile panel on
-     Beranda (owner's request): a marquee TextView (new id
-     `marqueeWarningText`, `0x7f090334`) is inserted above the profile
-     panel in `fragment_home.xml` (the old image banner was removed), and
-     the home fragment hook
-     (`f4/j`) sets the rainbow HTML via `Html.fromHtml` (7 font colors),
-     forces `setEllipsize(MARQUEE)` at runtime (aapt drops the XML
-     `ellipsize` attribute during build) and `setSelected(true)` so the
-     text actually scrolls forever;
-  - the Beranda page gets a **plain hero card** above the profile panel
-    (owner's request 2026-12-31: "untuk banner hapus" + tampilan polos) —
-    the old image banner (`banner_aptunnel.png`, 1225×477) is REMOVED and
-    replaced by a flat card: round "A" logo + "APTunnel" + "Fast · Secure ·
-    Reliable" tagline, no glow; CI sanity-checks the APK ships **without**
-    any banner image;
-   - the config-note HTML template ("Config by 1FTunnel") becomes the plain
-    `Config by APTunnel` — no version suffix, no copyright line (owner's
-    request); CI sanity-checks that the long variant never reappears;
-  - the Beranda note box falls back to the same `Config by APTunnel` template
-    when a config has no note stored (e.g. Xray or imported community configs),
-    so every profile shows a note instead of an empty box;
-   - ALL logos replaced with the **new blue "AP" swirl logo** (owner's
-     request 2027-01-01: "ganti semuah logo dengan seperti ini" — the owner
-     supplied the artwork). Source: `rebrand/icons/logo_ap_source.png`,
-     processed by `scripts/gen_logo_ap.py` (black canvas -> transparent +
-     22%-radius rounded mask): launcher icon at every density
-     (`drawable-mdpi`…`drawable-xxxhdpi`, 48–192 px + the nodpi fallback —
-     launcher AND round icon AND the Beranda hero card all point at
-     `logo_aptunnel`), the Config Gratis page logo (`autoconfig_logo.png`)
-     and a white "AP" glyph notification icon (`ic_stat_aptunnel-*`) —
-     if a phone still shows the old icon after updating, uninstall the app
-     first and reinstall (launcher icon cache), or reboot;
-  - **plain ("polos") theme + REAL light mode (owner's request 2026-12-31
-    "ganti tampilan polos" + 2027-01-01 "add mode tema terang")**: the whole
-    app is reskinned to a flat minimalist look — `values/` now holds a
-    LIGHT palette (white cards, dark ink, accent `#16a34a`) and
-    `values-night/` the approved DARK palette (pixel-identical to the
-    previous POLOS dark), so the header moon toggle really switches
-    light/dark; all reskin drawables reference `@color` (not hex): flat
-    cards + thin borders
-    (`bg_panel`, `bg_input`, popups), **red action buttons** (owner's request
-    2026-12-31: "yang tombol hijau jadi tombol merah" — the big connect
-    button `bg_connect_neon`, all Primary buttons `bg_btn_neon` (Buat SSH,
-    Buat Xray, Gunakan Config, dialog prompts), the config-card "Gunakan
-    Config" pill (runtime tint repointed to a new pinned `btn_red` `#ef4444`
-    color resource in `c4/i1`'s AdaptiveButtonRow), the Config Otomatis
-    FAB Perbarui / install pill / Join Channel / "Tutup" pill and the
-    AppUpdater download buttons — all `#ef4444`; the status Snackbar popup
-    ("APTunnel Tersambung" on connect) is red too (owner's request
-    2026-12-31: "bagian ini juga pake merah" — the `k4/e` popup tint now
-    points at `btn_red` and the Material `design_snackbar_background_color`
-    fallback is `#ef4444` as well); non-button accents like the
-    nav indicator, badges, labels and icons stay green), a flat status pill (`bg_status`), a floating rounded
-    bottom navigation pill with a soft-green active state (`bg_bottom_nav` +
-    `res/color/nav_item_tint.xml`), a header title pill (`bg_title_pill`),
-    outline icons next to the Profil/Catatan labels (`ic_neon_person`,
-    `ic_neon_bars`), and flat backgrounds `bg_app`/`bg_config` — now shape
-    XMLs reading `@color/bg_app_color`/`@color/bg_config_color` (the solid
-    PNGs are gone; they could not follow the theme). Status-bar icons follow
-    the mode again (`light_system_bars` true in `values/`, false in
-    `values-night/`; previously forced false). The AutoConfig page and the
-    AppUpdater banner/dialog pick their palette at runtime from the active
-    ui mode. CI sanity-checks the theme resources + the XML backgrounds;
-   - **dark mode on first launch (owner's request)**: the app now opens in
-     DARK mode out of the box — no more light look on phones whose system
-     mode is light. The `AppSettings` default `ThemeMode` used to be
-     `SYSTEM` (`MODE_NIGHT_FOLLOW_SYSTEM`), so on a light-mode phone the
-     app opened in light mode. `rebrand.sh` now (1) flips the three
-     `SYSTEM` defaults in `AppSettings.smali` (both mask constructors plus
-     the serializer encoder comparison) to `DARK` — covering the very
-     first run (no stored settings yet), missing JSON keys, and settings
-     reset — and (2) remaps `ThemeMode.SYSTEM` to `MODE_NIGHT_YES` in the
-     theme applier (`p3/w.c`) so settings saved by older builds with
-     `theme=SYSTEM` also open dark. `ThemeMode.LIGHT` keeps mapping to
-     `MODE_NIGHT_NO` — v4 2027-01-01 the light theme really works (commit
-     6785b68 had briefly forced LIGHT to dark while the light palette was
-     incomplete). CI fails the build if the patches stop applying;
-   - **in-app app update (owner's request 2026-12-28)**: `AppUpdater`
-     (`com.aptunnel.update`, `classes3.dex`) checks `update/version.json`
-     on the `release-info` branch (written by CI on every build), shows a
-     dialog on Home + a banner on the Config Otomatis screen when a newer
-     `versionCode` exists, downloads the APK **inside the app** (no
-     browser) with a progress dialog, then opens the system install prompt
-     via the self-contained `UpdateFileProvider` (androidx FileProvider is
-     R8-stripped from the base APK). `REQUEST_INSTALL_PACKAGES` is declared
-     again for Android 8+ ("Install unknown apps" prompt). The old class
-     name `UpdateChecker` stays forbidden by the CI sanity check;
-   - `versionCode` is unique and monotonically increasing per build (CI:
-     `152 + GITHUB_RUN_NUMBER`, e.g. 166, 167, …; local fallback: base +1)
-     so every new release installs cleanly over the previous one — never a
-     downgrade; check `versionCode` in Settings → Apps to verify which
-     build is installed.
-2. **APTunnel (Recon)** — the clean-room Kotlin reconstruction (`app/`), also
-   renamed to APTunnel. Its separate CI workflow was removed — only the
-   `build-aptunnel.yml` workflow builds in CI now.
+1. **1FTunnel (APK asli + Config Gratis)** — `rebrand/` + workflow
+   `build-1ftunnel.yml`. APK dasar `rebrand/base/1ftunnel-v0.7.26.apk`
+   didekode apktool, dipatch minimal, di-build ulang, zipalign, lalu di-sign
+   kunci repo sendiri (secrets GitHub). Package id tetap `com.oneftunnel.app`.
+   Artifact: `1FTunnel-apk`, release asset: `1FTunnel.apk`.
+
+### Patch yang dipasang `rebrand/rebrand.sh` (dan itu saja)
+
+- **Bypass validator signature** (`smali/x3/k.smali` — `e(TunnelConfig)`,
+  `c()`, `d(Z)` → selalu true). Tanpa ini APK yang di-sign ulang selalu gagal
+  konek dengan `ERR Invalid config.`;
+- **Re-pin hash sertifikat native**: `liboneftunnel-security.so` (kedua ABI)
+  memverifikasi sertifikat APK langsung di level native. Workflow menghitung
+  SHA-256 sertifikat keystore (`keytool -exportcert | sha256sum`) dan
+  mengirimnya via `SIGNING_CERT_SHA256`; konstanta hex 64-char diganti
+  in-place (offset tidak berubah). Ekspor/impor config jalan dan file config
+  komunitas 1FTunnel tetap terdekripsi;
+- **Fitur CONFIG GRATIS**:
+  - tab ke-3 nav bawah: **Beranda | Config | Config Gratis** (item tanpa id,
+    ikon `ic_nav_free` senada warna ikon asli, dispatch via patch
+    `androidx/lifecycle/c0.smali` → `MainActivity.onOpenAutoConfig`);
+  - `classes3.dex` = `AutoConfigActivity` (`com.oneftunnel.auto`) +
+    `AppUpdater` + `UpdateFileProvider` (`com.oneftunnel.update`) —
+    di-compile dari `rebrand/autoconfig/src` + `rebrand/appupdate/src`
+    (javac + d8, lihat `rebrand/autoconfig/compile.sh`);
+  - **OFFLINE-FIRST**: `configs/configs.json` dibundel ke
+    `assets/configs_1ftunnel.json` — daftar langsung tampil tanpa internet,
+    otomatis segar dari Worker saat online;
+  - **SUMBER LIVE**: Worker Bot Telegram admin
+    `https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config` + 3 mirror
+    cadangan non-workers.dev (GitHub Pages / branch mirror / jsDelivr —
+    dijaga workflow `mirror-configs.yml`) yang dicoba berurutan kalau
+    operator memblokir workers.dev;
+  - banner **"Config ini berisi Password"**, tombol **Join Channel WA**,
+    tombol bulat **Donasi Server** + dialog QRIS;
+  - logo halaman = **logo 1FTunnel asli** (dari APK dasar);
+  - **NORMALISASI LINK LAMA**: config era APTunnel di daftar bot masih
+    memuat link `aptunnel://` — aplikasi 1FTunnel asli hanya mengenal
+    `1ftunnel://`, jadi `openConfig` otomatis menerjemahkan
+    `aptunnel://c/…` → `1ftunnel://c/…` saat dibuka. Semua config lama
+    tetap bisa dipakai tanpa admin perlu mengirim ulang.
+    (Link yang di-paste MANUAL ke dialog Impor Link tetap harus
+    `1ftunnel://…` — link share baru dari app otomatis memakai format itu.);
+- **APP UPDATER** (`com.oneftunnel.update.AppUpdater`): cek
+  `update/version.json` di branch `release-info` (+ asset version.json di
+  release "latest" + mirror Worker `/update`), dialog/banner update,
+  unduh APK **di dalam aplikasi** dengan progress, lalu dialog pemasangan
+  via `UpdateFileProvider`. Kalau GitHub diblokir operator, unduhan cadangan
+  lewat Worker `/apk`;
+- **Versi 0.7.30 (159) + minSdk 21**: `versionCode`/`versionName` diset CI
+  (env `ONEF_VERSION_CODE`/`ONEF_VERSION_NAME`), string versi hardcoded di
+  smali (log beranda "0.7.26 (152)", User-Agent, dsb) ikut dipatch,
+  `minSdkVersion` 24 → 21 (Android 5.0+).
+
+### Sanity check CI (build gagal kalau ada yang lepas)
+
+- **0 jejak APTunnel**: dex (`APTunnel` huruf besar), `resources.arsc` +
+  `AndroidManifest.xml` (`aptunnel` case-insensitive, encoding UTF-8 dan
+  UTF-16), tanpa aset `logo_aptunnel`/`configs_aptunnel`;
+- **Identitas asli ADA**: string `1FTunnel` di resources, scheme `1ftunnel`
+  di manifest, `res/drawable-nodpi/logo_1ftunnel.png`;
+- **Config Gratis lengkap**: classes3.dex (`com.oneftunnel.*`, TANPA
+  `com/aptunnel`), asset offline, 13 ikon + 2 aset Donasi, judul tab
+  "Config Gratis" di menu nav, dispatch `onOpenAutoConfig`, normalisasi
+  `aptunnel://`, banner Password, link channel WA;
+- **Anti-regresi fitur yang sudah dihapus total**: Promo WA, kuota config,
+  indikator persentase server, fitur Tahun Baru, pengumuman /announce;
+- **Konstanta native** cocok dengan SHA-256 sertifikat keystore.
+
+## Rantai update (versi lama ikut terupdate)
+
+1. Setiap push ke `main` → CI build APK baru → upload artifact + release
+   "latest" (asset `1FTunnel.apk`) → tulis `update/version.json`
+   (`versionCode`, `versionName`, `apkUrl`) ke release asset **dan** commit
+   branch `release-info`.
+2. AppUpdater di HP pengguna membaca `version.json` (branch release-info →
+   asset release → Worker `/update`), membandingkan `versionCode`, lalu
+   mengunduh `apkUrl` (release → Worker `/apk`).
+   Aset release berganti nama `APTunnel.apk` → `1FTunnel.apk` pada rollback
+   ini — **versi lama TIDAK putus** karena `apkUrl` selalu dibaca ulang dari
+   `version.json` terbaru.
+3. **Catatan versi**: `versionCode` 159 LEBIH RENDAH dari build lama terakhir
+   (296) — pengguna dengan build CI lama (≥ 296) tidak ditawari update
+   otomatis dan install manual harus uninstall dulu; perangkat dengan versi
+   ≤ 159 naik normal. Nama secrets keystore TETAP
+   `APTUNNEL_KEYSTORE_B64`/`APTUNNEL_KS_PASS`/`APTUNNEL_KEY_ALIAS`/
+   `APTUNNEL_KEY_PASS` (label saja — isi keystore tidak berubah; ganti nama
+   secrets = harus set ulang di Settings dan build gagal).
+
+## Build lokal
+
+```bash
+# 1) compile classes3.dex (butuh android.jar + d8 dari Android SDK)
+ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar \
+  D8=$ANDROID_HOME/build-tools/34.0.0/d8 \
+  bash rebrand/autoconfig/compile.sh rebrand/autoconfig-classes3.dex
+
+# 2) decode + patch + rebuild (APK unsigned; tanpa SIGNING_CERT_SHA256
+#    cek sertifikat native tetap memakai hash asli — cukup untuk uji UI)
+APKTOOL_JAR=/path/to/apktool.jar \
+  AUTOCONFIG_DEX=$PWD/rebrand/autoconfig-classes3.dex \
+  bash rebrand/rebrand.sh
+# hasil: rebrand/1FTunnel-unsigned.apk
+```
+
+Di CI semua otomatis: compile → decode keystore dari secrets → hitung hash
+sertifikat → patch → sign → sanity → publish.
+
+## Bot admin config (Worker Cloudflare)
+
+`src/worker.js` + `wrangler.toml` — backend Bot Telegram admin. Admin
+mengirim config ke bot → tersimpan di KV → endpoint `/config` menyajikan
+daftar. Endpoint lain: `/update` (mirror version.json), `/apk` (mirror APK
+release), `/setup` (pasang webhook). Deploy otomatis oleh Cloudflare
+Workers Builds pada setiap push ke `main`. Panduan: `docs/PANDUAN-WORKER.md`
+(bot) dan `configs/PANDUAN-ADMIN.md` (cara kirim config + kasih nama).
+
+## Rekonstruksi (legacy)
+
+`app/` adalah starter rekonstruksi clean-room Kotlin 1FTunnel (Phase 2:
+SSH/Xray + tun2socks). Tidak dibuild CI dan bukan sumber APK — disimpan
+sebagai arsitektur referensi.
+
+---
 
 Original app copyright belongs to its developer; the APK here is for personal
 use/study. See `docs/APK_METADATA.txt` for the source fingerprint.
-
-## Reconstruction (APTunnel Recon)
-
-Clean-room reconstruction of 1FTunnel v0.7.26. Phase 2 wires a **real tunneling
-stack** around the native libraries extracted from the original APK. This is
-still not the original source code, but the app is now a functional VPN client
-skeleton.
-
-## What is wired now
-- **Profile management UI** — add/edit/select SSH, VMess, VLESS, Trojan profiles
-  (host, port, user, password, UUID, SNI, payload, WS path, TLS), stored locally.
-- **SSH engine** — JSch session + minimal SOCKS5 (CONNECT) server built on
-  `direct-tcpip` channels, as upstream for tun2socks.
-- **Xray engine** — `libxray.so` (full Xray-core CLI binary) executed with a
-  generated config (VMess/VLESS/Trojan, TLS, WebSocket), SOCKS5 inbound local.
-- **tun2socks** — `libhev-socks5-tunnel.so` started through the JNI bridge
-  **registered inside the library itself** (recovered by ELF relocation analysis:
-  class `com.oneftunnel.app.nativebridge.HevSocks5Tunnel`, methods
-  `TProxyStartService/TProxyStopService/TProxyIsRunning/TProxyGetStats/TProxyFlowWatch`).
-- **VpnService lifecycle** — TUN via `establish()`, all-traffic routes (IPv4+IPv6),
-  app-UID disallowed (no routing loop), foreground notification with live traffic,
-  monitor thread with auto-stop on tunnel death.
-- **DNS** — hev `mapdns` enabled (fake DNS answered over SOCKS5-TCP) so DNS works
-  even with the TCP-only SSH SOCKS5.
-
-## Still not complete
-- **SlowDNS** — `libdnstt.so` is a Go executable; its CLI arguments in the
-  original app were not recovered yet. Selecting a SlowDNS profile shows a clear
-  error instead of pretending to work.
-- Payload injection (SSH bug host/payload lines) is stored per profile but not
-  applied by the SSH engine yet.
-- Import/export of subscription links, load balance, and the original security
-  (`liboneftunnel-security.so`) flows are not reimplemented.
-- The native bridge may perform original-app integrity checks; if a device
-  refuses to start, check the in-app log.
-
-## Build
-Open in Android Studio (JDK 17, SDK 36) or just push — GitHub Actions builds the
-signed APK automatically on every push to `main` (see
-`.github/workflows/build-aptunnel.yml`), uploads it as the `APTunnel-apk`
-artifact and publishes it to the rolling **`latest` GitHub Release**, so the
-newest APK can always be downloaded without logging in.
-
-## Config Otomatis (v2 — config dari admin via Bot Telegram)
-- APK has a **Config Otomatis** screen reachable via the 3rd bottom-nav tab
-  **"Config Gratis"** (Beranda | Config | Config Gratis — the old
-  big "CONFIG OTOMATIS" button on Beranda was MOVED to this tab):
-  offline-first list bundled as `assets/configs_aptunnel.json` (from
-  `configs/configs.json`), auto-refreshed online from the admin's
-  **Cloudflare Worker** `.../config`, plus a manual **Perbarui** FAB button.
-- The admin pushes configs to a **Telegram bot** whose webhook runs on the
-  worker (`wrangler.toml` + `src/worker.js` at repo root, deployed
-  automatically by the Cloudflare Workers Builds integration on every push):
-  bot commands `/tambah /ganti /lihat /hapus /status`, plain config links
-  appended automatically. Setup & deploy: **`docs/PANDUAN-WORKER.md`**, list
-  format: `configs/PANDUAN-ADMIN.md`.
-- Tapping a config opens the app's own import dialog via `aptunnel://` link
-  (or ACTION_SEND for raw `vless://`/`vmess://`/`trojan://`/`ss://`/`ssh://`).
-- **Restyled UI v5 — polos (owner's request 2026-12-31: "ganti tampilan
-  polos")**: the screen is now flat minimalist — solid dark background
-  (no `autoconfig_bg.png` artwork anymore), soft-green accents instead of
-  neon, flat info pills ("Sumber: ... | Diperbarui admin: ..."), flat config
-  cards (logo + bolt left; bar-chart icon + name + soft-green BARU badge,
-  calendar date + shield-check note, soft install pill "Tap untuk memasang
-  config ini"), and a footer "APTunnel — Koneksi Stabil, Akses Tanpa Batas".
-  Theme icons stay: `autoconfig_bars/calendar/shieldcheck/plane.png`
-  (generated by `scripts/gen_autoconfig_assets.py`). Layout stays vertical
-  on every screen size.
-- The activity source is `rebrand/autoconfig/` (compiled to `classes3.dex` in
-  CI). It keeps the **"Config ini berisi Password"** banner (restyled soft
-  amber on flat dark card, "Password" and "update password" highlighted,
-  green **Join Channel** WhatsApp button opening the WA channel) plus the
-  `AppUpdater` update banner at the top of the screen. Icons:
-  `autoconfig_wa/lockwarn/spark.png` (generated by
-  `scripts/gen_autoconfig_assets2.py`). The class name
-  `UpdateChecker` stays forbidden by the CI sanity check.
-
-## Source APK fingerprint
-See `docs/APK_METADATA.txt`. Native libraries are copied unchanged from the
-supplied APK and remain proprietary/third-party components.

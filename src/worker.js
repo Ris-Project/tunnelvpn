@@ -1,7 +1,7 @@
 /**
- * APTunnel Admin Bot — Cloudflare Worker
+ * 1FTunnel Admin Bot — Cloudflare Worker
  * =======================================
- * Backend untuk fitur "Config Otomatis" di APK APTunnel.
+ * Backend untuk fitur "Config Gratis" di APK 1FTunnel.
  *
  * Fungsi:
  *  1. Menjalankan Bot Telegram (webhook) yang dipakai ADMIN untuk mengirim
@@ -36,7 +36,7 @@ const DEFAULT_ADMIN_ID = "7545471466";
 const RELEASE_VERSION_URL =
   "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/release-info/update/version.json";
 const RELEASE_APK_URL =
-  "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/APTunnel.apk";
+  "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/1FTunnel.apk";
 
 // ---------- util ----------
 
@@ -323,10 +323,10 @@ function renderConfigPage(list, page) {
 // ---------- perintah bot ----------
 
 const HELP = [
-  "<b>Bot Admin APTunnel</b>",
+  "<b>Bot Admin 1FTunnel</b>",
   "",
-  "Kirim config untuk pengguna APK APTunnel:",
-  "&#8226; Kirim/paste <b>link config langsung</b> (aptunnel://, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
+  "Kirim config untuk pengguna APK 1FTunnel:",
+  "&#8226; Kirim/paste <b>link config langsung</b> (1ftunnel://, aptunnel:// lama tetap diterima, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
   "&#8226; <b>Kasih nama config</b>: <code>Nama | link</code> — satu per baris. Contoh:",
   "<code>Confix XL | vless://uuid@host:443?...#XL1</code>",
   "<code>ILFix | ssh://user:pass@host:22@ip:443</code>",
@@ -495,7 +495,7 @@ async function handleUpdate(env, request, update) {
   }
 
   if (chatId !== adminId) {
-    await reply(env, chatId, "Bot khusus admin APTunnel. Untuk mendapat config: buka aplikasi APTunnel &gt; <b>Config Otomatis</b>.");
+    await reply(env, chatId, "Bot khusus admin 1FTunnel. Untuk mendapat config: buka aplikasi 1FTunnel &gt; <b>Config Gratis</b>.");
     return;
   }
 
@@ -621,9 +621,9 @@ export default {
       let count = "?";
       try { count = String((await getList(env)).configs.length); } catch (e) {}
       const hasToken = env.BOT_TOKEN ? "ya" : "BELUM (wrangler secret put BOT_TOKEN)";
-      return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>APTunnel Admin Bot</title></head>
+      return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>1FTunnel Admin Bot</title></head>
 <body style="font-family:system-ui;max-width:640px;margin:40px auto;line-height:1.6">
-<h1>APTunnel Admin Bot</h1>
+<h1>1FTunnel Admin Bot</h1>
 <p>Worker aktif. BOT_TOKEN: <b>${hasToken}</b>. Config tersimpan: <b>${count}</b>.</p>
 <ul>
 <li>APK mengambil daftar: <a href="/config">/config</a></li>

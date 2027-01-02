@@ -1,4 +1,4 @@
-package com.aptunnel.auto;
+package com.oneftunnel.auto;
 
 import android.animation.ObjectAnimator;
 import android.app.Activity;
@@ -58,14 +58,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.aptunnel.update.AppUpdater;
+import com.oneftunnel.update.AppUpdater;
 
 /**
- * Config Otomatis APTunnel (v2 — sumber: Bot Telegram admin via Worker).
+ * Config Otomatis 1FTunnel (v2 — sumber: Bot Telegram admin via Worker).
  *
  * DAFTAR LANGSUNG TAMPIL TANPA INTERNET:
  *   1) Saat layar dibuka, daftar config BAWAAN yang tertanam di dalam APK
- *      (assets/configs_aptunnel.json, di-bundel saat build) langsung
+ *      (assets/configs_1ftunnel.json, di-bundel saat build) langsung
  *      dirender — tidak butuh koneksi internet sama sekali.
  *   2) Kalau sebelumnya pengguna pernah tap "Perbarui" saat online, hasil
  *      pengambilan terakhir dicache (autoconfig_cache_v2.json, format v2 —
@@ -95,7 +95,7 @@ import com.aptunnel.update.AppUpdater;
  *          hanya jaring terakhir)
  *
  * Tap salah satu config -> dibuka lewat jalur impor resmi aplikasi:
- *   - link aptunnel:// (link share bawaan aplikasi) -> ACTION_VIEW;
+ *   - link 1ftunnel:// (link share bawaan aplikasi) -> ACTION_VIEW;
  *   - link lain (vless://, vmess://, trojan://, ss://, ssh://, dst.) ->
  *     ACTION_SEND text/plain ke aplikasi ini sendiri (dialog impor bawaan
  *     menerima teks/URI mentah).
@@ -119,7 +119,7 @@ public class AutoConfigActivity extends Activity {
     };
 
     // daftar config bawaan yang tertanam di APK (disiapkan rebrand.sh saat build)
-    private static final String ASSET_FILE = "configs_aptunnel.json";
+    private static final String ASSET_FILE = "configs_1ftunnel.json";
     // cache hasil "Perbarui" terakhir yang berhasil (internal storage).
     // v2: nama+format BARU — cache versi lama otomatis diabaikan total, jadi
     // isi basi/lama dari mirror CDN yang pernah tersimpan di HP pengguna
@@ -199,7 +199,7 @@ public class AutoConfigActivity extends Activity {
         }
     }
 
-    // Channel WhatsApp resmi APTunnel (senada tombol "Gabung Channel" Beranda)
+    // Channel WhatsApp admin (banner Join Channel halaman ini)
     private static final String WA_CHANNEL =
             "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
 
@@ -244,13 +244,13 @@ public class AutoConfigActivity extends Activity {
         // jadi uiMode resource-nya mengikuti SISTEM, bukan toggle bulan di
         // aplikasi (keluhan pemilik: 'di mode gelap kok gak berubah masih
         // terang'). Mode efektif aplikasi dikirim MainActivity lewat extra
-        // "aptunnel_night" (dari AppCompat sDefaultNightMode); fallback sistem.
+        // "1ftunnel_night" (dari AppCompat sDefaultNightMode); fallback sistem.
         boolean sysNight = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         android.content.Intent ini = getIntent();
         boolean night = (ini != null)
-                ? ini.getBooleanExtra("aptunnel_night", sysNight) : sysNight;
+                ? ini.getBooleanExtra("1ftunnel_night", sysNight) : sysNight;
         applyPalette(night);
 
         // ==== v4.2.1 2027-01-01: STATUS BAR & NAV BAR IKUT TEMA HALAMAN ====
@@ -338,7 +338,7 @@ public class AutoConfigActivity extends Activity {
                     } catch (Throwable ignore) { }
                     try {
                         Toast.makeText(AutoConfigActivity.this,
-                                "APTunnel error: " + e.getClass().getSimpleName()
+                                "1FTunnel error: " + e.getClass().getSimpleName()
                                         + " " + e.getMessage(),
                                 Toast.LENGTH_LONG).show();
                     } catch (Throwable ignore) { }
@@ -400,12 +400,12 @@ public class AutoConfigActivity extends Activity {
             }
         });
 
-        // ==== header modern: logo APTunnel | judul 2 warna | perisai ====
+        // [=== header: logo 1FTunnel | judul 2 warna | perisai ===]
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        // logo bulat APTunnel (orbit "A") besar di kiri — foto pemilik
+        // logo bulat 1FTunnel asli (dari APK dasar) besar di kiri
         ImageView logo = iconView("autoconfig_logo", dp(56), dp(56));
         if (logo != null) {
             headerRow.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
@@ -441,7 +441,7 @@ public class AutoConfigActivity extends Activity {
         // deskripsi 4 baris di bawah header (lebar penuh, menjorok sejajar judul)
         // — teks terang, penutup "tap Perbarui." disorot cyan (mockup pemilik)
         TextView subtitle = new TextView(this);
-        String subText = "Daftar config resmi dari Admin APTunnel. Config langsung "
+        String subText = "Daftar config resmi dari Admin 1FTunnel. Config langsung "
                 + "tampil tanpa internet (bawaan/tersimpan). Config baru dari admin "
                 + "muncul OTOMATIS saat online \u2014 tanpa perlu tap Perbarui.";
         SpannableString ss = new SpannableString(subText);
@@ -885,7 +885,7 @@ public class AutoConfigActivity extends Activity {
         return glow;
     }
 
-    /** Buka Channel WhatsApp resmi APTunnel (banner Join Channel). */
+    /** Buka Channel WhatsApp admin (banner Join Channel). */
     private void openWaChannel() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA_CHANNEL)));
@@ -1261,7 +1261,7 @@ public class AutoConfigActivity extends Activity {
      *  langsung muncul sendiri di layar saat aplikasi online. */
     private void autoRefreshMaybe() {
         try {
-            SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
+            SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
             long last = p.getLong("last_attempt", 0L);
             if (System.currentTimeMillis() - last > 15000L) {
                 fetchList();
@@ -1287,7 +1287,7 @@ public class AutoConfigActivity extends Activity {
     private void fetchList() {
         // catat waktu percobaan (sukses/gagal) untuk jeda auto-refresh
         try {
-            getSharedPreferences("aptunnel_auto", MODE_PRIVATE)
+            getSharedPreferences("1ftunnel_auto", MODE_PRIVATE)
                     .edit().putLong("last_attempt", System.currentTimeMillis()).apply();
         } catch (Throwable ignore) { }
         setBusy(true);
@@ -1355,12 +1355,12 @@ public class AutoConfigActivity extends Activity {
                             if (compareUpdated(updatedOf(fBody), shownUpdated) >= 0) {
                                 saveCache(fBody);
                                 hasLocal = true;
-                                // label sumber SELALU "Admin APTunnel (Bot)" —
+                                // label sumber SELALU "Admin 1FTunnel (Bot)" —
                                 // jalur yang dipakai (worker/mirror github.io/
                                 // github-raw/jsdelivr) TIDAK ditampilkan di UI
                                 // (permintaan pemilik 2026-12-29: 'sembunyikan
                                 // via github.io nya')
-                                render(fBody, "Admin APTunnel (Bot)");
+                                render(fBody, "Admin 1FTunnel (Bot)");
                             } else {
                                 statusView.setText("Server masih menyimpan daftar lebih lama."
                                         + " Daftar di layar sudah paling baru \u2014 coba lagi nanti.");
@@ -1376,7 +1376,7 @@ public class AutoConfigActivity extends Activity {
                     }
                 });
             }
-        }, "aptunnel-autoconfig").start();
+        }, "1ftunnel-autoconfig").start();
     }
 
     /** Validasi isi daftar: harus JSON dengan array "configs" — menolak
@@ -1430,7 +1430,7 @@ public class AutoConfigActivity extends Activity {
         c.setReadTimeout(8000);
         c.setRequestProperty("Cache-Control", "no-cache");
         c.setRequestProperty("Accept", "*/*");
-        c.setRequestProperty("User-Agent", "APTunnel-AutoConfig");
+        c.setRequestProperty("User-Agent", "1FTunnel-AutoConfig");
         int code = c.getResponseCode();
         if (code != 200) {
             throw new Exception("HTTP " + code);
@@ -1475,7 +1475,7 @@ public class AutoConfigActivity extends Activity {
             }
         }
 
-        SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
+        SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
         Set<String> seen = p.getStringSet("seen", new HashSet<String>());
 
         updatedView.setText(updatedText(sourceLabel, updated));
@@ -1801,7 +1801,7 @@ public class AutoConfigActivity extends Activity {
     }
 
     /** Footer tagline di bawah daftar (mockup pemilik): garis | pesawat +
-     *  "APTunnel" | garis, lalu "Koneksi Stabil, Akses Tanpa Batas". */
+     *  "1FTunnel" | garis, lalu "Koneksi Stabil, Akses Tanpa Batas". */
     private View buildFooter() {
         LinearLayout foot = new LinearLayout(this);
         foot.setOrientation(LinearLayout.VERTICAL);
@@ -1823,7 +1823,7 @@ public class AutoConfigActivity extends Activity {
         }
 
         TextView t1 = new TextView(this);
-        t1.setText("APTunnel");
+        t1.setText("1FTunnel");
         t1.setTextColor(C_TEXT);
         t1.setTextSize(19f);
         t1.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1857,20 +1857,28 @@ public class AutoConfigActivity extends Activity {
     private void openConfig(Item it) {
         try {
             Intent i;
-            if (it.link.startsWith("aptunnel://") || it.link.startsWith("1ftunnel://")) {
+            // NORMALISASI SCHEME: daftar lama (era build APTunnel) masih
+            // memuat link aptunnel://, sedangkan app 1FTunnel asli hanya
+            // mengenal 1ftunnel:// (intent-filter + parser) — jadi link
+            // lama diterjemahkan dulu, payload-nya sama persis.
+            String link = it.link;
+            if (link.startsWith("aptunnel://")) {
+                link = "1ftunnel://" + link.substring("aptunnel://".length());
+            }
+            if (link.startsWith("1ftunnel://")) {
                 // link share bawaan aplikasi -> jalur VIEW resmi (dialog impor)
-                i = new Intent(Intent.ACTION_VIEW, Uri.parse(it.link));
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
             } else {
                 // URI/teks mentah lain (vless://, vmess://, trojan://, ss://,
                 // ssh://, dsb.) -> dialog impor bawaan via ACTION_SEND
                 i = new Intent(Intent.ACTION_SEND);
                 i.setType("text/plain");
-                i.putExtra(Intent.EXTRA_TEXT, it.link);
+                i.putExtra(Intent.EXTRA_TEXT, link);
             }
             i.setPackage(getPackageName());
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
-            SharedPreferences p = getSharedPreferences("aptunnel_auto", MODE_PRIVATE);
+            SharedPreferences p = getSharedPreferences("1ftunnel_auto", MODE_PRIVATE);
             Set<String> seen = new HashSet<String>(p.getStringSet("seen", new HashSet<String>()));
             seen.add(key(it));
             p.edit().putStringSet("seen", seen).apply();

@@ -1,0 +1,354 @@
+name: Build 1FTunnel (APK asli + Config Gratis)
+
+# ROLLBACK 2027-01-02 (permintaan pemilik: "kembalikan lagi ke awal 1FTunnel
+# untuk config gratisnya tetep ada namun versi 1FTunnel jangan Aptunnel lagi"):
+# build TIDAK lagi men-rebrand APK jadi APTunnel. APK dasar 1FTunnel v0.7.26
+# dipakai APA ADANYA (nama, tema, logo, link — semua asli), hanya ditambah:
+#   - patch penandatanganan (bypass validator + re-pin hash sertifikat native)
+#     supaya APK yang di-sign keystore sendiri bisa konek & ekspor/impor;
+#   - fitur CONFIG GRATIS (tab nav ke-3 + daftar config dari Bot Telegram
+#     admin via Worker Cloudflare + Donasi QRIS);
+#   - AppUpdater (cek version.json branch release-info, unduh APK di aplikasi);
+#   - versi 0.7.30 (159) + minSdk 21.
+# Nama secrets TETAP APTUNNEL_KEYSTORE_B64 / APTUNNEL_KS_PASS /
+# APTUNNEL_KEY_ALIAS / APTUNNEL_KEY_PASS (isi keystore lama tetap dipakai —
+# ganti nama secrets = harus set ulang di Settings dan build langsung gagal;
+# nama hanyalah label, tidak ada di APK).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download apktool
+        run: curl -sfL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+
+      - name: Compile Config Gratis + AppUpdater (javac + d8 -> classes3.dex)
+        run: |
+          # Fitur Config Gratis v7: daftar config dari Bot Telegram admin via
+          # Worker Cloudflare + banner 'Config ini berisi Password' + tombol
+          # Join Channel WA + tombol Donasi QRIS.
+          # + AppUpdater — UPDATE APLIKASI DI DALAM APLIKASI: cek version.json
+          #   (branch release-info, ditulis CI tiap build), banner/dialog
+          #   update, unduh APK di aplikasi, dialog pemasangan.
+          # v7: package com.oneftunnel.* + teks 1FTunnel (rollback 2027-01-02).
+          ANDROID_JAR=$(ls "$ANDROID_HOME"/platforms/*/android.jar 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ANDROID_JAR" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+            ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          fi
+          D8=$(ls "$ANDROID_HOME"/build-tools/*/d8 2>/dev/null | sort -V | tail -1)
+          if [ -z "$D8" ]; then
+            echo "::error::d8 tidak ditemukan di build-tools"
+            exit 1
+          fi
+          echo "android.jar: $ANDROID_JAR"
+          echo "d8: $D8"
+          ANDROID_JAR="$ANDROID_JAR" D8="$D8" \
+            bash rebrand/autoconfig/compile.sh rebrand/autoconfig-classes3.dex
+          echo "AUTOCONFIG_DEX=$PWD/rebrand/autoconfig-classes3.dex" >> "$GITHUB_ENV"
+
+      - name: Decode keystore & hitung SHA-256 sertifikat
+        env:
+          KS_B64: ${{ secrets.APTUNNEL_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.APTUNNEL_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.APTUNNEL_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::error::Secret APTUNNEL_KEYSTORE_B64 belum diset di repo Settings > Secrets"
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > rebrand/1ftunnel.keystore
+          # SHA-256 atas DER sertifikat signing = nilai yang dibandingkan oleh
+          # liboneftunnel-security.so (dipatch rebrand.sh via SIGNING_CERT_SHA256)
+          CERT_SHA256=$(keytool -exportcert \
+            -keystore rebrand/1ftunnel.keystore \
+            -storepass "$KS_PASS" \
+            -alias "$KEY_ALIAS" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          if [ ${#CERT_SHA256} -ne 64 ]; then
+            echo "::error::Gagal menghitung SHA-256 sertifikat (keystore/alias/password salah?)"
+            exit 1
+          fi
+          echo "SIGNING_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "SHA-256 sertifikat signing: $CERT_SHA256"
+
+      - name: Decode + patch Config Gratis + rebuild (unsigned)
+        env:
+          APKTOOL_JAR: apktool.jar
+          SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
+          AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
+        run: |
+          # Versi build disamakan persis dengan 1FTunnel asli: 0.7.30 (159)
+          # (permintaan pemilik 2027-01-02, dipertahankan dari build sebelumnya).
+          # Catatan: versionCode 159 LEBIH RENDAH dari build CI lama (terakhir
+          # 296) — pengguna lama di-built 296+ tidak ditawarkan update oleh
+          # AppUpdater (159 < 296) dan install manual di atas 296 harus
+          # uninstall dulu; perangkat dengan versi <= 159 naik normal.
+          export ONEF_VERSION_CODE=159
+          export ONEF_VERSION_NAME="0.7.30"
+          echo "versionCode build ini: $ONEF_VERSION_CODE ($ONEF_VERSION_NAME)"
+          # dipersist utk langkah "Publish version.json"
+          echo "ONEF_VERSION_CODE=$ONEF_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "ONEF_VERSION_NAME=$ONEF_VERSION_NAME" >> "$GITHUB_ENV"
+          bash rebrand/rebrand.sh
+
+      - name: Zipalign + sign
+        env:
+          KS_PASS: ${{ secrets.APTUNNEL_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.APTUNNEL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.APTUNNEL_KEY_PASS }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/zipalign" -f 4 rebrand/1FTunnel-unsigned.apk rebrand/1FTunnel-aligned.apk
+          "$BT/apksigner" sign \
+            --ks rebrand/1ftunnel.keystore \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out rebrand/1FTunnel.apk \
+            rebrand/1FTunnel-aligned.apk
+          "$BT/apksigner" verify rebrand/1FTunnel.apk
+          # sanity: pastikan konstanta native sudah memakai hash sertifikat baru
+          if unzip -p rebrand/1FTunnel.apk lib/arm64-v8a/liboneftunnel-security.so | \
+            grep -aqc "$SIGNING_CERT_SHA256"; then
+            echo "Konstanta hash sertifikat native: OK (cocok dengan keystore)"
+          else
+            echo "::error::Konstanta hash sertifikat native belum ter-patch"
+            exit 1
+          fi
+
+      - name: Sanity APK (rollback 1FTunnel asli + Config Gratis)
+        run: |
+          APK=rebrand/1FTunnel.apk
+          # === ROLLBACK: APK harus 100% 1FTunnel asli, TANPA jejak APTunnel ===
+          # 1) tidak ada string 'APTunnel' (huruf besar) di dex mana pun
+          if unzip -p "$APK" classes.dex classes2.dex classes3.dex | grep -aq "APTunnel"; then
+            echo "::error::dex masih memuat string 'APTunnel' — build harus 100% 1FTunnel"
+            exit 1
+          fi
+          echo "dex: 0 kemunculan 'APTunnel' — OK"
+          # 2) tidak ada 'aptunnel' (case-insensitive) di resource & manifest
+          #    (string pool binary bisa UTF-8 atau UTF-16 → cek keduanya)
+          if unzip -p "$APK" resources.arsc | grep -aqi "aptunnel"; then
+            echo "::error::resources.arsc masih memuat 'aptunnel' — harus 100% 1FTunnel"
+            exit 1
+          fi
+          if unzip -p "$APK" AndroidManifest.xml | strings | grep -aqi "aptunnel" \
+            || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aqi "aptunnel"; then
+            echo "::error::AndroidManifest masih memuat 'aptunnel' — harus 100% 1FTunnel"
+            exit 1
+          fi
+          echo "resource + manifest: 0 kemunculan 'aptunnel' — OK"
+          # 3) identitas asli harus ADA: app_name 1FTunnel, scheme 1ftunnel,
+          #    logo launcher asli logo_1ftunnel.png
+          if ! unzip -p "$APK" resources.arsc | grep -aq "1FTunnel"; then
+            echo "::error::'1FTunnel' tidak ditemukan di resources — identitas asli hilang?"
+            exit 1
+          fi
+          if ! { unzip -p "$APK" AndroidManifest.xml | strings | grep -aq "1ftunnel" \
+             || unzip -p "$APK" AndroidManifest.xml | strings -e l | grep -aq "1ftunnel"; }; then
+            echo "::error::scheme '1ftunnel' tidak ada di manifest — intent-filter asli hilang?"
+            exit 1
+          fi
+          if ! unzip -l "$APK" | grep -q "res/drawable-nodpi/logo_1ftunnel.png"; then
+            echo "::error::logo asli logo_1ftunnel.png tidak ada di APK"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q "logo_aptunnel"; then
+            echo "::error::masih ada aset logo_aptunnel di APK"
+            exit 1
+          fi
+          echo "Identitas 1FTunnel asli (nama + scheme + logo): OK"
+          # === FITUR CONFIG GRATIS ===
+          if unzip -l "$APK" | grep -q "classes3.dex"; then
+            echo "classes3.dex (Config Gratis): ADA"
+          else
+            echo "::error::classes3.dex tidak ada — fitur Config Gratis gagal disisipkan"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "com/oneftunnel/auto/AutoConfigActivity"; then
+            echo "Aktivitas AutoConfigActivity (package com.oneftunnel): OK"
+          else
+            echo "::error::classes3.dex tidak memuat com/oneftunnel/auto/AutoConfigActivity"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "com/aptunnel"; then
+            echo "::error::classes3.dex masih memuat package com/aptunnel lama"
+            exit 1
+          fi
+          # normalisasi link lama: config era APTunnel (aptunnel://) tetap bisa dibuka
+          if unzip -p "$APK" classes3.dex | grep -aq "aptunnel://"; then
+            echo "Normalisasi link lama aptunnel:// -> 1ftunnel://: OK"
+          else
+            echo "::error::classes3.dex tidak memuat normalisasi aptunnel:// (link lama tidak akan bisa dibuka)"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev/config"; then
+            echo "URL Worker admin di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat URL Worker admin"
+            exit 1
+          fi
+          # anti-regresi Promo WA (dihapus total 2026-12-31)
+          if unzip -p "$APK" classes3.dex | grep -aq "PromoWaActivity"; then
+            echo "::error::classes3.dex masih memuat PromoWaActivity"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "wa.me/6285888801241"; then
+            echo "::error::classes3.dex masih memuat link wa.me admin"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q "assets/configs_1ftunnel.json"; then
+            echo "Daftar config bawaan offline (assets/configs_1ftunnel.json): OK"
+          else
+            echo "::error::assets/configs_1ftunnel.json tidak ada di APK"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q "configs_aptunnel"; then
+            echo "::error::masih ada asset configs_aptunnel lama di APK"
+            exit 1
+          fi
+          # ikon halaman Config Gratis (13) + Donasi (2)
+          for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
+                     autoconfig_person autoconfig_bolt autoconfig_logo \
+                     autoconfig_bars autoconfig_calendar autoconfig_shieldcheck \
+                     autoconfig_plane autoconfig_wa autoconfig_lockwarn \
+                     autoconfig_spark donasi_heart donasi_qris; do
+            if ! unzip -l "$APK" | grep -q "res/drawable-nodpi/$png.png"; then
+              echo "::error::res/drawable-nodpi/$png.png tidak ada di APK"
+              exit 1
+            fi
+          done
+          echo "Ikon halaman Config Gratis (13) + Donasi (2): OK"
+          if unzip -l "$APK" | grep -q "res/drawable-nodpi/autoconfig_bg.png"; then
+            echo "::error::autoconfig_bg.png masih ada di APK — halaman memakai warna solid"
+            exit 1
+          fi
+          # banner Password + Join Channel WA (foto pemilik 2026-12-28)
+          if unzip -p "$APK" classes3.dex | grep -aq "Config ini berisi Password"; then
+            echo "Banner 'Config ini berisi Password' di classes3.dex: OK"
+          else
+            echo "::error::classes3.dex tidak memuat banner Password"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"; then
+            echo "Link Channel WhatsApp (banner Join Channel): OK"
+          else
+            echo "::error::classes3.dex tidak memuat link Channel WhatsApp"
+            exit 1
+          fi
+          # nav bawah 3 tombol: Beranda | Config | Config Gratis
+          # (string pool binary XML bisa UTF-8 atau UTF-16 → cek keduanya)
+          if unzip -p "$APK" res/menu/bottom_nav.xml | strings | grep -aq "Config Gratis" \
+            || unzip -p "$APK" res/menu/bottom_nav.xml | strings -e l | grep -aq "Config Gratis"; then
+            echo "Nav bawah: judul 'Config Gratis' ada"
+          else
+            echo "::error::Menu nav bawah tidak memuat judul 'Config Gratis'"
+            exit 1
+          fi
+          if unzip -p "$APK" res/menu/bottom_nav.xml | strings | grep -aq "Promo WA" \
+            || unzip -p "$APK" res/menu/bottom_nav.xml | strings -e l | grep -aq "Promo WA"; then
+            echo "::error::Menu nav bawah masih memuat judul 'Promo WA'"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q "res/drawable/ic_nav_free.xml"; then
+            echo "Nav bawah: ikon ic_nav_free ada"
+          else
+            echo "::error::res/drawable/ic_nav_free.xml tidak ada di APK"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q "res/drawable/ic_nav_promo.xml"; then
+            echo "::error::res/drawable/ic_nav_promo.xml masih ada di APK"
+            exit 1
+          fi
+          if unzip -p "$APK" classes.dex classes2.dex classes3.dex | grep -aq "onOpenAutoConfig"; then
+            echo "Patch klik nav Config Gratis (onOpenAutoConfig): OK"
+          else
+            echo "::error::Patch klik nav Config Gratis tidak ada di dex"
+            exit 1
+          fi
+          # AppUpdater + tombol Donasi
+          if unzip -p "$APK" classes3.dex | grep -aq "release-info/update/version.json"; then
+            echo "AppUpdater (URL version.json): OK"
+          else
+            echo "::error::classes3.dex tidak memuat URL version.json"
+            exit 1
+          fi
+          if unzip -p "$APK" classes3.dex | grep -aq "Donasi Server"; then
+            echo "Tombol Donasi Server (dialog QRIS): OK"
+          else
+            echo "::error::classes3.dex tidak memuat dialog 'Donasi Server'"
+            exit 1
+          fi
+          ls -la "$APK"
+
+      - name: Upload APK (artifact Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1FTunnel-apk
+          path: rebrand/1FTunnel.apk
+
+      - name: Publish APK ke GitHub Release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "1FTunnel (build otomatis)" \
+              --notes "APK 1FTunnel terbaru (asli + Config Gratis), dibangun otomatis oleh CI. Instal (sideload), buka, lalu ekspor/impor config — tidak ada lagi 'Invalid config.'"
+          # Aset release berganti nama APTunnel.apk -> 1FTunnel.apk (rollback
+          # 2027-01-02). versi lama TIDAK putus: AppUpdater selalu membaca
+          # apkUrl terbaru dari version.json tiap cek update.
+          gh release upload latest rebrand/1FTunnel.apk --clobber
+          echo "Release latest diperbarui."
+
+      - name: Publish version.json (update di aplikasi — versi lama ikut terupdate)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # AppUpdater di dalam aplikasi membaca file ini untuk menawarkan
+          # update: {"versionCode": N, "versionName": "x", "apkUrl": "..."}.
+          # Ditulis DI DUA TEMPAT setiap build supaya versi lama selalu tahu:
+          #  1) asset version.json di GitHub Release "latest"
+          #     (sama dengan lokasi APK yang diunduh)
+          #  2) branch "release-info" -> update/version.json
+          VC="${ONEF_VERSION_CODE:-159}"
+          VN="${ONEF_VERSION_NAME:-0.7.30}"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/1FTunnel.apk"
+          mkdir -p update
+          printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \
+            "$VC" "$VN" "$APK_URL" > update/version.json
+          cat update/version.json
+          gh release upload latest update/version.json --clobber
+          echo "version.json v$VN ($VC) diupload ke Release latest."
+          # commit + push ke branch release-info (sumber utama AppUpdater)
+          git clone --depth 1 --branch release-info \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release-info-wc
+          cd release-info-wc
+          # identitas commit harus diset DI DALAM clone (config lokal checkout
+          # tidak berlaku untuk folder clone ini)
+          git config user.name "1FTunnel CI"
+          git config user.email "actions@github.com"
+          cp "${GITHUB_WORKSPACE}/update/version.json" update/version.json
+          git add update/version.json
+          if git diff --cached --quiet; then
+            echo "version.json tidak berubah (versionCode sama) — skip commit."
+          else
+            git commit -m "update/version.json: versionCode $VC"
+            git push origin release-info
+            echo "branch release-info diperbarui: versionCode $VC"
+          fi
