@@ -134,7 +134,21 @@ async function getList(env) {
     const raw = await env.CONFIG_KV.get(KV_KEY);
     if (raw) {
       const o = JSON.parse(raw);
-      if (o && Array.isArray(o.configs)) return o;
+      if (o && Array.isArray(o.configs)) {
+        // MIGRASI LINK -> 1ftunnel:// (rollback 2027-01-02): semua config era
+        // APTunnel ditulis ulang sekali di KV; begitu data sudah bersih blok
+        // ini tidak mengubah apa pun (tanpa tulis ulang).
+        let changed = false;
+        for (const cfg of o.configs) {
+          if (!cfg || typeof cfg.link !== "string") continue;
+          const nl = normalizeLink(cfg.link);
+          if (nl !== cfg.link) { cfg.link = nl; changed = true; }
+        }
+        if (changed) {
+          try { await putList(env, o); } catch (e) { /* tulis ulang gagal -> tetap layani versi bersih */ }
+        }
+        return o;
+      }
     }
   } catch (e) { /* KV rusak/format salah -> mulai dari kosong */ }
   return emptyList();
@@ -156,6 +170,17 @@ async function putList(env, list) {
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
 const SCHEME_FIND = /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/\S*/;
 
+// ROLLBACK 1FTUNNEL (2027-01-02, permintaan pemilik: "beresihkan link aptunnel
+// ... agar sama seperti ori nyah"): link era APTunnel (aptunnel://...) dikonversi
+// ke scheme ASLI 1ftunnel://. Payload setelah scheme identik — hanya prefiks
+// URI yang berganti nama, jadi config lama tetap valid tanpa kirim ulang.
+// Dipakai di: (1) parse input bot -> selalu disimpan bersih, (2) migrasi data
+// lama di getList -> KV ditulis ulang SEKALI, setelah bersih jadi no-op.
+function normalizeLink(link) {
+  if (typeof link !== "string") return link;
+  return link.replace(/^aptunnel:\/\//i, "1ftunnel://");
+}
+
 // Ambil nama config dari fragment URI di akhir link.
 // Contoh: "vless://uuid@host:443#Confix%20XL"  -> "Confix XL"
 //         "vless://uuid@host:443#Confix_XL"   -> "Confix XL"
@@ -171,7 +196,8 @@ function nameFromLink(link) {
 }
 
 // Ambil baris-baris config dari teks bebas. Satu baris = satu config.
-// Menerima: aptunnel://, 1ftunnel://, vless://, vmess://, trojan://, ss://,
+// Menerima: 1ftunnel://, vless://, vmess://, trojan://, ss://, ssh:// — link
+// aptunnel:// era APTunnel lama otomatis dikonversi ke 1ftunnel:// (normalizeLink).
 // ssh://, http(s):// (subscription), dan baris lain yang memuat "://".
 // DUKUNGAN NAMA (permintaan admin):
 //   "Confix XL | vless://uuid@host:443?...#XL1"  -> nama "Confix XL"
@@ -203,6 +229,7 @@ function extractEntries(text) {
     const m = link.match(SCHEME_FIND);
     if (m && m.index > 0) link = link.slice(m.index);
     link = link.trim().replace(/^[`"'<\[]+/, "").replace(/[`"'>\]]+$/, "").trim();
+    link = normalizeLink(link); // aptunnel:// era lama -> 1ftunnel:// (tersih saat disimpan)
     if (!SCHEME_RE.test(link)) continue;
     if (seen.has(link)) continue;
     seen.add(link);
@@ -326,7 +353,7 @@ const HELP = [
   "<b>Bot Admin 1FTunnel</b>",
   "",
   "Kirim config untuk pengguna APK 1FTunnel:",
-  "&#8226; Kirim/paste <b>link config langsung</b> (1ftunnel://, aptunnel:// lama tetap diterima, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
+  "&#8226; Kirim/paste <b>link config langsung</b> (1ftunnel://, vless://, vmess://, trojan://, ss://, ssh:// — satu per baris) -&gt; <b>ditambahkan</b> ke daftar.",
   "&#8226; <b>Kasih nama config</b>: <code>Nama | link</code> — satu per baris. Contoh:",
   "<code>Confix XL | vless://uuid@host:443?...#XL1</code>",
   "<code>ILFix | ssh://user:pass@host:22@ip:443</code>",
