@@ -69,23 +69,22 @@ Gambar QR yang dikirim sebagai **file** PNG/JPEG juga diterima.
      menampilkan pesan "Belum ada config" sampai pengguna tap **Perbarui**
      dan mengambil daftar dari bot.
 
-## Fitur di sisi APK (halaman Config Gratis, BARU 2027-01-02)
+## Fitur di sisi APK (halaman Config Gratis) — TERSEMBUNYI
 
-Baris aksi di atas daftar (semua hasilnya masuk bagian **CONFIG KAMU** —
-tersimpan di HP, tidak terpengaruh perubahan daftar admin):
+PERMINTAAN PEMILIK 2027-01-02: tombol-tombol aksi itu **JANGAN
+DITAMPILKAN** di halaman ("sembunyikan aja atau hapus"). Fungsinya tetap
+ada, diakses lewat **tekan-tahan** (long-press — tidak ada elemen yang
+terlihat di halaman):
 
-- **🔗 Impor Link** — tempel link config (boleh banyak baris, format
-  `Nama | link | catatan`).
-- **📄 Impor File** — pilih file `.txt` (berisi link) / `.json` (daftar
-  config, termasuk file `/backup` dari bot).
-- **🖼 Impor QR** — pindai QR lewat app pemindai di HP, atau pilih gambar
-  QR dari galeri/screenshot/chat.
-- **💾 Cadangkan** — simpan SEMUA config yang tampil (Config Kamu +
-  daftar admin) ke satu file JSON di HP.
-- **♻️ Pulihkan** — baca file cadangan → masuk Config Kamu.
-- Tiap kartu config punya **📋 Salin Link** (link penuh ke clipboard),
-  **📄 QR** (tampilkan QR untuk dipindai HP lain), dan **✕ Hapus** (config
-  milik sendiri).
+- **Tekan-tahan banner "Beli Akun VPN Premium"** → menu tersembunyi:
+  🔗 Impor Link (banyak baris, format `Nama | link | catatan`) · 📄 Impor
+  File (`.txt` link / `.json` daftar — termasuk file `/backup` bot) · 🖼
+  Impor QR (app pemindai / gambar galeri) · 💾 Cadangkan (semua config →
+  file JSON di HP) · ♻️ Pulihkan (baca file cadangan).
+- **Tekan-tahan kartu config** → 📋 Salin Link · 📄 Tampilkan QR ·
+  ✕ Hapus (khusus Config Kamu).
+- Semua hasil impor masuk bagian **CONFIG KAMU** (tersimpan di HP, tidak
+  terpengaruh perubahan daftar admin).
 
 ## Catatan penting
 

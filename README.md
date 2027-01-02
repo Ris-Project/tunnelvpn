@@ -28,22 +28,20 @@ repo ini sekarang me-REBRAND APK dasar 1FTunnel v0.7.26 menjadi
   dinormalisasi ke `jetunnel://` — di APK (saat render/membuka) DAN di bot
   (saat disimpan + migrasi data KV lama).
 
-### FITUR BARU halaman Config Gratis (APK)
+### FITUR BARU halaman Config Gratis (APK) — TOMBOLNYA DISSEMBUNYIKAN
 
-Satu baris aksi chip di atas daftar (permintaan pemilik — sama seperti
-Aksi Config di halaman Config, plus cadangan/pulihkan):
+Fitur Impor/Cadangkan/Pulihkan + Salin Link/QR **tetap terpasang** tapi
+**tidak ditampilkan di halaman** (permintaan pemilik 2027-01-02 setelah
+lihat hasilnya: *"dibagian config gratis ini jagan di tampilkan
+sembunyikan aja atau hapus"*). Halaman kembali bersih seperti sebelumnya.
 
-| Tombol | Fungsi |
+Cara pakai yang tersisa (tersembunyi, pola long-press standar Android):
+
+| Aksi | Fungsi |
 | --- | --- |
-| **🔗 Impor Link** | dialog tempel link (`jetunnel://`, `vless://`, `vmess://`, `trojan://`, `ss://`, `ssh://`; boleh `Nama \| link \| catatan`, satu per baris) |
-| **📄 Impor File** | pilih file `.txt`/`.json` berisi link/daftar config |
-| **🖼 Impor QR** | pindai QR lewat app pemindai (kalau terpasang) ATAU pilih gambar QR dari galeri/screenshot — didekode **ZXing** di dalam aplikasi (gambar terbalik tema gelap ikut dicoba) |
-| **💾 Cadangkan** | simpan SEMUA config (Config Kamu + daftar admin yang tampil) ke satu file JSON — pilih lokasi |
-| **♻️ Pulihkan** | baca file cadangan (format sama dengan `/backup` bot) → masuk Config Kamu |
-
-Tambahan di **tiap kartu config**: tombol **📋 Salin Link** (link penuh ke
-clipboard), **📄 QR** (tampilkan QR config — pindah ke HP lain tanpa
-ketik), dan **✕ Hapus** untuk config milik sendiri.
+| **Tekan-tahan banner "Beli Akun VPN Premium"** | menu tersembunyi: 🔗 Impor Link (tempel link, boleh `Nama \| link \| catatan`) · 📄 Impor File (`.txt`/`.json`) · 🖼 Impor QR (app pemindai / gambar galeri, dekode **ZXing**) · 💾 Cadangkan (semua config → file JSON) · ♻️ Pulihkan (baca file cadangan / file `/backup` bot) |
+| **Tekan-tahan kartu config** | aksi kartu: 📋 Salin Link (link penuh ke clipboard) · 📄 Tampilkan QR (pindah ke HP lain tanpa ketik) · ✕ Hapus (khusus Config Kamu) |
+| Klik biasa kartu / banner | tetap seperti sebelumnya (pasang config / buka chat WA admin) |
 
 Hasil impor masuk bagian **CONFIG KAMU** (atas daftar) — tersimpan di HP
 (`my_configs.json`), tidak pernah tertimpa daftar admin. Bagian bawah =

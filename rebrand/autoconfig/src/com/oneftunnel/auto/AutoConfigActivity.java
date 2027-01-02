@@ -289,6 +289,10 @@ public class AutoConfigActivity extends Activity {
     // dialog QRIS donasi server (permintaan pemilik 2026-12-29)
     private FrameLayout donasiWrap;
 
+    // baris aksi Impor/Cadangkan/Pulihkan — DISSEMBUNYIKAN (permintaan
+    // pemilik 2027-01-02); akses tersembunyi: tekan-tahan banner premium
+    private View actionChips;
+
     private final List<Item> items = new ArrayList<Item>();      // daftar admin
     private final List<Item> myItems = new ArrayList<Item>();    // Config Kamu
     private boolean hasLocal = false;
@@ -670,11 +674,17 @@ public class AutoConfigActivity extends Activity {
         stlp.topMargin = dp(6);
         root.addView(statusPill, stlp);
 
-        // ==== BARIS AKSI (FITUR BARU 2027-01-02): Impor Link | Impor File |
-        //      Impor QR | Cadangkan | Pulihkan — chip pill gulir horizontal,
-        //      gaya senada pill status. Semua hasil impor masuk "Config Kamu"
-        //      (tersimpan di HP, tidak tertimpa daftar admin).
-        root.addView(buildActionChips(), new LinearLayout.LayoutParams(
+        // ==== BARIS AKSI (FITUR 2027-01-02) — DISSEMBUNYIKAN ====
+        // PERMINTAAN PEMILIK 2027-01-02 (screenshot halaman Config Gratis):
+        // baris tombol Impor Link / Impor File / Impor QR / Cadangkan /
+        // Pulihkan JANGAN DITAMPILKAN ("jagan di tampilkan sembunyikan aja
+        // atau hapus"). Baris tetap DIBANGUN tapi View.GONE — tampilan
+        // halaman kembali persis seperti sebelum fitur. Fungsinya TIDAK
+        // hilang: akses tersembunyi lewat TEKAN-TAHAN banner "Beli Akun
+        // VPN Premium" (showHiddenActionsMenu).
+        actionChips = buildActionChips();
+        actionChips.setVisibility(View.GONE);
+        root.addView(actionChips, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         progress = new ProgressBar(this);
@@ -1790,6 +1800,176 @@ public class AutoConfigActivity extends Activity {
 
     // ================== banner premium & donasi (fitur lama) ==================
 
+    // ================== MENU TERSEMBUNYI (permintaan pemilik 2027-01-02) ==================
+    // "dibagian config gratis ini jagan di tampilkan sembunyikan aja atau
+    //  hapus" — SEMUA tombol aksi (baris chip + tombol kartu) dihilangkan
+    // dari tampilan halaman. Dua pintu tersembunyi menggantikannya:
+    //   1) TEKAN-TAHAN banner "Beli Akun VPN Premium" -> menu aksi halaman
+    //      (Impor Link / Impor File / Impor QR / Cadangkan / Pulihkan);
+    //   2) TEKAN-TAHAN kartu config -> aksi kartu (Salin Link / QR / Hapus).
+    // Long-press tidak menampilkan elemen apa pun di halaman (halaman tetap
+    // bersih seperti sebelum fitur), tapi fungsinya tetap hidup.
+
+    /** Dialog aksi kartu config (tersembunyi — tekan-tahan kartu):
+     *  Salin Link / Tampilkan QR / Hapus (khusus Config Kamu). */
+    private void showCardActions(final Item it, final boolean isMine) {
+        try {
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(C_PANEL);
+            bg.setCornerRadius(dp(22));
+            bg.setStroke(dp(2), C_ACCENT);
+            panel.setBackground(bg);
+            int pad = dp(18);
+            panel.setPadding(pad, dp(14), pad, dp(8));
+
+            TextView title = new TextView(this);
+            title.setText(it.name);
+            title.setTextColor(C_TEXT);
+            title.setTextSize(16f);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            panel.addView(title);
+
+            TextView sub = new TextView(this);
+            String lk = it.link == null ? "" : it.link;
+            sub.setText(lk.length() > 64 ? lk.substring(0, 64) + "\u2026" : lk);
+            sub.setTextColor(C_DIM);
+            sub.setTextSize(11f);
+            sub.setPadding(0, dp(3), 0, dp(8));
+            panel.addView(sub);
+
+            final AlertDialog dlg = new AlertDialog.Builder(this).create();
+            dlg.setCanceledOnTouchOutside(true);
+
+            panel.addView(menuButton("\uD83D\uDCCB Salin Link", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); copyLink(it); }
+            }));
+            if (!TextUtils.isEmpty(it.link)) {
+                panel.addView(menuButton("\uD83D\uDCC4 Tampilkan QR", false, new Runnable() {
+                    @Override public void run() { dlg.dismiss(); showQrDialog(it); }
+                }));
+            }
+            if (isMine) {
+                panel.addView(menuButton("\u2715 Hapus dari Config Kamu", true, new Runnable() {
+                    @Override public void run() { dlg.dismiss(); deleteMyConfig(it); }
+                }));
+            }
+            panel.addView(menuButton("Tutup", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); }
+            }));
+            Window w = dlg.getWindow();
+            if (w != null) w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ScrollView sc = new ScrollView(this);
+            sc.addView(panel, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            dlg.setView(sc);
+            dlg.show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal: " + t.getClass().getSimpleName(),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Menu aksi halaman (tersembunyi — tekan-tahan banner Beli Akun VPN
+     *  Premium): Impor Link / Impor File / Impor QR / Cadangkan / Pulihkan.
+     *  Inilah pengganti baris chip yang disembunyikan. */
+    private void showHiddenActionsMenu() {
+        try {
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(C_PANEL);
+            bg.setCornerRadius(dp(22));
+            bg.setStroke(dp(2), C_ACCENT);
+            panel.setBackground(bg);
+            int pad = dp(18);
+            panel.setPadding(pad, dp(14), pad, dp(8));
+
+            TextView title = new TextView(this);
+            title.setText("Menu Config");
+            title.setTextColor(C_TEXT);
+            title.setTextSize(17f);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            panel.addView(title);
+
+            TextView sub = new TextView(this);
+            sub.setText("Menu tersembunyi — tombol-tombol ini tidak "
+                    + "ditampilkan di halaman (permintaan pemilik).");
+            sub.setTextColor(C_DIM);
+            sub.setTextSize(11f);
+            sub.setPadding(0, dp(3), 0, dp(8));
+            panel.addView(sub);
+
+            final AlertDialog dlg = new AlertDialog.Builder(this).create();
+            dlg.setCanceledOnTouchOutside(true);
+
+            panel.addView(menuButton("\uD83D\uDD17 Impor Link", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); openImportLinkDialog(); }
+            }));
+            panel.addView(menuButton("\uD83D\uDCC4 Impor File", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); openImportFileDialog(); }
+            }));
+            panel.addView(menuButton("\uD83D\uDCF7 Impor QR", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); openImportQrDialog(); }
+            }));
+            panel.addView(menuButton("\uD83D\uDCBE Cadangkan", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); startBackup(); }
+            }));
+            panel.addView(menuButton("\u267B\uFE0F Pulihkan", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); startRestore(); }
+            }));
+            panel.addView(menuButton("Tutup", false, new Runnable() {
+                @Override public void run() { dlg.dismiss(); }
+            }));
+            Window w = dlg.getWindow();
+            if (w != null) w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ScrollView sc = new ScrollView(this);
+            sc.addView(panel, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            dlg.setView(sc);
+            dlg.show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Gagal: " + t.getClass().getSimpleName(),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Baris tombol standar utk dialog menu tersembunyi. */
+    private View menuButton(String label, boolean danger, final Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(danger ? 0xFFF87171 : (isNightPalette() ? 0xFFBBF7D0 : 0xFF15803D));
+        b.setTextSize(13.5f);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setPadding(dp(14), 0, dp(8), 0);
+        b.setBackgroundTintList(null);
+        GradientDrawable bgd = new GradientDrawable();
+        bgd.setColor(C_INSTALL_FILL);
+        bgd.setCornerRadius(dp(16));
+        bgd.setStroke(dp(1), danger ? 0x99EF4444 : 0x4022C55E);
+        b.setBackground(bgd);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        lp.topMargin = dp(6);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    action.run();
+                } catch (Throwable t) {
+                    Toast.makeText(AutoConfigActivity.this,
+                            "Gagal: " + t.getClass().getSimpleName(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        return b;
+    }
+
     /** Banner "Beli Akun VPN Premium" (permintaan pemilik 2027-01-02):
      *  kartu gelap bergaris emas neon + halo glow, gembok emas di atas bar
      *  hazard, judul putih+kuning, ajakan order akun premium via WhatsApp
@@ -1811,6 +1991,19 @@ public class AutoConfigActivity extends Activity {
             @Override
             public void onClick(View v) {
                 openWaPremium();
+            }
+        });
+
+        // TEKAN-TAHAN banner = pintu tersembunyi menu aksi halaman (Impor
+        // Link/File/QR, Cadangkan, Pulihkan) — PERMINTAAN PEMILIK
+        // 2027-01-02: baris tombolnya JANGAN DITAMPILKAN di halaman, jadi
+        // semua aksesnya dipindah ke sini (long-press tidak terlihat,
+        // klik biasa tetap membuka chat WA admin).
+        glow.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showHiddenActionsMenu();
+                return true;
             }
         });
 
@@ -2919,28 +3112,18 @@ public class AutoConfigActivity extends Activity {
         }
         rightCol.addView(install, ilp);
 
-        // ==== baris AKSI kartu: SALIN LINK | QR | HAPUS (khusus Config Kamu) ====
-        if (!noLink) {
-            LinearLayout acts = new LinearLayout(this);
-            acts.setOrientation(LinearLayout.HORIZONTAL);
-            acts.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            alp2.topMargin = dp(6);
-
-            acts.addView(actionPill("\uD83D\uDCCB Salin Link", 1f, new Runnable() {
-                @Override public void run() { copyLink(it); }
-            }));
-            acts.addView(actionPill("\uD83D\uDCC4 QR", 0f, new Runnable() {
-                @Override public void run() { showQrDialog(it); }
-            }));
-            if (isMine) {
-                acts.addView(actionPill("\u2715 Hapus", 0f, new Runnable() {
-                    @Override public void run() { deleteMyConfig(it); }
-                }));
+        // ==== AKSI KARTU (Salin Link / QR / Hapus) — DISSEMBUNYIKAN ====
+        // PERMINTAAN PEMILIK 2027-01-02: tombol Salin Link/QR/Hapus di kartu
+        // JANGAN DITAMPILKAN ("sembunyikan aja atau hapus") — kartu kembali
+        // rapi seperti sebelumnya. Fungsinya pindah ke TEKAN-TAHAN kartu
+        // (long-press — dialog aksi, pola standar Android, tidak terlihat).
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showCardActions(it, isMine);
+                return true;
             }
-            rightCol.addView(acts, alp2);
-        }
+        });
 
         row.addView(rightCol, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
