@@ -1621,25 +1621,48 @@ assert n2 == 1, "versionName tidak ditemukan di apktool.yml"
 open(p, "w", encoding="utf-8").write(c2)
 print(f"   versionCode -> {env} ({src}, versionName {vn})")
 
-# Patch string versi hardcoded di smali: base 1FTunnel v0.7.26 (versionCode
-# 152). Pola "0.7.26 (152)" (log beranda, 1 kemunculan) diganti dulu, lalu
-# sisa "0.7.26" (judul, User-Agent "APTunnel/0.7.26", dsb) -> versionName.
+# Patch versi yang HARDCODED di smali: base 1FTunnel v0.7.26 (versionCode 152).
+# (a) INT konstanta versionCode tampilan: pola
+#       const/16 vX, 0x98
+#       invoke-static {vX}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+#     diikuti (±15 baris) const-string "0.7.26" — ada tepat 2 titik:
+#     header drawer (MainActivity) & halaman Tentang (a4/d), keduanya
+#     diformat lewat resource drawer_version_format ("Versi %1$s (%2$d)").
+#     Konstanta 0x98 lain (core/a: daftar int generik, l4/a: default
+#     AppSettings) BUKAN versi dan WAJIB dibiarkan.
+# (b) Pola "0.7.26 (152)" (log beranda, 1 kemunculan) -> "{vn} ({vc})".
+# (c) Sisa "0.7.26" (judul, User-Agent "APTunnel/0.7.26", dsb) -> versionName.
+vc_hex = f"0x{int(env):x}"
+pat_int = re.compile(
+    r"(const(?:/16)? (?:v|p)\d+, )0x98"
+    r"(\n\s*invoke-static \{(?:v|p)\d+\}, Ljava/lang/Integer;->valueOf\(I\)Ljava/lang/Integer;)"
+)
 pat_pair = f"0.7.26 (152)"
-hit_pair, hit_all, files = 0, 0, 0
+hit_int, hit_pair, hit_all, files = 0, 0, 0, 0
 for f in glob.glob(os.path.join(srcdir, "smali*", "**", "*.smali"), recursive=True):
     t = open(f, encoding="utf-8", errors="surrogateescape").read()
-    if "0.7.26" not in t:
+    if "0.7.26" not in t and "0x98" not in t:
         continue
-    t2 = t.replace(pat_pair, f"{vn} ({env})")
+    def sub_int(m, _t=t):
+        global hit_int
+        tail = _t[m.end():m.end() + 600]
+        if "const-string" in tail and '"0.7.26"' in tail:
+            hit_int += 1
+            return f"{m.group(1)}{vc_hex}{m.group(2)}"
+        return m.group(0)
+    t2 = pat_int.sub(sub_int, t)
+    t2 = t2.replace(pat_pair, f"{vn} ({env})")
     hit_pair += t.count(pat_pair)
     t2 = t2.replace("0.7.26", vn)
     hit_all += t2.count("0.7.26")
     if t2 != t:
         open(f, "w", encoding="utf-8", errors="surrogateescape").write(t2)
         files += 1
+assert hit_int == 2, f"int versionCode 0x98 (tampilan) harus tepat 2x ter-patch, dapat {hit_int}"
 assert hit_pair == 1, f"string '0.7.26 (152)' harus tepat 1x di smali, dapat {hit_pair}"
 assert hit_all == 0, f"masih ada sisa '0.7.26' di smali ({hit_all} kemunculan)"
-print(f"   versi tampilan smali -> {vn} ({env}): {files} file dipatch, sisa 0.7.26: 0")
+print(f"   versi tampilan smali -> {vn} ({env}): {files} file dipatch "
+      f"(int 0x98->0x{int(env):x} {hit_int}x, log beranda 1x, sisa 0.7.26: 0)")
 PY
 
 echo "==> rebuild (unsigned)"
