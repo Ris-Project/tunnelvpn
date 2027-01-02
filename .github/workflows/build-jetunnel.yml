@@ -16,10 +16,9 @@ name: Build JETunnel (rebrand + Config Gratis)
 #     hash sertifikat native) supaya APK yang di-sign keystore sendiri bisa
 #     konek & ekspor/impor, fitur Config Gratis era sebelumnya, AppUpdater,
 #     minSdk 21.
-# VERSI 0.8.2 (162): judul/tombol "Channel Telegram resmi"/"Buka
-# Channel Telegram" -> WhatsApp (Beranda, Developer & komunitas) + bot
-# baru @Jetunnelbot (BOT_TOKEN_TG di wrangler.toml, auto setWebhook via
-# /setup setelah deploy). 162 > 161: pemakai 0.8.1 ditawari update.
+# VERSI 0.8.3 (163): ekstensi file BACKUP ekspor .1ftnb -> .jenb (file
+# ekspor baru "JETunnel-backup-….jenb"; file lama tetap bisa diimpor —
+# format biner tidak berubah). 163 > 162: pemakai 0.8.2 ditawari update.
 # Nama secrets TETAP APTUNNEL_KEYSTORE_B64 / APTUNNEL_KS_PASS /
 # APTUNNEL_KEY_ALIAS / APTUNNEL_KEY_PASS (isi keystore lama tetap dipakai —
 # ganti nama secrets = harus set ulang di Settings dan build langsung gagal;
@@ -105,11 +104,10 @@ jobs:
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
           AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
-          # VERSI 0.8.2 (162) — "Channel Telegram resmi"/"Buka Channel
-          # Telegram" -> WhatsApp (Beranda). 162 > 161: pemakai 0.8.1
-          # ditawari update otomatis.
-          export ONEF_VERSION_CODE=162
-          export ONEF_VERSION_NAME="0.8.2"
+          # VERSI 0.8.3 (163) — ekstensi backup ekspor .1ftnb -> .jenb.
+          # 163 > 162: pemakai 0.8.2 ditawari update otomatis.
+          export ONEF_VERSION_CODE=163
+          export ONEF_VERSION_NAME="0.8.3"
           echo "versionCode build ini: $ONEF_VERSION_CODE ($ONEF_VERSION_NAME)"
           # dipersist utk langkah "Publish version.json"
           echo "ONEF_VERSION_CODE=$ONEF_VERSION_CODE" >> "$GITHUB_ENV"
@@ -173,7 +171,14 @@ jobs:
             echo "::error::dex dasar masih memuat 'aptunnel'"
             exit 1
           fi
-          echo "dex dasar: 0 '1ftunnel'/'aptunnel' — OK"
+          # singkatan ekstensi file: '1ftn' lowercase (case-sensitive —
+          # magic biner '1FTNL' uppercase aman) — menangkap .1ftnl/.1ftnb
+          # sekaligus (file ekspor harus .jenl/.jenb)
+          if unzip -p "$APK" classes.dex classes2.dex | grep -aq "1ftn"; then
+            echo "::error::dex dasar masih memuat singkatan '1ftn' (ekstensi harus .jenl/.jenb)"
+            exit 1
+          fi
+          echo "dex dasar: 0 '1ftunnel'/'aptunnel'/'1ftn' — OK"
           # 2) resources.arsc: JETunnel ada, lama tidak ada, ekstensi .jenl ada
           if ! unzip -p "$APK" resources.arsc | grep -aq "JETunnel"; then
             echo "::error::'JETunnel' tidak ditemukan di resources — rebrand gagal?"
@@ -413,8 +418,8 @@ jobs:
           #  1) asset version.json di GitHub Release "latest"
           #     (sama dengan lokasi APK yang diunduh)
           #  2) branch "release-info" -> update/version.json
-          VC="${ONEF_VERSION_CODE:-162}"
-          VN="${ONEF_VERSION_NAME:-0.8.2}"
+          VC="${ONEF_VERSION_CODE:-163}"
+          VN="${ONEF_VERSION_NAME:-0.8.3}"
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/JETunnel.apk"
           mkdir -p update
           printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \

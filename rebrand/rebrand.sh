@@ -82,7 +82,13 @@ grep -rl "1ftunnel" smali* | xargs -r sed -i 's/1ftunnel/jetunnel/g'
 find res -name '*.xml' -exec grep -l "1ftunnel" {} + | xargs -r sed -i 's/1ftunnel/jetunnel/g'
 sed -i 's/1ftunnel/jetunnel/g' AndroidManifest.xml
 grep -rl '\.1ftnl' smali* | xargs -r sed -i 's/\.1ftnl/.jenl/g'
-find res -name 'strings.xml' -path '*/values*' -exec sed -i 's/\.1ftnl/.jenl/g' {} +
+#     ekstensi file BACKUP ekspor: .1ftnb (singkatan "1FTunnel backup",
+#     dipakai nama file Ekspor File "…-backup-YYYYMMDD-HHmmss.1ftnb" di
+#     c4/i1.smali) -> .jenb. Luput dari patch .1ftnl karena bentuknya
+#     singkatan (tidak memuat kata "1ftunnel") — laporan pemilik
+#     2027-01-02: file ekspor masih "JETunnel-backup-….1ftnb".
+grep -rl '\.1ftnb' smali* | xargs -r sed -i 's/\.1ftnb/.jenb/g'
+find res -name 'strings.xml' -path '*/values*' -exec sed -i -e 's/\.1ftnl/.jenl/g' -e 's/\.1ftnb/.jenb/g' {} +
 # (c) handle Telegram lama + kredit developer -> JETunnel / channel WA
 #     (Beranda f4/a, Tentang a4/a+a4/b, teks privacy/terms di strings)
 find res -path '*/values*/strings.xml' -exec sed -i -e 's/Telegram @OneFTunnel atau grup @Oneftnl\./Channel WhatsApp JETunnel./g' -e 's/Telegram @OneFTunnel or the @Oneftnl group\./JETunnel WhatsApp channel./g' -e 's/@OneFTunnel/Channel WhatsApp JETunnel/g' {} +
@@ -644,9 +650,13 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
 done
 grep -q 'Theme.JETunnel' AndroidManifest.xml \
   || { echo "ERROR: manifest harus memakai Theme.JETunnel" >&2; exit 1; }
-if grep -rq "\.1ftnl" res smali* 2>/dev/null; then
-  echo "ERROR: masih ada ekstensi .1ftnl (harus .jenl):" >&2
-  grep -rl "\.1ftnl" res smali* 2>/dev/null | head -3 >&2
+# 0 singkatan '1ftn' lowercase di mana pun (cek case-SENSITIF supaya
+# magic file ekspor '1FTNL' UPPERCASE — format biner, sengaja dipertahankan
+# agar file lama tetap terbaca — tidak ikut ter flagged). Ini menangkap
+# SEMUA varian ekstensi (.1ftnl, .1ftnb, dsb) sekaligus.
+if grep -rq "1ftn" res smali* AndroidManifest.xml 2>/dev/null; then
+  echo "ERROR: masih ada singkatan '1ftn' (ekstensi harus .jenl/.jenb):" >&2
+  grep -rl "1ftn" res smali* 2>/dev/null | head -3 >&2
   exit 1
 fi
 echo "   rebrand bersih: 0 '1ftunnel'/'aptunnel'/handle lama di manifest/res/smali; logo baru terpasang"
