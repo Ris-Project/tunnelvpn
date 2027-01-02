@@ -199,9 +199,10 @@ public class AutoConfigActivity extends Activity {
         }
     }
 
-    // Channel WhatsApp admin (banner Join Channel halaman ini)
-    private static final String WA_CHANNEL =
-            "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d";
+    // WhatsApp admin (banner "Beli Akun VPN Premium" beranda — permintaan
+    // pemilik 2027-01-02: hapus Join Channel, beli premium -> chat WA admin)
+    private static final String WA_PREMIUM =
+            "https://wa.me/6285888801241";
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -529,14 +530,14 @@ public class AutoConfigActivity extends Activity {
         rlp.topMargin = dp(12);
         root.addView(refreshCard, rlp);
 
-        // ==== banner "Config ini berisi Password" + tombol Join Channel WA ====
-        // (foto pemilik 2026-12-28): kartu bergaris kuning neon di bawah tombol
-        // Perbarui — peringatan password + ajakan join channel WhatsApp untuk
-        // dapat update password terbaru. Klik di mana saja -> buka channel WA.
+        // ==== banner "Beli Akun VPN Premium" (permintaan pemilik 2027-01-02) ====
+        // Banner Join Channel WhatsApp di beranda DIHAPUS — diganti banner
+        // beli akun premium: kartu neon bergaris emas + tombol hijau
+        // WhatsApp. Klik di mana saja -> chat WA admin (wa.me).
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.topMargin = dp(10);
-        root.addView(buildPasswordBanner(), plp);
+        root.addView(buildPremiumBanner(), plp);
 
         updatedView = new TextView(this);
         updatedView.setTextColor(C_BRIGHT);
@@ -735,12 +736,13 @@ public class AutoConfigActivity extends Activity {
         autoRefreshMaybe();
     }
 
-    /** Banner "Config ini berisi Password" (foto pemilik 2026-12-28):
-     *  kartu gelap bergaris kuning neon + halo glow, gembok emas di atas bar
-     *  hazard, judul putih+kuning, ajakan join channel WA (kata "update
-     *  password" kuning), tombol hijau "Join Channel" dengan glyph WhatsApp,
-     *  aksen garis kuning '//' di atas tombol dan emoji tangan penunjuk. */
-    private View buildPasswordBanner() {
+    /** Banner "Beli Akun VPN Premium" (permintaan pemilik 2027-01-02):
+     *  kartu gelap bergaris emas neon + halo glow, gembok emas di atas bar
+     *  hazard, judul putih+kuning, ajakan order akun premium via WhatsApp
+     *  (kata "WhatsApp admin" kuning), tombol hijau "Beli Premium" dengan
+     *  glyph WhatsApp, aksen garis kuning '//' di atas tombol dan emoji
+     *  tangan penunjuk. Seluruh kartu klik -> chat WA admin (wa.me). */
+    private View buildPremiumBanner() {
         // halo glow kuning di sekeliling kartu (FrameLayout beralas lembut)
         FrameLayout glow = new FrameLayout(this);
         GradientDrawable halo = new GradientDrawable();
@@ -754,7 +756,7 @@ public class AutoConfigActivity extends Activity {
         glow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openWaChannel();
+                openWaPremium();
             }
         });
 
@@ -770,7 +772,7 @@ public class AutoConfigActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openWaChannel();
+                openWaPremium();
             }
         });
 
@@ -780,7 +782,7 @@ public class AutoConfigActivity extends Activity {
             card.addView(lock, new LinearLayout.LayoutParams(dp(46), dp(52)));
         }
 
-        // tengah: judul + ajakan join channel
+        // tengah: judul + ajakan order via WhatsApp
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
@@ -789,9 +791,9 @@ public class AutoConfigActivity extends Activity {
         clp.rightMargin = dp(6);
 
         TextView t1 = new TextView(this);
-        String s1 = "Config ini berisi Password";
+        String s1 = "Beli Akun VPN Premium";
         SpannableString ss1 = new SpannableString(s1);
-        int y1 = s1.lastIndexOf("Password");
+        int y1 = s1.lastIndexOf("Premium");
         if (y1 >= 0) {
             ss1.setSpan(new ForegroundColorSpan(C_WARN), y1, s1.length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -803,14 +805,14 @@ public class AutoConfigActivity extends Activity {
         col.addView(t1);
 
         TextView t2 = new TextView(this);
-        String s2 = "Pastikan join Channel WhatsApp kami untuk mendapatkan "
-                + "update password terbaru!";
+        String s2 = "Order akun premium langsung ke WhatsApp admin — "
+                + "fast respon & aktif instan!";
         SpannableString ss2 = new SpannableString(s2);
-        int y2 = s2.indexOf("update password");
+        int y2 = s2.indexOf("WhatsApp admin");
         if (y2 >= 0) {
-            ss2.setSpan(new ForegroundColorSpan(C_WARN), y2, y2 + "update password".length(),
+            ss2.setSpan(new ForegroundColorSpan(C_WARN), y2, y2 + "WhatsApp admin".length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            ss2.setSpan(new StyleSpan(Typeface.BOLD), y2, y2 + "update password".length(),
+            ss2.setSpan(new StyleSpan(Typeface.BOLD), y2, y2 + "WhatsApp admin".length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         t2.setText(ss2);
@@ -821,7 +823,7 @@ public class AutoConfigActivity extends Activity {
 
         card.addView(col, clp);
 
-        // kanan: tombol hijau "Join Channel" (glyph WhatsApp + teks 2 baris)
+        // kanan: tombol hijau "Beli Premium" (glyph WhatsApp + teks 2 baris)
         LinearLayout join = new LinearLayout(this);
         join.setOrientation(LinearLayout.HORIZONTAL);
         join.setGravity(Gravity.CENTER);
@@ -837,7 +839,7 @@ public class AutoConfigActivity extends Activity {
         join.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openWaChannel();
+                openWaPremium();
             }
         });
 
@@ -848,7 +850,7 @@ public class AutoConfigActivity extends Activity {
             join.addView(wa, wlp);
         }
         TextView jt = new TextView(this);
-        jt.setText("Join\nChannel");
+        jt.setText("Beli\nPremium");
         jt.setTextColor(Color.WHITE);
         jt.setTextSize(11f);
         jt.setTypeface(Typeface.DEFAULT_BOLD);
@@ -885,12 +887,12 @@ public class AutoConfigActivity extends Activity {
         return glow;
     }
 
-    /** Buka Channel WhatsApp admin (banner Join Channel). */
-    private void openWaChannel() {
+    /** Buka chat WhatsApp admin (banner Beli Akun VPN Premium -> wa.me). */
+    private void openWaPremium() {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA_CHANNEL)));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA_PREMIUM)));
         } catch (Throwable t) {
-            Toast.makeText(this, "Link channel: " + WA_CHANNEL, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Link WA: " + WA_PREMIUM, Toast.LENGTH_LONG).show();
         }
     }
 
