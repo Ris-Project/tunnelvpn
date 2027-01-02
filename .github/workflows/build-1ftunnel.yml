@@ -270,6 +270,25 @@ jobs:
             echo "::error::classes3.dex tidak memuat link WA admin wa.me/6285888801241"
             exit 1
           fi
+          # ganti link (permintaan pemilik 2027-01-02):
+          # Gabung Channel (Beranda) -> channel WA; Beli Premium (drawer) -> wa.me
+          if unzip -p "$APK" classes.dex | grep -aq "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"; then
+            echo "Tombol Gabung Channel -> channel WhatsApp: OK"
+          else
+            echo "::error::classes.dex tidak memuat link channel WA (patch f4/a)"
+            exit 1
+          fi
+          if unzip -p "$APK" classes.dex | grep -aq "wa.me/6285888801241"; then
+            echo "Drawer Beli Premium -> wa.me admin (patch b2/v): OK"
+          else
+            echo "::error::classes.dex tidak memuat wa.me admin (patch b2/v)"
+            exit 1
+          fi
+          if unzip -p "$APK" classes.dex classes2.dex classes3.dex classes4.dex 2>/dev/null | grep -aq "1forcrkuota"; then
+            echo "::error::masih ada jejak link 1forcrkuota di dex"
+            exit 1
+          fi
+          echo "Ganti link: 1forcrkuota hilang dari semua dex: OK"
           # nav bawah 3 tombol: Beranda | Config | Config Gratis
           # (string pool binary XML bisa UTF-8 atau UTF-16 → cek keduanya)
           if unzip -p "$APK" res/menu/bottom_nav.xml | strings | grep -aq "Config Gratis" \

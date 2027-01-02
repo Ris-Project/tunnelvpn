@@ -476,6 +476,56 @@ for png in autoconfig_shield autoconfig_stripes autoconfig_refresh \
 done
 echo "   fitur Config Gratis: terpasang (asset offline + ikon + tab nav + dispatch + Donasi)"
 
+#   7) GANTI LINK (permintaan pemilik 2027-01-02):
+#      - Tombol "Gabung Channel" (Beranda): t.me/OneFTunnel ->
+#        https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d
+#        Jalurnya: listener gabungan View.OnClickListener f4/a.smali,
+#        jalur default (case 5, dipasang di binding field .x =
+#        telegramChannelButton) yang memanggil f4/j->P(String).
+#        Link Telegram di halaman Tentang (a4/a.smali teks, a4/b.smali
+#        tombol) TIDAK disentuh.
+#      - Menu drawer "Beli akun VPN premium" (nav_premium_store 0x7f09019f,
+#        handler b2/v.smali): https://www.1forcrkuota.com ->
+#        https://wa.me/6285888801241 (chat WA admin, senada banner).
+python3 - "$WORK/src/smali/f4/a.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+NEW = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"
+if NEW in c:
+    print("   f4/a: link Gabung Channel -> channel WA sudah ada, skip")
+else:
+    old = 'const-string v0, "https://t.me/OneFTunnel"'
+    assert c.count(old) == 1, "const-string t.me/OneFTunnel di f4/a.smali tidak unik (smali berubah?)"
+    c = c.replace(old, 'const-string v0, "%s"' % NEW, 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   f4/a: tombol Gabung Channel (Beranda) -> channel WhatsApp")
+PY
+python3 - "$WORK/src/smali/b2/v.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+NEW = "https://wa.me/6285888801241"
+if NEW in c:
+    print("   b2/v: link Beli Premium -> wa.me sudah ada, skip")
+else:
+    old = 'const-string v1, "https://www.1forcrkuota.com"'
+    assert c.count(old) == 1, "const-string 1forcrkuota di b2/v.smali tidak unik (smali berubah?)"
+    c = c.replace(old, 'const-string v1, "%s"' % NEW, 1)
+    open(p, "w", encoding="utf-8").write(c)
+    print("   b2/v: drawer Beli akun VPN premium -> chat WA admin")
+PY
+grep -q "whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d" "$WORK/src/smali/f4/a.smali" \
+  || { echo "ERROR: link channel WA tidak ada di f4/a.smali" >&2; exit 1; }
+grep -q "wa.me/6285888801241" "$WORK/src/smali/b2/v.smali" \
+  || { echo "ERROR: link wa.me tidak ada di b2/v.smali" >&2; exit 1; }
+if grep -rq "1forcrkuota" "$WORK/src/smali" 2>/dev/null; then
+  echo "ERROR: masih ada jejak 1forcrkuota di smali:" >&2
+  grep -rl "1forcrkuota" "$WORK/src/smali" | head -3 >&2
+  exit 1
+fi
+echo "   link diganti: Gabung Channel -> channel WA, Beli Premium -> wa.me admin"
+
 echo "==> verifikasi ROLLBACK: 0 jejak APTunnel di seluruh APK"
 # APK harus 100% 1FTunnel asli — nama, tema, resource, smali, manifest.
 # Satu-satunya 'aptunnel' yang boleh ada: di dalam classes3.dex (kode

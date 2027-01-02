@@ -57,6 +57,16 @@ versi **0.7.30 (159)** dan **minSdk 21** (permintaan pemilik 2027-01-02).
   divalidasi dulu) supaya cek integritas `g()` tetap lulus seperti APK
   asli. CI memverifikasi raw hash baru ADA dan raw hash lama HILANG di
   kedua ABI;
+- **GANTI LINK (2027-01-02, permintaan pemilik)**:
+  - tombol **"Gabung Channel"** (Beranda): `t.me/OneFTunnel` →
+    `https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d`
+    (patch `smali/f4/a.smali` jalur default listener — link Telegram di
+    halaman Tentang tidak disentuh);
+  - menu drawer **"Beli akun VPN premium"** (`nav_premium_store`):
+    `https://www.1forcrkuota.com` → `https://wa.me/6285888801241`
+    (patch `smali/b2/v.smali`, senada banner Beli Premium).
+    CI memverifikasi kedua link ADA di `classes.dex` dan `1forcrkuota`
+    HILANG dari semua dex;
 - **Fitur CONFIG GRATIS**:
   - tab ke-3 nav bawah: **Beranda | Config | Config Gratis** (item tanpa id,
     ikon `ic_nav_free` senada warna ikon asli, dispatch via patch
