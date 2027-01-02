@@ -89,6 +89,68 @@ grep -rl '\.1ftnl' smali* | xargs -r sed -i 's/\.1ftnl/.jenl/g'
 #     2027-01-02: file ekspor masih "JETunnel-backup-….1ftnb".
 grep -rl '\.1ftnb' smali* | xargs -r sed -i 's/\.1ftnb/.jenb/g'
 find res -name 'strings.xml' -path '*/values*' -exec sed -i -e 's/\.1ftnl/.jenl/g' -e 's/\.1ftnb/.jenb/g' {} +
+# (b2) KOMPATIBILITAS IMPOR BACKUP/LOAD-BALANCE LAMA (2027-01-02, laporan
+#     pemilik: file backup era 1FTunnel berisi "format":
+#     "1ftunnel-config-backup" — sed global (b) ikut mengubah PEMBACA
+#     p3/w.smali & core/b.smali sehingga app JETunnel menolak file lama!
+#     Patch: pembaca menerima kedua format — baru "jetunnel-config-backup"
+#     (ditulis file baru) dan lama "1ftunnel-config-backup" (file ekspor
+#     era 1FTunnel tetap bisa dipulihkan). Load-balance sama pola.
+#     Entri di dalam file tetap divalidasi magic "1FTnl." (tidak berubah).
+python3 - "$WORK/src/smali/p3/w.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if '"1ftunnel-config-backup"' in c:
+    print("   p3/w: fallback format backup lama sudah ada, skip")
+else:
+    old = ('    const-string v3, "jetunnel-config-backup"\n\n'
+           '    invoke-static {v1, v3}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v1\n\n'
+           '    if-eqz v1, :cond_a\n\n'
+           '    iget p0, p0, Lcom/oneftunnel/app/core/ConfigBackupCodec$BackupEnvelope;->b:I\n')
+    assert c.count(old) == 1, "blok validasi format backup di p3/w.smali tidak unik (smali berubah?)"
+    new = ('    const-string v3, "jetunnel-config-backup"\n\n'
+           '    invoke-static {v1, v3}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v1\n\n'
+           '    if-nez v1, :cond_je_bak\n\n'
+           '    iget-object v1, p0, Lcom/oneftunnel/app/core/ConfigBackupCodec$BackupEnvelope;->a:Ljava/lang/String;\n\n'
+           '    const-string v3, "1ftunnel-config-backup"\n\n'
+           '    invoke-static {v1, v3}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v1\n\n'
+           '    if-eqz v1, :cond_a\n\n'
+           '    :cond_je_bak\n'
+           '    iget p0, p0, Lcom/oneftunnel/app/core/ConfigBackupCodec$BackupEnvelope;->b:I\n')
+    open(p, "w", encoding="utf-8").write(c.replace(old, new, 1))
+    print("   p3/w: impor backup menerima format lama '1ftunnel-config-backup'")
+PY
+python3 - "$WORK/src/smali/com/oneftunnel/app/core/b.smali" <<'PY'
+import sys
+p = sys.argv[1]
+c = open(p, encoding="utf-8").read()
+if '"1ftunnel-load-balance"' in c:
+    print("   b: fallback format load-balance lama sudah ada, skip")
+else:
+    old = ('    const-string v6, "jetunnel-load-balance"\n\n'
+           '    invoke-static {v0, v6}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v0\n\n'
+           '    if-eqz v0, :cond_9\n\n'
+           '    iget v0, p0, Lcom/oneftunnel/app/core/LoadBalanceBundleCodec$Envelope;->b:I\n')
+    assert c.count(old) == 1, "blok validasi format load-balance di b.smali tidak unik (smali berubah?)"
+    new = ('    const-string v6, "jetunnel-load-balance"\n\n'
+           '    invoke-static {v0, v6}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v0\n\n'
+           '    if-nez v0, :cond_je_lb\n\n'
+           '    iget-object v0, p0, Lcom/oneftunnel/app/core/LoadBalanceBundleCodec$Envelope;->a:Ljava/lang/String;\n\n'
+           '    const-string v6, "1ftunnel-load-balance"\n\n'
+           '    invoke-static {v0, v6}, Ld5/r;->a(Ljava/lang/Object;Ljava/lang/Object;)Z\n\n'
+           '    move-result v0\n\n'
+           '    if-eqz v0, :cond_9\n\n'
+           '    :cond_je_lb\n'
+           '    iget v0, p0, Lcom/oneftunnel/app/core/LoadBalanceBundleCodec$Envelope;->b:I\n')
+    open(p, "w", encoding="utf-8").write(c.replace(old, new, 1))
+    print("   b: impor load-balance menerima format lama '1ftunnel-load-balance'")
+PY
 # (c) handle Telegram lama + kredit developer -> JETunnel / channel WA
 #     (Beranda f4/a, Tentang a4/a+a4/b, teks privacy/terms di strings)
 find res -path '*/values*/strings.xml' -exec sed -i -e 's/Telegram @OneFTunnel atau grup @Oneftnl\./Channel WhatsApp JETunnel./g' -e 's/Telegram @OneFTunnel or the @Oneftnl group\./JETunnel WhatsApp channel./g' -e 's/@OneFTunnel/Channel WhatsApp JETunnel/g' {} +
@@ -608,9 +670,14 @@ echo "==> verifikasi REBRAND JETUNNEL: 0 jejak 1ftunnel/aptunnel di APK dasar"
 # termasuk: 'oneftunnel' bukan '1ftunnel'). Satu-satunya yang boleh ada:
 # MAGIC file ekspor '1FTNL' (format biner, bukan branding) dan string
 # normalisasi di dalam classes3.dex (disisipkan SETELAH tahap ini).
-if grep -rqi "1ftunnel" AndroidManifest.xml res smali* 2>/dev/null; then
+# DUA konstanta legacy disengaja ada (fallback pembaca impor, blok b2):
+# "1ftunnel-config-backup" + "1ftunnel-load-balance" — di-whitelist.
+LEAKS=$(grep -ri "1ftunnel" AndroidManifest.xml res smali* 2>/dev/null \
+  | grep -v 'const-string v[0-9]*, "1ftunnel-config-backup"' \
+  | grep -v 'const-string v[0-9]*, "1ftunnel-load-balance"' || true)
+if [ -n "$LEAKS" ]; then
   echo "ERROR: masih ada jejak '1ftunnel' (case-insensitive):" >&2
-  grep -rli "1ftunnel" AndroidManifest.xml res smali* 2>/dev/null | head -5 >&2
+  echo "$LEAKS" | head -5 >&2
   exit 1
 fi
 if grep -rqi "aptunnel" AndroidManifest.xml res smali* 2>/dev/null; then
@@ -654,11 +721,24 @@ grep -q 'Theme.JETunnel' AndroidManifest.xml \
 # magic file ekspor '1FTNL' UPPERCASE — format biner, sengaja dipertahankan
 # agar file lama tetap terbaca — tidak ikut ter flagged). Ini menangkap
 # SEMUA varian ekstensi (.1ftnl, .1ftnb, dsb) sekaligus.
-if grep -rq "1ftn" res smali* AndroidManifest.xml 2>/dev/null; then
+LEAKS2=$(grep -r "1ftn" res smali* AndroidManifest.xml 2>/dev/null \
+  | grep -v 'const-string v[0-9]*, "1ftunnel-config-backup"' \
+  | grep -v 'const-string v[0-9]*, "1ftunnel-load-balance"' || true)
+if [ -n "$LEAKS2" ]; then
   echo "ERROR: masih ada singkatan '1ftn' (ekstensi harus .jenl/.jenb):" >&2
-  grep -rl "1ftn" res smali* 2>/dev/null | head -3 >&2
+  echo "$LEAKS2" | head -3 >&2
   exit 1
 fi
+# cek positif: patch fallback legacy WAJIB diterapkan di kedua pembaca
+grep -q 'const-string v[0-9]*, "1ftunnel-config-backup"' smali/p3/w.smali \
+  || { echo "ERROR: fallback '1ftunnel-config-backup' tidak ada di p3/w.smali (blok b2 lepas?)" >&2; exit 1; }
+grep -q 'const-string v[0-9]*, "1ftunnel-load-balance"' "smali/com/oneftunnel/app/core/b.smali" \
+  || { echo "ERROR: fallback '1ftunnel-load-balance' tidak ada di b.smali (blok b2 lepas?)" >&2; exit 1; }
+grep -q ':cond_je_bak' smali/p3/w.smali \
+  || { echo "ERROR: label fallback backup tidak ada di p3/w.smali" >&2; exit 1; }
+grep -q ':cond_je_lb' "smali/com/oneftunnel/app/core/b.smali" \
+  || { echo "ERROR: label fallback load-balance tidak ada di b.smali" >&2; exit 1; }
+echo "   kompatibilitas impor lama: pembaca menerima 1ftunnel-config-backup + 1ftunnel-load-balance"
 echo "   rebrand bersih: 0 '1ftunnel'/'aptunnel'/handle lama di manifest/res/smali; logo baru terpasang"
 
 echo "==> set versionCode + versionName (JETunnel: 0.8.0 / 160)"

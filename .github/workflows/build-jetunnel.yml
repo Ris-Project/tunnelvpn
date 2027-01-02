@@ -16,9 +16,12 @@ name: Build JETunnel (rebrand + Config Gratis)
 #     hash sertifikat native) supaya APK yang di-sign keystore sendiri bisa
 #     konek & ekspor/impor, fitur Config Gratis era sebelumnya, AppUpdater,
 #     minSdk 21.
-# VERSI 0.8.3 (163): ekstensi file BACKUP ekspor .1ftnb -> .jenb (file
-# ekspor baru "JETunnel-backup-….jenb"; file lama tetap bisa diimpor —
-# format biner tidak berubah). 163 > 162: pemakai 0.8.2 ditawari update.
+# VERSI 0.8.4 (164): KOMPATIBILITAS IMPOR BACKUP LAMA — pembaca validasi
+# format kini menerima "1ftunnel-config-backup"/"1ftunnel-load-balance"
+# (era 1FTunnel) selain "jetunnel-*" (sed global kemarin ikut mengubah
+# pembaca sehingga file lama ditolak; laporan pemilik dengan file berisi
+# 29 config). File BARU tetap ditulis "jetunnel-config-backup".
+# 164 > 163: pemakai 0.8.3 ditawari update.
 # Nama secrets TETAP APTUNNEL_KEYSTORE_B64 / APTUNNEL_KS_PASS /
 # APTUNNEL_KEY_ALIAS / APTUNNEL_KEY_PASS (isi keystore lama tetap dipakai —
 # ganti nama secrets = harus set ulang di Settings dan build langsung gagal;
@@ -104,10 +107,11 @@ jobs:
           SIGNING_CERT_SHA256: ${{ env.SIGNING_CERT_SHA256 }}
           AUTOCONFIG_DEX: ${{ env.AUTOCONFIG_DEX }}
         run: |
-          # VERSI 0.8.3 (163) — ekstensi backup ekspor .1ftnb -> .jenb.
-          # 163 > 162: pemakai 0.8.2 ditawari update otomatis.
-          export ONEF_VERSION_CODE=163
-          export ONEF_VERSION_NAME="0.8.3"
+          # VERSI 0.8.4 (164) — impor backup/load-balance lama
+          # (format "1ftunnel-*") diterima lagi. 164 > 163: pemakai
+          # 0.8.3 ditawari update otomatis.
+          export ONEF_VERSION_CODE=164
+          export ONEF_VERSION_NAME="0.8.4"
           echo "versionCode build ini: $ONEF_VERSION_CODE ($ONEF_VERSION_NAME)"
           # dipersist utk langkah "Publish version.json"
           echo "ONEF_VERSION_CODE=$ONEF_VERSION_CODE" >> "$GITHUB_ENV"
@@ -163,8 +167,22 @@ jobs:
           # 1) dex dasar (classes/classes2): 0 branding lama (case-insensitive
           #    '1ftunnel'/'aptunnel' — kelas OneFTunnelApplication/package
           #    com.oneftunnel tidak termasuk: 'oneftunnel' tanpa digit 1)
-          if unzip -p "$APK" classes.dex classes2.dex | grep -aqi "1ftunnel"; then
-            echo "::error::dex dasar masih memuat '1ftunnel' — rebrand belum bersih"
+          # DUA konstanta legacy disengaja ada (fallback pembaca impor
+          # backup/load-balance era 1FTunnel — "1ftunnel-config-backup" +
+          # "1ftunnel-load-balance") — di-whitelist lewat strings.
+          BAD1FT=$(unzip -p "$APK" classes.dex classes2.dex | strings | grep -ai "1ftunnel" \
+            | grep -v "1ftunnel-config-backup" | grep -v "1ftunnel-load-balance" || true)
+          if [ -n "$BAD1FT" ]; then
+            echo "::error::dex dasar masih memuat '1ftunnel' di luar konstanta legacy:"
+            echo "$BAD1FT" | head -5
+            exit 1
+          fi
+          if ! unzip -p "$APK" classes.dex classes2.dex | grep -aq "1ftunnel-config-backup"; then
+            echo "::error::fallback impor backup lama '1ftunnel-config-backup' tidak ada di dex"
+            exit 1
+          fi
+          if ! unzip -p "$APK" classes.dex classes2.dex | grep -aq "1ftunnel-load-balance"; then
+            echo "::error::fallback impor load-balance lama '1ftunnel-load-balance' tidak ada di dex"
             exit 1
           fi
           if unzip -p "$APK" classes.dex classes2.dex | grep -aqi "aptunnel"; then
@@ -174,8 +192,11 @@ jobs:
           # singkatan ekstensi file: '1ftn' lowercase (case-sensitive —
           # magic biner '1FTNL' uppercase aman) — menangkap .1ftnl/.1ftnb
           # sekaligus (file ekspor harus .jenl/.jenb)
-          if unzip -p "$APK" classes.dex classes2.dex | grep -aq "1ftn"; then
-            echo "::error::dex dasar masih memuat singkatan '1ftn' (ekstensi harus .jenl/.jenb)"
+          BAD1FTN=$(unzip -p "$APK" classes.dex classes2.dex | strings | grep -a "1ftn" \
+            | grep -v "1ftunnel-config-backup" | grep -v "1ftunnel-load-balance" || true)
+          if [ -n "$BAD1FTN" ]; then
+            echo "::error::dex dasar masih memuat singkatan '1ftn' di luar konstanta legacy:"
+            echo "$BAD1FTN" | head -5
             exit 1
           fi
           echo "dex dasar: 0 '1ftunnel'/'aptunnel'/'1ftn' — OK"
@@ -418,8 +439,8 @@ jobs:
           #  1) asset version.json di GitHub Release "latest"
           #     (sama dengan lokasi APK yang diunduh)
           #  2) branch "release-info" -> update/version.json
-          VC="${ONEF_VERSION_CODE:-163}"
-          VN="${ONEF_VERSION_NAME:-0.8.3}"
+          VC="${ONEF_VERSION_CODE:-164}"
+          VN="${ONEF_VERSION_NAME:-0.8.4}"
           APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/JETunnel.apk"
           mkdir -p update
           printf '{"versionCode": %s, "versionName": "%s", "apkUrl": "%s"}\n' \
