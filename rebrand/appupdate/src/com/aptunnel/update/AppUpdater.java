@@ -67,10 +67,22 @@ import java.nio.charset.StandardCharsets;
  */
 public final class AppUpdater {
 
-    // sumber version.json (satu file yang ditulis CI setiap build)
+    // mirror Worker admin (v5 2027-01-02): operator seluler Indonesia sering
+    // melimitir/memblokir github.com di jaringan data, sehingga cek versi DAN
+    // unduhan APK update sering gagal/terpotong. Worker menyediakan endpoint
+    // /update (version.json) dan /apk (proxy APK release "latest") sebagai
+    // cadangan otomatis.
+    private static final String WORKER_URL_BASE =
+            "https://tunnelvpn.jsiwjsushehsuwhabwhsus.workers.dev";
+    private static final String APK_URL_MIRROR = WORKER_URL_BASE + "/apk";
+
+    // sumber version.json (satu file yang ditulis CI setiap build).
+    // v5 2027-01-02: mirror Worker jadi sumber ke-3 (diproby dari edge
+    // Cloudflare — bisa dijangkau walau HP tidak bisa akses GitHub).
     private static final String[] VERSION_URLS = {
         "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/release-info/update/version.json?t=",
         "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/version.json?t=",
+        WORKER_URL_BASE + "/update?t=",
     };
     // apk default kalau apkUrl di version.json kosong
     private static final String APK_URL_DEFAULT =
@@ -594,41 +606,39 @@ public final class AppUpdater {
                 File dir = new File(act.getFilesDir(), "update");
                 if (!dir.exists()) dir.mkdirs();
                 final File apk = new File(dir, "APTunnel-update.apk");
+                // v5 2027-01-02: unduhan DIVERIFIKASI + retry + mirror Worker.
+                // Dulu: koneksi terpotong di tengah menghasilkan APK SETENGAH
+                // JADI yang lolos cek 100KB dan tetap ditawarkan ke installer
+                // -> "Aplikasi tidak terinstal". Sekarang ukuran wajib sama
+                // dengan Content-Length dan magic bytes ZIP wajib benar,
+                // dicoba 2x per URL: apkUrl (version.json) -> mirror Worker.
                 String err = null;
                 try {
-                    if (apk.exists()) apk.delete();
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(30000);
-                    c.setRequestProperty("User-Agent", "APTunnel-AppUpdate");
-                    int code = c.getResponseCode();
-                    if (code != 200) throw new Exception("HTTP " + code);
-                    long total = c.getContentLength();
-                    InputStream in = c.getInputStream();
-                    FileOutputStream out = new FileOutputStream(apk);
-                    try {
-                        byte[] buf = new byte[8192];
-                        long got = 0;
-                        int n;
-                        while ((n = in.read(buf)) > 0) {
-                            out.write(buf, 0, n);
-                            got += n;
-                            if (total > 0) {
-                                int pct = (int) (got * 100 / total);
-                                if (pct != downloadProgress) {
-                                    downloadProgress = pct;
-                                    setBannerProgress(pct);
-                                    postProgress(pctView[0], barView[0],
-                                            pct, got / (1024f * 1024f), total / (1024f * 1024f));
+                    java.util.ArrayList<String> urls = new java.util.ArrayList<String>();
+                    if (url != null && url.trim().length() > 0) urls.add(url.trim());
+                    if (!urls.contains(APK_URL_MIRROR)) urls.add(APK_URL_MIRROR);
+                    Throwable last = null;
+                    boolean ok = false;
+                    for (int u = 0; u < urls.size() && !ok; u++) {
+                        for (int attempt = 1; attempt <= 2 && !ok; attempt++) {
+                            try {
+                                downloadTo(urls.get(u), apk, pctView[0], barView[0]);
+                                ok = true;
+                            } catch (Throwable t) {
+                                last = t;
+                                try { if (apk.exists()) apk.delete(); }
+                                catch (Throwable ignore) { }
+                                downloadProgress = 0;
+                                if (attempt < 2 || u < urls.size() - 1) {
+                                    try { Thread.sleep(800L); }
+                                    catch (InterruptedException ie) { }
                                 }
                             }
                         }
-                    } finally {
-                        try { out.close(); } catch (Throwable ignore) { }
-                        try { in.close(); } catch (Throwable ignore) { }
                     }
-                    if (apk.length() < 100000L) { // file < 100KB = pasti bukan APK
-                        throw new Exception("File terunduh tidak lengkap");
+                    if (!ok && last != null) {
+                        err = (last.getMessage() == null)
+                                ? last.getClass().getSimpleName() : last.getMessage();
                     }
                 } catch (final Throwable t) {
                     err = (t.getMessage() == null) ? t.getClass().getSimpleName() : t.getMessage();
@@ -645,7 +655,8 @@ public final class AppUpdater {
                         if (fErr != null) {
                             setBannerProgress(-1);
                             Toast.makeText(act, "Gagal mengunduh update: " + fErr
-                                    + ". Cek koneksi internet lalu coba lagi.",
+                                    + ". Coba lagi — kalau terus gagal coba lewat WiFi, "
+                                    + "GitHub sering dilimitir di jaringan data.",
                                     Toast.LENGTH_LONG).show();
                             return;
                         }
@@ -656,6 +667,81 @@ public final class AppUpdater {
                 });
             }
         }, "aptunnel-apkdl").start();
+    }
+
+    /** v5 2027-01-02: unduh SATU URL ke file APK + VERIFIKASI LENGKAP.
+     *  Gagal (Exception) bila:
+     *   - HTTP status != 200;
+     *   - ukuran terunduh != Content-Length (koneksi terpotong di tengah —
+     *     penyebab utama "Aplikasi tidak terinstal" sebelumnya);
+     *   - file < 100KB (jelas bukan APK) ATAU magic bytes bukan ZIP
+     *     ("PK\\u0003\\u0004" — menolak respons sampah/halaman blokir
+     *     operator yang balas HTTP 200).
+     *  Progres % tetap mengupdate banner + dialog selama mengunduh. */
+    private static void downloadTo(String url, File apk,
+                                   final TextView pct, final ProgressBar bar)
+            throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "APTunnel-AppUpdate");
+        c.setRequestProperty("Accept", "application/vnd.android.package-archive, */*");
+        int code;
+        try {
+            code = c.getResponseCode();
+        } catch (Throwable t) {
+            throw new Exception("koneksi gagal ("
+                    + t.getClass().getSimpleName() + ")");
+        }
+        if (code != 200) throw new Exception("HTTP " + code);
+        long total = c.getContentLength();
+        InputStream in = c.getInputStream();
+        FileOutputStream out = new FileOutputStream(apk);
+        long got = 0;
+        try {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                got += n;
+                if (total > 0) {
+                    int pct2 = (int) (got * 100 / total);
+                    if (pct2 != downloadProgress) {
+                        downloadProgress = pct2;
+                        setBannerProgress(pct2);
+                        postProgress(pct, bar, pct2,
+                                got / (1024f * 1024f), total / (1024f * 1024f));
+                    }
+                }
+            }
+        } finally {
+            try { out.close(); } catch (Throwable ignore) { }
+            try { in.close(); } catch (Throwable ignore) { }
+        }
+        if (total > 0 && got != total) {
+            throw new Exception("unduhan terpotong: " + (got / 1048576f)
+                    + " dari " + (total / 1048576f) + " MB");
+        }
+        if (apk.length() < 100000L) { // file < 100KB = pasti bukan APK
+            throw new Exception("File terunduh tidak lengkap");
+        }
+        // magic bytes ZIP "PK\x03\x04" — tolak respons sampah/HTML
+        java.io.FileInputStream chk = new java.io.FileInputStream(apk);
+        try {
+            byte[] m = new byte[4];
+            int rd = 0;
+            while (rd < 4) {
+                int r2 = chk.read(m, rd, 4 - rd);
+                if (r2 < 0) break;
+                rd += r2;
+            }
+            if (rd < 4 || m[0] != 'P' || m[1] != 'K'
+                    || m[2] != 0x03 || m[3] != 0x04) {
+                throw new Exception("file terunduh bukan APK valid");
+            }
+        } finally {
+            try { chk.close(); } catch (Throwable ignore) { }
+        }
     }
 
     private static void postProgress(final TextView pct, final ProgressBar bar,

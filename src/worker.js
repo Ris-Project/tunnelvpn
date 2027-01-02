@@ -27,6 +27,17 @@
 const KV_KEY = "configs";
 const DEFAULT_ADMIN_ID = "7545471466";
 
+// v5 2027-01-02: fallback updater APK di aplikasi. Operator seluler Indonesia
+// sering melimitir/memblokir github.com & raw.githubusercontent.com di
+// jaringan data, jadi unduhan update APK lewat aplikasi sering TERPOTONG ->
+// installer menolaknya dengan "Aplikasi tidak terinstal". Endpoint di bawah
+// diproxy dari edge Cloudflare dan dipakai AppUpdater sebagai cadangan
+// otomatis (source ke-3 version.json, URL ke-2 unduhan APK).
+const RELEASE_VERSION_URL =
+  "https://raw.githubusercontent.com/Ris-Project/tunnelvpn/release-info/update/version.json";
+const RELEASE_APK_URL =
+  "https://github.com/Ris-Project/tunnelvpn/releases/download/latest/APTunnel.apk";
+
 // ---------- util ----------
 
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -551,6 +562,41 @@ export default {
       return jsonResp(list);
     }
 
+    // ---- cadangan updater APK: version.json (proxy raw branch release-info) ----
+    // Param ?t= dari AppUpdater diabaikan — hanya cache-buster di sisi HP.
+    if (path === "/update" && request.method === "GET") {
+      try {
+        const r = await fetch(RELEASE_VERSION_URL, { cache: "no-store" });
+        if (!r.ok) return jsonResp({ error: "upstream HTTP " + r.status }, 502);
+        return new Response(r.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+          },
+        });
+      } catch (e) {
+        return jsonResp({ error: "upstream gagal: " + String(e) }, 502);
+      }
+    }
+
+    // ---- cadangan updater APK: proxy APK release "latest" (streaming) ----
+    if (path === "/apk" && request.method === "GET") {
+      try {
+        const r = await fetch(RELEASE_APK_URL, { redirect: "follow" });
+        if (!r.ok) return jsonResp({ error: "upstream HTTP " + r.status }, 502);
+        const h = {
+          "content-type": "application/vnd.android.package-archive",
+          "cache-control": "no-store",
+        };
+        const len = r.headers.get("content-length");
+        if (len) h["content-length"] = len;
+        return new Response(r.body, { status: 200, headers: h });
+      } catch (e) {
+        return jsonResp({ error: "upstream gagal: " + String(e) }, 502);
+      }
+    }
+
     // endpoint /greeting (saklar tahun baru) DIHAPUS TOTAL 2026-12-31 —
     // fitur greeting/petasan/banner tahun baru sudah dihapus dari APK.
 
@@ -581,6 +627,7 @@ export default {
 <p>Worker aktif. BOT_TOKEN: <b>${hasToken}</b>. Config tersimpan: <b>${count}</b>.</p>
 <ul>
 <li>APK mengambil daftar: <a href="/config">/config</a></li>
+<li>Cadangan updater APK: <a href="/update">/update</a> (version.json) &amp; <a href="/apk">/apk</a> (mirror APK release, dipakai otomatis kalau GitHub diblokir operator)</li>
 <li>Pasang webhook otomatis: <a href="/setup">/setup</a> (klik sekali setelah deploy, atau kirim /setup ke bot)</li>
 <li>Admin mengelola config lewat chat Telegram bot: /help</li>
 </ul>
